@@ -454,23 +454,24 @@ void main() {
         }
         const rLast = lineEnd === i ? r0 : charRect(node, lineEnd);
         if (rLast.right >= vr.left - 2 && r0.left <= vr.right + 2 && r0.bottom >= vr.top - 2 && r0.top <= vr.bottom + 2) {
-          const lineStr = raw.slice(i, lineEnd + 1);
+          const lineStr = raw.slice(i, lineEnd + 1).replace(/[\r\n]+/g, '');
           const drawX = r0.left - cr.left;
           const drawY = baselineY(r0.top - cr.top, r0.height, st.fm);
-          if (supportsLS) {
+          if (lineStr && supportsLS) {
             ctx.letterSpacing = st.letterSpacing;
-            if (lineStr.length > 1) {
+            if (lineStr.length >= 4) {
               const actualW = rLast.right - r0.left;
               const measW = ctx.measureText(lineStr).width;
               const diff = actualW - measW;
-              if (Math.abs(diff) > 0.5 && Math.abs(diff) < actualW * 0.45) {
+              const delta = diff / (lineStr.length - 1);
+              if (delta > 0.08 && delta < 4 && diff < actualW * 0.35) {
                 const baseLs = parseFloat(st.letterSpacing) || 0;
-                ctx.letterSpacing = `${(baseLs + diff / (lineStr.length - 1)).toFixed(2)}px`;
+                ctx.letterSpacing = `${(baseLs + delta).toFixed(2)}px`;
               }
             }
             ctx.fillText(lineStr, drawX, drawY);
             ctx.letterSpacing = '0px';
-          } else {
+          } else if (lineStr) {
             ctx.fillText(lineStr, drawX, drawY);
           }
         }
