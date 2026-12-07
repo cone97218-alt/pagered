@@ -144,9 +144,47 @@ const fontManager = (() => {
     return opts;
   }
 
+  const NOT_ICON = ':not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.material-icons):not([class*="material-symbols"]):not(.glyphicon)';
+
+  function buildFontOverrideCss(isPure, fontStack) {
+    if (!fontStack) return '';
+    if (isPure) {
+      return `
+html body.str-reading.str-mode-pure.str-pure-font {
+  --mainFontFamily: ${fontStack} !important;
+}
+html body.str-reading.str-mode-pure.str-pure-font,
+html body.str-reading.str-mode-pure.str-pure-font ${NOT_ICON},
+html body.str-reading.str-mode-pure.str-pure-font #sheld,
+html body.str-reading.str-mode-pure.str-pure-font #sheld #chat,
+html body.str-reading.str-mode-pure.str-pure-font #sheld #chat ${NOT_ICON},
+html body.str-reading.str-mode-pure.str-pure-font #sheld .str-chat-clone,
+html body.str-reading.str-mode-pure.str-pure-font #sheld .str-chat-clone ${NOT_ICON},
+html body.str-reading.str-mode-pure.str-pure-font #sheld .str-turn-layer ${NOT_ICON} {
+  font-family: ${fontStack} !important;
+}
+`;
+    }
+    return `
+html body.str-reading.str-mode-theme.str-theme-font {
+  --mainFontFamily: ${fontStack} !important;
+}
+html body.str-reading.str-mode-theme.str-theme-font,
+html body.str-reading.str-mode-theme.str-theme-font ${NOT_ICON},
+html body.str-reading.str-mode-theme.str-theme-font #sheld,
+html body.str-reading.str-mode-theme.str-theme-font #sheld #chat,
+html body.str-reading.str-mode-theme.str-theme-font #sheld #chat ${NOT_ICON},
+html body.str-reading.str-mode-theme.str-theme-font #str-badge {
+  font-family: ${fontStack} !important;
+}
+`;
+  }
+
   async function applyActiveFont() {
     const prefs = store.get();
-    const activeFamily = prefs.visualMode === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+    const isPure = prefs.visualMode === 'pure';
+    const activeFamily = isPure ? prefs.pureFontFamily : prefs.themeFontFamily;
+    const fontStack = buildFontStack(activeFamily);
     const custom = prefs.customFonts || {};
 
     let remoteUrl = '';
@@ -190,7 +228,13 @@ const fontManager = (() => {
       linkEl.remove();
     }
 
-    trackStyle(STYLE_FONT_ID, inlineCss);
+    const overrideCss = buildFontOverrideCss(isPure, fontStack);
+    const finalCss = [inlineCss, overrideCss].filter(Boolean).join('\n');
+    const styleEl = trackStyle(STYLE_FONT_ID, finalCss);
+    // Keep font override stylesheet at the very end of <head> so it always wins cascade order
+    if (styleEl && doc.head && doc.head.lastElementChild !== styleEl) {
+      doc.head.appendChild(styleEl);
+    }
   }
 
   async function importFile(file, displayName) {

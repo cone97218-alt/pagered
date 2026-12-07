@@ -116,6 +116,33 @@ const readerEngine = (() => {
     return Array.from(chatEl.querySelectorAll(':scope > .mes[mesid]'));
   }
 
+  function hasChatMessages() {
+    if (!chatEl) return false;
+    // Never activate reading mode on SillyTavern's landing/welcome page
+    if (chatEl.querySelector('.welcomePanel, #welcomePanel, .welcome_panel')) return false;
+    return Boolean(chatEl.querySelector(':scope > .mes[mesid]'));
+  }
+
+  function isReadingActive() {
+    return isEnabled && hasChatMessages();
+  }
+
+  function suspendToWelcome() {
+    pageAnimator.cancel();
+    pendingSync = false;
+    lockSheldHeight(false);
+    clearBottomInline();
+    doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
+    unmountChrome();
+    if (chatEl) {
+      chatEl.style.removeProperty('--str-col-w');
+      chatEl.scrollLeft = 0;
+      chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
+    }
+    activeMes = null;
+    applyAppearance();
+  }
+
   function getNavigableMessages() {
     const list = getAllMessages();
     if (store.get().toolCallMode === 'skip') {
@@ -327,27 +354,28 @@ const readerEngine = (() => {
     const body = doc.body;
     const html = doc.documentElement;
     const pure = prefs.visualMode === 'pure';
-    const isFullscreenShell = isEnabled && (pure || Boolean(prefs.themeFullscreen));
+    const active = isReadingActive();
+    const isFullscreenShell = active && (pure || Boolean(prefs.themeFullscreen));
 
     pageAnimator.invalidateCache();
 
     html.classList.toggle('str-lock', isFullscreenShell);
-    body.classList.toggle('str-reading', isEnabled);
-    body.classList.toggle('str-mode-pure', isEnabled && pure);
-    body.classList.toggle('str-mode-theme', isEnabled && !pure);
+    body.classList.toggle('str-reading', active);
+    body.classList.toggle('str-mode-pure', active && pure);
+    body.classList.toggle('str-mode-theme', active && !pure);
     body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
-    body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
+    body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
     const pureFontStack = fontManager.buildFontStack(prefs.pureFontFamily);
     const themeFontStack = fontManager.buildFontStack(prefs.themeFontFamily);
 
-    body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
-    body.classList.toggle('str-theme-typo', isEnabled && !pure && Boolean(prefs.themeCustomTypo));
-    body.classList.toggle('str-theme-font', isEnabled && !pure && Boolean(themeFontStack));
-    body.classList.toggle('str-pure-font', isEnabled && pure && Boolean(pureFontStack));
-    body.classList.toggle('str-theme-pad-x', isEnabled && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
-    body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
-    body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
-    body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
+    body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
+    body.classList.toggle('str-theme-typo', active && !pure && Boolean(prefs.themeCustomTypo));
+    body.classList.toggle('str-theme-font', active && !pure && Boolean(themeFontStack));
+    body.classList.toggle('str-pure-font', active && pure && Boolean(pureFontStack));
+    body.classList.toggle('str-theme-pad-x', active && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
+    body.classList.toggle('str-hide-header', active && pure && !prefs.pureShowHeader);
+    body.classList.toggle('str-hide-footer', active && pure && !prefs.pureShowFooter);
+    body.classList.toggle('str-tc-compact', active && prefs.toolCallMode === 'compact');
 
     const s = body.style;
     const eff = store.getEffectivePureColors();
@@ -393,10 +421,10 @@ const readerEngine = (() => {
     if (wp && wp.url) s.setProperty('--str-bg-img', `url("${wp.url}")`);
     else s.removeProperty('--str-bg-img');
 
-    syncStatusBarColor(isEnabled && pure);
+    syncStatusBarColor(active && pure);
     antilag.apply();
 
-    if (isEnabled) {
+    if (active) {
       mountChrome();
       // Reset stale inline props when switching between theme & pure mode
       if (chatEl) {
@@ -410,12 +438,14 @@ const readerEngine = (() => {
         if (mt && !pure) mt.style.removeProperty('--str-col-w');
       }
       layout();
+    } else {
+      unmountChrome();
     }
     emitChange('appearance');
   }
 
   function layout() {
-    if (!isEnabled || !chatEl) return;
+    if (!isReadingActive() || !chatEl) return;
     const prefs = store.get();
     const pure = prefs.visualMode === 'pure';
     const isScroll = getActiveFlipMode() === 'scroll';
@@ -559,11 +589,22 @@ const readerEngine = (() => {
 
   function syncActiveFromDom() {
     if (!isEnabled || !chatEl) return;
+    if (!hasChatMessages()) {
+      if (doc.body.classList.contains('str-reading') || activeMes) {
+        suspendToWelcome();
+      }
+      return;
+    }
+    if (!doc.body.classList.contains('str-reading')) {
+      applyAppearance();
+      restoreOrPickInitialMessage();
+      antilag.scheduleSweep(600);
+      return;
+    }
     mountChrome();
     const list = getNavigableMessages();
     if (!list.length) {
-      activeMes = null;
-      updateIndicators();
+      suspendToWelcome();
       return;
     }
 
@@ -734,7 +775,7 @@ const readerEngine = (() => {
   }
 
   function turn(dir, interactive = false, initialGrabY = 0.5) {
-    if (!isEnabled || !chatEl) return null;
+    if (!isReadingActive() || !chatEl) return null;
     if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
     if (isTopOpen() || isBotOpen()) {
       closeBars();
@@ -858,7 +899,7 @@ const readerEngine = (() => {
   }
 
   function focusMark(mesEl, markEl) {
-    if (!isEnabled || !mesEl || !markEl) return false;
+    if (!isReadingActive() || !mesEl || !markEl) return false;
     pageAnimator.cancel();
     if (activeMes !== mesEl) selectMessage(mesEl, false);
     if (getActiveFlipMode() === 'scroll') {
@@ -880,7 +921,7 @@ const readerEngine = (() => {
   }
 
   function goEdge(edge, scope = 'message') {
-    if (!isEnabled) return false;
+    if (!isReadingActive()) return false;
     pageAnimator.cancel();
     if (scope === 'chat') {
       const list = getNavigableMessages();
@@ -902,7 +943,8 @@ const readerEngine = (() => {
 
   function setEnabled(val) {
     const next = Boolean(val);
-    if (next === isEnabled && doc.body.classList.contains('str-reading') === next) return;
+    const shouldBeActive = next && hasChatMessages();
+    if (next === isEnabled && doc.body.classList.contains('str-reading') === shouldBeActive) return;
     pageAnimator.cancel();
     isEnabled = next;
 
@@ -910,9 +952,11 @@ const readerEngine = (() => {
       lockSheldHeight(false);
       doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
       applyAppearance();
-      restoreOrPickInitialMessage();
-      host.requestAnimationFrame(layout);
-      antilag.scheduleSweep(500);
+      if (hasChatMessages()) {
+        restoreOrPickInitialMessage();
+        host.requestAnimationFrame(layout);
+        antilag.scheduleSweep(500);
+      }
     } else {
       pendingSync = false;
       lockSheldHeight(false);
@@ -972,13 +1016,13 @@ const readerEngine = (() => {
 
     // Never stopPropagation on touchstart/touchend/touchmove so external long-press menus on document receive events!
     onHost(chatEl, 'touchmove', (e) => {
-      if (!isEnabled) return;
+      if (!isReadingActive()) return;
       if (getActiveFlipMode() === 'scroll' || isInsideScrollableSubcard(e.target)) return;
       if (drag && drag.dir && e.cancelable) e.preventDefault();
     }, { passive: false });
 
     onHost(chatEl, 'pointerdown', (e) => {
-      if (!isEnabled || !isActiveSwipeEnabled()) return;
+      if (!isReadingActive() || !isActiveSwipeEnabled()) return;
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
       if (getActiveFlipMode() === 'scroll') return;
       if (isTopOpen() || isBotOpen() || Date.now() - lastBarCloseAt < 350) return;
@@ -1081,7 +1125,7 @@ const readerEngine = (() => {
     onHost(chatEl, 'pointercancel', endDrag);
 
     onHost(chatEl, 'click', (e) => {
-      if (!isEnabled || host.performance.now() < suppressTapUntil) return;
+      if (!isReadingActive() || host.performance.now() < suppressTapUntil) return;
       if (isInteractiveTarget(e.target)) return;
       try { if (host.getSelection?.()?.toString()) return; } catch {}
 
@@ -1133,7 +1177,7 @@ const readerEngine = (() => {
     }, true);
 
     onHost(doc, 'keydown', (e) => {
-      if (!isEnabled || readerPanel.isOpen() || readerModals.isOpen()) return;
+      if (!isReadingActive() || readerPanel.isOpen() || readerModals.isOpen()) return;
       if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],dialog,.popup')) return;
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.key === 'Escape') {
@@ -1211,10 +1255,16 @@ const readerEngine = (() => {
         activeMes = null;
         page = 0;
         if (isEnabled) {
+          if (!hasChatMessages()) suspendToWelcome();
           host.setTimeout(() => {
             if (!lifecycle.disposed && isEnabled) {
-              restoreOrPickInitialMessage();
-              antilag.scheduleSweep(600);
+              if (hasChatMessages()) {
+                if (!doc.body.classList.contains('str-reading')) applyAppearance();
+                restoreOrPickInitialMessage();
+                antilag.scheduleSweep(600);
+              } else {
+                suspendToWelcome();
+              }
             }
           }, 80);
         }
@@ -1287,6 +1337,7 @@ const readerEngine = (() => {
   function getStatus() {
     return {
       enabled: isEnabled,
+      active: isReadingActive(),
       visualMode: store.get().visualMode,
       flipMode: getActiveFlipMode(),
       mesId: activeMes ? activeMes.getAttribute('mesid') : null,
