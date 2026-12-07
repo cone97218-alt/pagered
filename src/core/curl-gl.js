@@ -348,7 +348,8 @@ void main() {
     const baselineY = (topPx, boxH, fm) => (fm.boxH > 0 ? topPx + (boxH - fm.boxH) * 0.5 + fm.asc : topPx + boxH * 0.8);
 
     ctx.textBaseline = 'alphabetic';
-    const drawElText = (el, fallbackAlpha) => {
+    const supportsLS = 'letterSpacing' in ctx;
+    const drawElText = (el, fallbackAlpha, parentEl = null) => {
       if (!el || !el.textContent) return;
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
@@ -357,20 +358,23 @@ void main() {
       const fm = getFontMetrics(fontStr);
       ctx.save();
       const op = parseFloat(cs.opacity);
-      ctx.globalAlpha = Number.isFinite(op) ? op : fallbackAlpha;
+      const pOp = parentEl ? parseFloat(host.getComputedStyle(parentEl).opacity) : 1;
+      ctx.globalAlpha = (Number.isFinite(op) ? op : fallbackAlpha) * (Number.isFinite(pOp) ? pOp : 1);
       ctx.fillStyle = cs.color || eff.ink;
       ctx.font = fontStr;
+      if (supportsLS) ctx.letterSpacing = cs.letterSpacing || 'normal';
       ctx.fillText(el.textContent, r.left - cr.left, baselineY(r.top - cr.top, r.height, fm));
+      if (supportsLS) ctx.letterSpacing = '0px';
       ctx.restore();
     };
 
     if (prefs.pureShowHeader && headerEl) {
-      drawElText(headerEl.querySelector('#str-heading'), 0.58);
+      drawElText(headerEl.querySelector('#str-heading'), 0.58, headerEl);
     }
     if (prefs.pureShowFooter && footerEl) {
       const spans = footerEl.querySelectorAll('span');
-      drawElText(spans[0], 0.56);
-      drawElText(spans[spans.length - 1], 0.56);
+      drawElText(spans[0], 0.58, footerEl);
+      drawElText(spans[spans.length - 1], 0.58, footerEl);
     }
 
     // Clip to text viewport
@@ -414,7 +418,6 @@ void main() {
       range.setEnd(node, idx + 1);
       return range.getBoundingClientRect();
     };
-    const supportsLS = 'letterSpacing' in ctx;
 
     const walker = doc.createTreeWalker(mesText, 4);
     let node;
