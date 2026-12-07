@@ -120,6 +120,13 @@ const TAP_FLIP_LAYOUTS = [
   { id: 'left', label: '左手' },
 ];
 
+const PANEL_SKINS = [
+  { id: 'auto', label: '跟随' },
+  { id: 'light', label: '素白' },
+  { id: 'warm', label: '暖纸' },
+  { id: 'dark', label: '深墨' },
+];
+
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
@@ -160,6 +167,7 @@ const DEFAULT_PREFS = {
   swipeBarsEnabled: false,
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
+  panelSkin: 'auto', // 'auto' | 'light' | 'warm' | 'dark'
   showQrEntry: false,
   // Anti-lag independent switches
   hibernateIframes: true,

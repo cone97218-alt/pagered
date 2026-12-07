@@ -41,11 +41,17 @@ const readerModals = (() => {
     if (fn) fn(result);
   }
 
+  function resolvePanelSkin() {
+    const p = store.get();
+    if (p.panelSkin && p.panelSkin !== 'auto') return p.panelSkin;
+    return p.visualMode === 'pure' ? 'pure' : 'theme';
+  }
+
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
     settlePending();
     cancelValue = false;
     const el = ensureRoot();
-    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
+    el.setAttribute('data-str-ui-skin', resolvePanelSkin());
     el.innerHTML = `
       <div class="str-modal-card" role="dialog" aria-modal="true">
         <div class="str-modal-title">${escapeHtml(title)}</div>
@@ -72,7 +78,7 @@ const readerModals = (() => {
     settlePending();
     cancelValue = null;
     const el = ensureRoot();
-    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
+    el.setAttribute('data-str-ui-skin', resolvePanelSkin());
     el.innerHTML = `
       <div class="str-modal-card" role="dialog" aria-modal="true">
         <div class="str-modal-title">导入网络字体</div>

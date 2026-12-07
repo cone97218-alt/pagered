@@ -15,6 +15,7 @@ const readerPanel = (() => {
     ['bstyle', 'themeBadgeStyle'],
     ['ctap', 'centerTapAction'],
     ['taplayout', 'tapFlipLayout'],
+    ['pskin', 'panelSkin'],
   ];
 
   function buildMarkup() {
@@ -199,6 +200,12 @@ const readerPanel = (() => {
               <input type="text" class="str-text-input" data-text="whitelistSelector" placeholder=".mes_reasoning_details, .thought-block">
             </div>
             <div class="str-card">
+              <div class="str-row">
+                <span>面板外观</span>
+                <div class="str-inline-seg">
+                  ${PANEL_SKINS.map((s) => `<button type="button" data-pskin="${s.id}">${s.label}</button>`).join('')}
+                </div>
+              </div>
               <label class="str-row"><span>底部入口</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
             </div>
             <button type="button" class="str-ghost-btn is-danger" data-act="reset-all">重置配置</button>
@@ -281,7 +288,8 @@ const readerPanel = (() => {
     if (!root) return;
     const prefs = store.get();
     const isPure = prefs.visualMode === 'pure';
-    root.setAttribute('data-str-ui-skin', isPure ? 'pure' : 'theme');
+    const skin = (prefs.panelSkin && prefs.panelSkin !== 'auto') ? prefs.panelSkin : (isPure ? 'pure' : 'theme');
+    root.setAttribute('data-str-ui-skin', skin);
 
     const inputBtn = root.querySelector('[data-act="open-input"]');
     if (inputBtn) {

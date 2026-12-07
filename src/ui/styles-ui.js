@@ -39,7 +39,7 @@ function buildUiCss() {
 
 #${PANEL_ROOT_ID}[data-str-ui-skin="theme"],
 #${MODAL_ROOT_ID}[data-str-ui-skin="theme"] {
-  --str-ui-bg: rgb(from var(--SmartThemeChatTintColor, #222228) r g b / 0.97);
+  --str-ui-bg: color-mix(in srgb, var(--SmartThemeBlurTintColor, #24252d) 92%, #24252d);
   --str-ui-card: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 6%, transparent);
   --str-ui-subtle: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 9%, transparent);
   --str-ui-subtle-act: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 18%, transparent);
@@ -48,6 +48,48 @@ function buildUiCss() {
   --str-ui-muted: color-mix(in srgb, var(--SmartThemeBodyColor, #eaeaea) 50%, transparent);
   --str-ui-border: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
   --str-ui-accent: var(--SmartThemeUnderlineColor, var(--SmartThemeQuoteColor, #7f8ea3));
+  --str-ui-accent-fg: #ffffff;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-skin="light"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="light"] {
+  --str-ui-bg: #f6f7f9;
+  --str-ui-card: #ffffff;
+  --str-ui-subtle: rgba(28, 34, 42, 0.06);
+  --str-ui-subtle-act: #ffffff;
+  --str-ui-fg: #1f242b;
+  --str-ui-fg2: #4b5563;
+  --str-ui-muted: #7c8594;
+  --str-ui-border: rgba(28, 34, 42, 0.12);
+  --str-ui-accent: #4c6ef5;
+  --str-ui-accent-fg: #ffffff;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-skin="warm"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="warm"] {
+  --str-ui-bg: #f4efe6;
+  --str-ui-card: #faf7f1;
+  --str-ui-subtle: rgba(96, 78, 58, 0.09);
+  --str-ui-subtle-act: #fffdf9;
+  --str-ui-fg: #322a22;
+  --str-ui-fg2: #5d4f41;
+  --str-ui-muted: #8a7b6c;
+  --str-ui-border: rgba(96, 78, 58, 0.16);
+  --str-ui-accent: #8b6848;
+  --str-ui-accent-fg: #fffdf9;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-skin="dark"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="dark"] {
+  --str-ui-bg: #23252c;
+  --str-ui-card: #2c2f38;
+  --str-ui-subtle: rgba(255, 255, 255, 0.08);
+  --str-ui-subtle-act: #393d48;
+  --str-ui-fg: #e7e9ee;
+  --str-ui-fg2: #b9becb;
+  --str-ui-muted: #858c9c;
+  --str-ui-border: rgba(255, 255, 255, 0.12);
+  --str-ui-accent: #7a92b8;
   --str-ui-accent-fg: #ffffff;
 }
 

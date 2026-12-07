@@ -41,6 +41,7 @@ const store = (() => {
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
+    if (!PANEL_SKINS.some((m) => m.id === out.panelSkin)) out.panelSkin = 'auto';
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
     out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;

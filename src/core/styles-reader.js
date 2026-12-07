@@ -138,8 +138,8 @@ body.str-reading.str-mode-theme:not(.str-hide-top) #chat {
   padding-top: var(--str-t-pad-top, 44px) !important;
   padding-bottom: var(--str-t-pad-bot, 16px) !important;
 }
-body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
-  padding-bottom: max(var(--str-t-pad-bot, 16px), calc(34px + var(--str-sab, 0px))) !important;
+body.str-reading.str-mode-theme.str-hide-top:not(.str-hide-bot) #chat {
+  padding-bottom: var(--str-t-pad-bot, 16px) !important;
 }
 
 /* Optional independent typography & asymmetric left/right margin balancing in Theme Mode */
@@ -612,12 +612,11 @@ body.str-reading.str-hide-top.str-top-open #top-bar {
   min-height: calc(42px + var(--str-sat, 0px)) !important;
   padding-top: var(--str-sat, 0px) !important;
   box-sizing: border-box !important;
-  background: rgb(from var(--SmartThemeChatTintColor, #222228) r g b / 0.96) !important;
-  border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.14)) !important;
   z-index: 9380 !important;
 }
 body.str-reading.str-mode-pure.str-top-open #top-bar {
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--str-top-ink, #322d26) 14%, transparent) !important;
 }
 body.str-reading.str-hide-top.str-top-open #top-settings-holder {
   position: fixed !important;

@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 0b6976c9 | 2026-12-07T15:49:41.990Z
+// ST-PageRed Bundle | build e7094af0 | 2026-12-07T16:03:05.383Z
 (function () {
   'use strict';
-  const BUILD_HASH = '0b6976c9';
+  const BUILD_HASH = 'e7094af0';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -126,6 +126,13 @@ const TAP_FLIP_LAYOUTS = [
   { id: 'left', label: '左手' },
 ];
 
+const PANEL_SKINS = [
+  { id: 'auto', label: '跟随' },
+  { id: 'light', label: '素白' },
+  { id: 'warm', label: '暖纸' },
+  { id: 'dark', label: '深墨' },
+];
+
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
@@ -166,6 +173,7 @@ const DEFAULT_PREFS = {
   swipeBarsEnabled: false,
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
+  panelSkin: 'auto', // 'auto' | 'light' | 'warm' | 'dark'
   showQrEntry: false,
   // Anti-lag independent switches
   hibernateIframes: true,
@@ -442,6 +450,7 @@ const store = (() => {
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
+    if (!PANEL_SKINS.some((m) => m.id === out.panelSkin)) out.panelSkin = 'auto';
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
     out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;
@@ -1382,8 +1391,8 @@ body.str-reading.str-mode-theme:not(.str-hide-top) #chat {
   padding-top: var(--str-t-pad-top, 44px) !important;
   padding-bottom: var(--str-t-pad-bot, 16px) !important;
 }
-body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
-  padding-bottom: max(var(--str-t-pad-bot, 16px), calc(34px + var(--str-sab, 0px))) !important;
+body.str-reading.str-mode-theme.str-hide-top:not(.str-hide-bot) #chat {
+  padding-bottom: var(--str-t-pad-bot, 16px) !important;
 }
 
 /* Optional independent typography & asymmetric left/right margin balancing in Theme Mode */
@@ -1856,12 +1865,11 @@ body.str-reading.str-hide-top.str-top-open #top-bar {
   min-height: calc(42px + var(--str-sat, 0px)) !important;
   padding-top: var(--str-sat, 0px) !important;
   box-sizing: border-box !important;
-  background: rgb(from var(--SmartThemeChatTintColor, #222228) r g b / 0.96) !important;
-  border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.14)) !important;
   z-index: 9380 !important;
 }
 body.str-reading.str-mode-pure.str-top-open #top-bar {
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--str-top-ink, #322d26) 14%, transparent) !important;
 }
 body.str-reading.str-hide-top.str-top-open #top-settings-holder {
   position: fixed !important;
@@ -4974,7 +4982,7 @@ function buildUiCss() {
 
 #${PANEL_ROOT_ID}[data-str-ui-skin="theme"],
 #${MODAL_ROOT_ID}[data-str-ui-skin="theme"] {
-  --str-ui-bg: rgb(from var(--SmartThemeChatTintColor, #222228) r g b / 0.97);
+  --str-ui-bg: color-mix(in srgb, var(--SmartThemeBlurTintColor, #24252d) 92%, #24252d);
   --str-ui-card: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 6%, transparent);
   --str-ui-subtle: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 9%, transparent);
   --str-ui-subtle-act: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 18%, transparent);
@@ -4983,6 +4991,48 @@ function buildUiCss() {
   --str-ui-muted: color-mix(in srgb, var(--SmartThemeBodyColor, #eaeaea) 50%, transparent);
   --str-ui-border: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
   --str-ui-accent: var(--SmartThemeUnderlineColor, var(--SmartThemeQuoteColor, #7f8ea3));
+  --str-ui-accent-fg: #ffffff;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-skin="light"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="light"] {
+  --str-ui-bg: #f6f7f9;
+  --str-ui-card: #ffffff;
+  --str-ui-subtle: rgba(28, 34, 42, 0.06);
+  --str-ui-subtle-act: #ffffff;
+  --str-ui-fg: #1f242b;
+  --str-ui-fg2: #4b5563;
+  --str-ui-muted: #7c8594;
+  --str-ui-border: rgba(28, 34, 42, 0.12);
+  --str-ui-accent: #4c6ef5;
+  --str-ui-accent-fg: #ffffff;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-skin="warm"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="warm"] {
+  --str-ui-bg: #f4efe6;
+  --str-ui-card: #faf7f1;
+  --str-ui-subtle: rgba(96, 78, 58, 0.09);
+  --str-ui-subtle-act: #fffdf9;
+  --str-ui-fg: #322a22;
+  --str-ui-fg2: #5d4f41;
+  --str-ui-muted: #8a7b6c;
+  --str-ui-border: rgba(96, 78, 58, 0.16);
+  --str-ui-accent: #8b6848;
+  --str-ui-accent-fg: #fffdf9;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-skin="dark"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="dark"] {
+  --str-ui-bg: #23252c;
+  --str-ui-card: #2c2f38;
+  --str-ui-subtle: rgba(255, 255, 255, 0.08);
+  --str-ui-subtle-act: #393d48;
+  --str-ui-fg: #e7e9ee;
+  --str-ui-fg2: #b9becb;
+  --str-ui-muted: #858c9c;
+  --str-ui-border: rgba(255, 255, 255, 0.12);
+  --str-ui-accent: #7a92b8;
   --str-ui-accent-fg: #ffffff;
 }
 
@@ -5606,11 +5656,17 @@ const readerModals = (() => {
     if (fn) fn(result);
   }
 
+  function resolvePanelSkin() {
+    const p = store.get();
+    if (p.panelSkin && p.panelSkin !== 'auto') return p.panelSkin;
+    return p.visualMode === 'pure' ? 'pure' : 'theme';
+  }
+
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
     settlePending();
     cancelValue = false;
     const el = ensureRoot();
-    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
+    el.setAttribute('data-str-ui-skin', resolvePanelSkin());
     el.innerHTML = `
       <div class="str-modal-card" role="dialog" aria-modal="true">
         <div class="str-modal-title">${escapeHtml(title)}</div>
@@ -5637,7 +5693,7 @@ const readerModals = (() => {
     settlePending();
     cancelValue = null;
     const el = ensureRoot();
-    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
+    el.setAttribute('data-str-ui-skin', resolvePanelSkin());
     el.innerHTML = `
       <div class="str-modal-card" role="dialog" aria-modal="true">
         <div class="str-modal-title">导入网络字体</div>
@@ -5720,6 +5776,7 @@ const readerPanel = (() => {
     ['bstyle', 'themeBadgeStyle'],
     ['ctap', 'centerTapAction'],
     ['taplayout', 'tapFlipLayout'],
+    ['pskin', 'panelSkin'],
   ];
 
   function buildMarkup() {
@@ -5904,6 +5961,12 @@ const readerPanel = (() => {
               <input type="text" class="str-text-input" data-text="whitelistSelector" placeholder=".mes_reasoning_details, .thought-block">
             </div>
             <div class="str-card">
+              <div class="str-row">
+                <span>面板外观</span>
+                <div class="str-inline-seg">
+                  ${PANEL_SKINS.map((s) => `<button type="button" data-pskin="${s.id}">${s.label}</button>`).join('')}
+                </div>
+              </div>
               <label class="str-row"><span>底部入口</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
             </div>
             <button type="button" class="str-ghost-btn is-danger" data-act="reset-all">重置配置</button>
@@ -5986,7 +6049,8 @@ const readerPanel = (() => {
     if (!root) return;
     const prefs = store.get();
     const isPure = prefs.visualMode === 'pure';
-    root.setAttribute('data-str-ui-skin', isPure ? 'pure' : 'theme');
+    const skin = (prefs.panelSkin && prefs.panelSkin !== 'auto') ? prefs.panelSkin : (isPure ? 'pure' : 'theme');
+    root.setAttribute('data-str-ui-skin', skin);
 
     const inputBtn = root.querySelector('[data-act="open-input"]');
     if (inputBtn) {
