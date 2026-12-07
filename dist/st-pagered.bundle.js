@@ -1,0 +1,4384 @@
+// ST-PageRed Bundle | build 41e47d2e | 2026-12-07T07:19:42.953Z
+(function () {
+  'use strict';
+  const BUILD_HASH = '41e47d2e';
+
+// === src/constants.js ===
+// Global constants, defaults, and preset definitions for ST-PageRed
+
+const RUNTIME_SYMBOL = Symbol.for('st-pagered-runtime');
+const REOPEN_KEY = '__st_pagered_reopen__';
+
+const REPO_OWNER = 'cone97218-alt';
+const REPO_NAME = 'pagered';
+const BRANCH = 'main';
+const BUNDLE_PATH = 'dist/st-pagered.bundle.js';
+const VERSION_PATH = 'dist/version.json';
+
+const IDB_NAME = 'st_pagered_db';
+const IDB_STORE = 'kv';
+const ASSET_DB_NAME = 'st_pagered_assets';
+const ASSET_DB_STORE = 'wallpapers';
+
+const KEY_PREFS = 'pagered_prefs_v1';
+const KEY_POSITIONS = 'pagered_positions_v1';
+const KEY_CODE = 'loader_bundle_code';
+const KEY_HASH = 'loader_bundle_hash';
+
+const LS_PREFS_KEY = 'st_pagered_prefs_v1';
+const LS_POS_KEY = 'st_pagered_positions_v1';
+const LS_HASH_KEY = 'st_pagered_loader_hash';
+
+const STYLE_READER_ID = 'str-reader-style';
+const STYLE_ANTILAG_ID = 'str-antilag-style';
+const STYLE_UI_ID = 'str-ui-style';
+
+const EXT_MENU_ITEM_ID = 'str-ext-menu-item';
+const QR_BTN_ID = 'str-qr-btn';
+const PANEL_ROOT_ID = 'str-panel-root';
+const MODAL_ROOT_ID = 'str-modal-root';
+
+const COL_GAP = 36;
+const MAX_WALLPAPERS = 6;
+const MAX_SAVED_CHATS = 120;
+
+const PAPER_PRESETS = [
+  { id: 'xuan', name: '素宣白', paper: '#f3efe6', ink: '#322d26', quote: '#7c5c3e' },
+  { id: 'apricot', name: '暖杏黄', paper: '#e7dac2', ink: '#3e3326', quote: '#8a5a36' },
+  { id: 'mist', name: '雾蓝纸', paper: '#d6dde4', ink: '#2c3540', quote: '#4b6584' },
+  { id: 'bamboo', name: '竹影绿', paper: '#d6e2d3', ink: '#263529', quote: '#3d6b4c' },
+  { id: 'caramel', name: '焦糖夜', paper: '#1e1c1a', ink: '#d6cfc5', quote: '#c8a682' },
+  { id: 'slate', name: '深石板', paper: '#1c2026', ink: '#c8d0da', quote: '#8fa8c8' },
+];
+
+const FLIP_MODES = [
+  { id: 'cover', label: '覆盖' },
+  { id: 'slide', label: '平移' },
+  { id: 'fade', label: '淡入' },
+  { id: 'vertical', label: '上下' },
+  { id: 'scroll', label: '自由滚动' },
+  { id: 'none', label: '无动画' },
+];
+
+const ALIGN_MODES = [
+  { id: 'left', label: '左对齐' },
+  { id: 'justify', label: '两端' },
+  { id: 'right', label: '右对齐' },
+];
+
+const TOOL_CALL_MODES = [
+  { id: 'skip', label: '自动跳过' },
+  { id: 'compact', label: '极简显示' },
+  { id: 'normal', label: '正常显示' },
+];
+
+const DEFAULT_PREFS = {
+  enabled: true,
+  visualMode: 'theme', // 'theme' | 'pure'
+  flipMode: 'cover',   // 'cover' | 'slide' | 'fade' | 'vertical' | 'scroll' | 'none'
+  swipeEnabled: true,
+  tapFlipEnabled: true,
+  themeFullscreen: false,
+  showPageBadge: true,
+  autoRestorePos: true,
+  autoFollowNew: true,
+  toolCallMode: 'skip',
+  whitelistSelector: '.mes_reasoning_details, .thought-block, details',
+  showQrEntry: false,
+  panelTheme: 'auto', // 'auto' | 'light' | 'dark'
+  hibernateIframes: true,
+  cleanBlur: true,
+  lazyRender: true,
+  // Pure book mode visual settings
+  purePaper: '#f3efe6',
+  pureInk: '#322d26',
+  pureQuote: '#7c5c3e',
+  pureBgEnabled: false,
+  pureBgId: null,
+  pureBgColors: {},
+  pureFontSize: 17,
+  pureLineHeight: 1.85,
+  pureParaGap: 0.9,
+  pureIndent: false,
+  pureAlign: 'justify',
+  purePadX: 22,
+  purePadY: 12,
+};
+
+const PERSIST_KEYS = Object.keys(DEFAULT_PREFS);
+
+// === src/host.js ===
+// Host window bridge, lifecycle management, and shared utilities
+
+const host = (() => {
+  try {
+    if (window.parent && window.parent !== window && window.parent.document) {
+      return window.parent;
+    }
+  } catch {}
+  return window;
+})();
+
+const doc = host.document;
+
+// Execute previous runtime cleanup idempotently before booting
+try {
+  if (typeof host[RUNTIME_SYMBOL] === 'function') {
+    host[RUNTIME_SYMBOL]();
+  }
+} catch (e) {
+  console.warn('[ST-PageRed] Previous cleanup failed:', e);
+}
+
+const AbortCtrlCtor = host.AbortController || AbortController;
+const abortController = new AbortCtrlCtor();
+
+const lifecycle = {
+  disposed: false,
+  cleanups: [],
+  styleIds: new Set(),
+};
+
+function addCleanup(fn) {
+  if (typeof fn === 'function') lifecycle.cleanups.push(fn);
+}
+
+function onHost(target, event, handler, options = false) {
+  if (!target || typeof target.addEventListener !== 'function') return;
+  const opts = typeof options === 'boolean'
+    ? { capture: options, signal: abortController.signal }
+    : Object.assign({}, options, { signal: abortController.signal });
+  try {
+    target.addEventListener(event, handler, opts);
+  } catch {
+    // Fallback for environments rejecting signal on cross-realm targets
+    const fallbackOpts = typeof options === 'boolean' ? options : Object.assign({}, options);
+    if (typeof fallbackOpts === 'object') delete fallbackOpts.signal;
+    target.addEventListener(event, handler, fallbackOpts);
+    addCleanup(() => {
+      try { target.removeEventListener(event, handler, fallbackOpts); } catch {}
+    });
+  }
+}
+
+function trackStyle(id, cssText) {
+  let el = doc.getElementById(id);
+  if (!cssText) {
+    if (el) el.remove();
+    return null;
+  }
+  if (!el) {
+    el = doc.createElement('style');
+    el.id = id;
+    el.setAttribute('data-str-managed', '1');
+    (doc.head || doc.documentElement).appendChild(el);
+  }
+  if (el.textContent !== cssText) {
+    el.textContent = cssText;
+  }
+  lifecycle.styleIds.add(id);
+  return el;
+}
+
+function disposeRuntime() {
+  if (lifecycle.disposed) return;
+  lifecycle.disposed = true;
+  try { abortController.abort(); } catch {}
+  for (let i = lifecycle.cleanups.length - 1; i >= 0; i--) {
+    try { lifecycle.cleanups[i](); } catch (e) {
+      console.warn('[ST-PageRed] Cleanup error:', e);
+    }
+  }
+  lifecycle.cleanups.length = 0;
+  lifecycle.styleIds.forEach((id) => {
+    try { doc.getElementById(id)?.remove(); } catch {}
+  });
+  lifecycle.styleIds.clear();
+  if (host[RUNTIME_SYMBOL] === disposeRuntime) {
+    try { delete host[RUNTIME_SYMBOL]; } catch {}
+  }
+}
+
+host[RUNTIME_SYMBOL] = disposeRuntime;
+window.addEventListener('pagehide', disposeRuntime, { once: true });
+window.addEventListener('unload', disposeRuntime, { once: true });
+
+function notify(type, message) {
+  try {
+    if (host.toastr && typeof host.toastr[type] === 'function') {
+      host.toastr[type](message);
+      return;
+    }
+  } catch {}
+  console.log(`[ST-PageRed:${type}]`, message);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeHex(raw) {
+  const cleaned = String(raw || '').trim().replace(/^#+/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    return '#' + cleaned.split('').map((c) => c + c).join('').toLowerCase();
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return '#' + cleaned.toLowerCase();
+  }
+  return null;
+}
+
+function getSTContext() {
+  try {
+    if (host.SillyTavern && typeof host.SillyTavern.getContext === 'function') {
+      return host.SillyTavern.getContext();
+    }
+  } catch {}
+  return null;
+}
+
+function getChatKey() {
+  try {
+    const ctx = getSTContext();
+    if (ctx) {
+      if (ctx.groupId && ctx.chatId) return `group:${ctx.groupId}:${ctx.chatId}`;
+      if (ctx.characterId != null && ctx.chatId) return `char:${ctx.characterId}:${ctx.chatId}`;
+      if (ctx.chatId) return `chat:${ctx.chatId}`;
+    }
+  } catch {}
+  return 'default';
+}
+
+function detectHostDark() {
+  try {
+    const temp = doc.createElement('div');
+    temp.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;color:var(--SmartThemeBodyColor,#ffffff);';
+    doc.body.appendChild(temp);
+    const rgb = host.getComputedStyle(temp).color;
+    temp.remove();
+    const m = rgb && rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m) {
+      const lum = (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3])) / 255;
+      return lum > 0.55;
+    }
+  } catch {}
+  try {
+    return Boolean(host.matchMedia && host.matchMedia('(prefers-color-scheme: dark)').matches);
+  } catch {
+    return true;
+  }
+}
+
+function resolveUiMode(panelTheme) {
+  if (panelTheme === 'light' || panelTheme === 'dark') return panelTheme;
+  return detectHostDark() ? 'dark' : 'light';
+}
+
+// === src/store.js ===
+// Persistent preferences & per-chat reading positions (IndexedDB primary + localStorage sync)
+
+const store = (() => {
+  let dbPromise = null;
+  let state = Object.assign({}, DEFAULT_PREFS);
+  let positions = {};
+  const listeners = new Set();
+
+  function openKV() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      try {
+        const idb = host.indexedDB || window.indexedDB;
+        if (!idb) return reject(new Error('No IDB'));
+        const req = idb.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+            req.result.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    return dbPromise;
+  }
+
+  async function idbGet(key) {
+    try {
+      const db = await openKV();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result ?? null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function idbSet(key, val) {
+    try {
+      const db = await openKV();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+  }
+
+  function sanitizePrefs(raw) {
+    const out = Object.assign({}, DEFAULT_PREFS);
+    if (!raw || typeof raw !== 'object') return out;
+    for (const k of PERSIST_KEYS) {
+      if (raw[k] !== undefined) out[k] = raw[k];
+    }
+    if (out.visualMode !== 'theme' && out.visualMode !== 'pure') out.visualMode = 'theme';
+    if (!FLIP_MODES.some((m) => m.id === out.flipMode)) out.flipMode = 'cover';
+    if (!ALIGN_MODES.some((m) => m.id === out.pureAlign)) out.pureAlign = 'justify';
+    if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
+    if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
+
+    out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
+    out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;
+    out.pureQuote = normalizeHex(out.pureQuote) || DEFAULT_PREFS.pureQuote;
+    out.pureFontSize = Math.min(32, Math.max(12, Number(out.pureFontSize) || 17));
+    out.pureLineHeight = Math.min(2.6, Math.max(1.2, Number(out.pureLineHeight) || 1.85));
+    out.pureParaGap = Math.min(2.4, Math.max(0, Number(out.pureParaGap) ?? 0.9));
+    out.purePadX = Math.min(64, Math.max(8, Number(out.purePadX) || 22));
+    out.purePadY = Math.min(64, Math.max(0, Number(out.purePadY) ?? 12));
+
+    if (!out.pureBgColors || typeof out.pureBgColors !== 'object' || Array.isArray(out.pureBgColors)) {
+      out.pureBgColors = {};
+    }
+    return out;
+  }
+
+  // Synchronous hydrate from localStorage so boot has zero flash
+  try {
+    const rawPrefs = host.localStorage?.getItem(LS_PREFS_KEY);
+    if (rawPrefs) state = sanitizePrefs(JSON.parse(rawPrefs));
+  } catch {}
+  try {
+    const rawPos = host.localStorage?.getItem(LS_POS_KEY);
+    if (rawPos) {
+      const parsed = JSON.parse(rawPos);
+      if (parsed && typeof parsed === 'object') positions = parsed;
+    }
+  } catch {}
+
+  function persistPrefs() {
+    const payload = {};
+    for (const k of PERSIST_KEYS) payload[k] = state[k];
+    idbSet(KEY_PREFS, payload).catch(() => {});
+    try { host.localStorage?.setItem(LS_PREFS_KEY, JSON.stringify(payload)); } catch {}
+  }
+
+  let posSaveTimer = null;
+  function persistPositions() {
+    if (posSaveTimer) host.clearTimeout(posSaveTimer);
+    posSaveTimer = host.setTimeout(() => {
+      posSaveTimer = null;
+      const entries = Object.entries(positions);
+      if (entries.length > MAX_SAVED_CHATS) {
+        entries.sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
+        positions = Object.fromEntries(entries.slice(0, MAX_SAVED_CHATS));
+      }
+      idbSet(KEY_POSITIONS, positions).catch(() => {});
+      try { host.localStorage?.setItem(LS_POS_KEY, JSON.stringify(positions)); } catch {}
+    }, 300);
+  }
+
+  addCleanup(() => {
+    if (posSaveTimer) {
+      host.clearTimeout(posSaveTimer);
+      posSaveTimer = null;
+    }
+  });
+
+  async function hydrateFromIDB() {
+    const [savedPrefs, savedPos] = await Promise.all([
+      idbGet(KEY_PREFS),
+      idbGet(KEY_POSITIONS),
+    ]);
+    if (lifecycle.disposed) return;
+    let changed = false;
+    if (savedPrefs && typeof savedPrefs === 'object') {
+      const next = sanitizePrefs(savedPrefs);
+      if (JSON.stringify(next) !== JSON.stringify(state)) {
+        state = next;
+        changed = true;
+      }
+    }
+    if (savedPos && typeof savedPos === 'object') {
+      positions = Object.assign({}, savedPos, positions);
+    }
+    if (changed) emit(PERSIST_KEYS);
+  }
+
+  function emit(changedKeys) {
+    listeners.forEach((fn) => {
+      try { fn(state, changedKeys); } catch (e) {
+        console.warn('[ST-PageRed] Store listener error:', e);
+      }
+    });
+  }
+
+  function get() {
+    return state;
+  }
+
+  function update(patch) {
+    if (!patch || typeof patch !== 'object') return;
+    const changedKeys = [];
+    for (const key of Object.keys(patch)) {
+      if (!PERSIST_KEYS.includes(key)) continue;
+      if (state[key] !== patch[key]) {
+        state[key] = patch[key];
+        changedKeys.push(key);
+      }
+    }
+    if (!changedKeys.length) return;
+    state = sanitizePrefs(state);
+    persistPrefs();
+    emit(changedKeys);
+  }
+
+  function getEffectivePureColors() {
+    if (state.pureBgEnabled && state.pureBgId) {
+      const pair = state.pureBgColors?.[state.pureBgId];
+      if (pair) {
+        return {
+          ink: normalizeHex(pair.ink) || state.pureInk,
+          quote: normalizeHex(pair.quote) || state.pureQuote,
+        };
+      }
+    }
+    return { ink: state.pureInk, quote: state.pureQuote };
+  }
+
+  function setEffectivePureColor(key, hex) {
+    const norm = normalizeHex(hex);
+    if (!norm) return;
+    if (key === 'paper') {
+      update({ purePaper: norm });
+      return;
+    }
+    if (key === 'ink' || key === 'quote') {
+      if (state.pureBgEnabled && state.pureBgId) {
+        const map = Object.assign({}, state.pureBgColors);
+        const cur = Object.assign({ ink: state.pureInk, quote: state.pureQuote }, map[state.pureBgId]);
+        cur[key] = norm;
+        map[state.pureBgId] = cur;
+        update({ pureBgColors: map });
+      } else {
+        update(key === 'ink' ? { pureInk: norm } : { pureQuote: norm });
+      }
+    }
+  }
+
+  function getPosition(chatKey) {
+    return positions[chatKey] || null;
+  }
+
+  function setPosition(chatKey, mesId, page) {
+    if (!chatKey) return;
+    positions[chatKey] = {
+      mesId: String(mesId),
+      page: Math.max(0, Number(page) || 0),
+      updatedAt: Date.now(),
+    };
+    persistPositions();
+  }
+
+  function subscribe(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  return {
+    get,
+    update,
+    subscribe,
+    hydrateFromIDB,
+    getEffectivePureColors,
+    setEffectivePureColor,
+    getPosition,
+    setPosition,
+    idbGet,
+    idbSet,
+  };
+})();
+
+// === src/core/wallpaper-db.js ===
+// IndexedDB local wallpaper storage for Pure Book Mode (max 6 wallpapers, smart compression)
+
+const wallpaperDB = (() => {
+  let dbPromise = null;
+  let list = [];
+  const activeUrls = new Set();
+
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      try {
+        const idb = host.indexedDB || window.indexedDB;
+        if (!idb) return reject(new Error('IndexedDB unavailable'));
+        const req = idb.open(ASSET_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(ASSET_DB_STORE)) {
+            req.result.createObjectStore(ASSET_DB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    return dbPromise;
+  }
+
+  async function dbGet(key) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(ASSET_DB_STORE, 'readonly');
+      const req = tx.objectStore(ASSET_DB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function dbPut(key, val) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(ASSET_DB_STORE, 'readwrite');
+      tx.objectStore(ASSET_DB_STORE).put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function extractPalette(img) {
+    try {
+      const w = 32;
+      const h = 44;
+      const cvs = doc.createElement('canvas');
+      cvs.width = w;
+      cvs.height = h;
+      const ctx = cvs.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, w, h);
+      const sample = (y0, y1) => {
+        const data = ctx.getImageData(0, y0, w, Math.max(1, y1 - y0)).data;
+        let r = 0, g = 0, b = 0, c = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 20) continue;
+          r += data[i]; g += data[i + 1]; b += data[i + 2]; c++;
+        }
+        if (!c) return { hex: '#e8edf2', lum: 220 };
+        r = Math.round(r / c); g = Math.round(g / c); b = Math.round(b / c);
+        return {
+          hex: '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''),
+          lum: (r * 299 + g * 587 + b * 114) / 1000,
+        };
+      };
+      const topS = sample(0, 6);
+      const botS = sample(h - 6, h);
+      const midS = sample(6, h - 6);
+      return {
+        top: topS.hex,
+        bot: botS.hex,
+        mid: midS.hex,
+        topInk: topS.lum < 128 ? '#e6ebf2' : '#2d3540',
+        botInk: botS.lum < 128 ? '#e6ebf2' : '#2d3540',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function prepareEntry(item) {
+    const rawUrl = host.URL.createObjectURL(item.blob);
+    const img = new host.Image();
+    img.src = rawUrl;
+    try {
+      await img.decode();
+    } catch {
+      try { host.URL.revokeObjectURL(rawUrl); } catch {}
+      throw new Error('图片解码失败');
+    }
+    const palette = extractPalette(img);
+    let finalBlob = item.blob;
+    let renderUrl = rawUrl;
+    const nw = img.naturalWidth || 0;
+    const nh = img.naturalHeight || 0;
+    const maxDim = 1280;
+    // Compress only oversized images (> 2MB or > 1280px) to protect mobile WebView VRAM
+    if ((item.blob.size > 2 * 1024 * 1024 || nw > maxDim || nh > maxDim) && nw > 0 && nh > 0) {
+      try {
+        const scale = Math.min(1, maxDim / Math.max(nw, nh));
+        const cvs = doc.createElement('canvas');
+        cvs.width = Math.max(1, Math.round(nw * scale));
+        cvs.height = Math.max(1, Math.round(nh * scale));
+        const c2d = cvs.getContext('2d');
+        if (c2d) {
+          c2d.drawImage(img, 0, 0, cvs.width, cvs.height);
+          const blob = await new Promise((res) => cvs.toBlob(res, 'image/webp', 0.9));
+          if (blob && blob.size < item.blob.size) {
+            finalBlob = blob;
+            const nextUrl = host.URL.createObjectURL(blob);
+            try { host.URL.revokeObjectURL(rawUrl); } catch {}
+            renderUrl = nextUrl;
+          }
+        }
+      } catch {}
+    }
+    activeUrls.add(renderUrl);
+    return {
+      id: item.id,
+      name: item.name || '壁纸',
+      blob: finalBlob,
+      url: renderUrl,
+      palette,
+    };
+  }
+
+  async function loadAll() {
+    try {
+      const saved = await dbGet('list');
+      if (!Array.isArray(saved) || !saved.length || lifecycle.disposed) return [];
+      const next = [];
+      for (const item of saved.slice(0, MAX_WALLPAPERS)) {
+        if (lifecycle.disposed) break;
+        if (!item || !item.blob) continue;
+        try {
+          next.push(await prepareEntry(item));
+        } catch {}
+      }
+      if (lifecycle.disposed) {
+        revokeAll();
+        return [];
+      }
+      list = next;
+      return list;
+    } catch {
+      return [];
+    }
+  }
+
+  async function addFile(file) {
+    if (list.length >= MAX_WALLPAPERS) throw new Error(`最多保存 ${MAX_WALLPAPERS} 张壁纸`);
+    if (file.size > 15 * 1024 * 1024) throw new Error('图片不能超过 15MB');
+    const id = (host.crypto && host.crypto.randomUUID) ? host.crypto.randomUUID() : `bg_${Date.now()}`;
+    const entry = await prepareEntry({ id, name: file.name, blob: file });
+    const next = [...list, entry];
+    await dbPut('list', next.map(({ id: i, name: n, blob: b }) => ({ id: i, name: n, blob: b })));
+    list = next;
+    return entry;
+  }
+
+  async function removeById(id) {
+    const target = list.find((b) => b.id === id);
+    const next = list.filter((b) => b.id !== id);
+    await dbPut('list', next.map(({ id: i, name: n, blob: b }) => ({ id: i, name: n, blob: b })));
+    if (target) {
+      try { host.URL.revokeObjectURL(target.url); } catch {}
+      activeUrls.delete(target.url);
+    }
+    list = next;
+    return list;
+  }
+
+  function getList() {
+    return list;
+  }
+
+  function getById(id) {
+    return list.find((b) => b.id === id) || null;
+  }
+
+  function revokeAll() {
+    activeUrls.forEach((u) => {
+      try { host.URL.revokeObjectURL(u); } catch {}
+    });
+    activeUrls.clear();
+    list = [];
+  }
+
+  addCleanup(revokeAll);
+
+  return { loadAll, addFile, removeById, getList, getById };
+})();
+
+// === src/core/antilag.js ===
+// Lightweight performance guard: iframe hibernation, blur cleanup, and lazy rendering
+
+const antilag = (() => {
+  let sweepTimer = null;
+  let lazyWakeObs = null;
+
+  function buildAntiLagCss(prefs) {
+    let css = '';
+    if (prefs.cleanBlur) {
+      css += `
+body.str-reading #chat,
+body.str-reading #chat .mes.str-active,
+body.str-reading #chat .mes.str-active .mes_block,
+body.str-reading #chat .mes.str-active .mes_text {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.str-reading.str-turning #chat .mes_text *,
+body.str-reading.str-turning .str-turn-layer .mes_text * {
+  animation-play-state: paused !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
+}
+`;
+    }
+    if (prefs.lazyRender) {
+      css += `
+body:not(.str-reading) #chat > .mes {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+body:not(.str-reading) #chat > .mes:nth-last-child(-n+5) {
+  content-visibility: visible !important;
+}
+`;
+    }
+    return css;
+  }
+
+  function apply() {
+    const prefs = store.get();
+    trackStyle(STYLE_ANTILAG_ID, buildAntiLagCss(prefs));
+    if (!prefs.hibernateIframes) {
+      wakeAll();
+    }
+  }
+
+  function hibernateIframe(ifr) {
+    if (!ifr || ifr.dataset.strHib === '1') return;
+    const hasDoc = ifr.hasAttribute('srcdoc') && ifr.getAttribute('srcdoc') !== '';
+    const rawSrc = ifr.getAttribute('src') || '';
+    const hasSrc = Boolean(rawSrc && rawSrc !== 'about:blank' && /^(https?:|\/|data:)/i.test(rawSrc));
+    if (!hasDoc && !hasSrc) return;
+    if (hasDoc) {
+      ifr.dataset.strSrcdoc = ifr.getAttribute('srcdoc');
+      ifr.removeAttribute('srcdoc');
+    }
+    if (hasSrc) {
+      ifr.dataset.strSrc = rawSrc;
+    }
+    ifr.dataset.strHib = '1';
+    ifr.setAttribute('src', 'about:blank');
+  }
+
+  function wakeIframe(ifr) {
+    if (!ifr || ifr.dataset.strHib !== '1') return;
+    delete ifr.dataset.strHib;
+    if (ifr.dataset.strSrcdoc !== undefined) {
+      ifr.setAttribute('srcdoc', ifr.dataset.strSrcdoc);
+      delete ifr.dataset.strSrcdoc;
+    }
+    if (ifr.dataset.strSrc !== undefined) {
+      ifr.setAttribute('src', ifr.dataset.strSrc);
+      delete ifr.dataset.strSrc;
+    } else {
+      ifr.removeAttribute('src');
+    }
+  }
+
+  function wakeMessage(mes) {
+    if (!mes) return;
+    mes.querySelectorAll('iframe[data-str-hib="1"]').forEach(wakeIframe);
+  }
+
+  function stopLazyWake() {
+    if (lazyWakeObs) {
+      try { lazyWakeObs.disconnect(); } catch {}
+      lazyWakeObs = null;
+    }
+  }
+
+  function wakeAll() {
+    stopLazyWake();
+    const chat = doc.getElementById('chat');
+    if (!chat) return;
+    chat.querySelectorAll('iframe[data-str-hib="1"]').forEach(wakeIframe);
+  }
+
+  function wakeRecentAndLazyOld() {
+    stopLazyWake();
+    const chat = doc.getElementById('chat');
+    if (!chat) return;
+    const list = Array.from(chat.querySelectorAll(':scope > .mes[mesid]'));
+    const recentStart = Math.max(0, list.length - 4);
+    const older = [];
+    for (let i = 0; i < list.length; i++) {
+      if (i >= recentStart) {
+        wakeMessage(list[i]);
+      } else if (list[i].querySelector('iframe[data-str-hib="1"]')) {
+        older.push(list[i]);
+      }
+    }
+    if (!older.length) return;
+    if (typeof host.IntersectionObserver === 'function') {
+      lazyWakeObs = new host.IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          wakeMessage(entry.target);
+          lazyWakeObs?.unobserve(entry.target);
+        }
+      }, { root: chat, rootMargin: '400px 0px' });
+      older.forEach((m) => lazyWakeObs.observe(m));
+    } else {
+      older.forEach(wakeMessage);
+    }
+  }
+
+  function sweepNow() {
+    sweepTimer = null;
+    if (lifecycle.disposed || !store.get().hibernateIframes) return;
+    if (pageAnimator.isTurning()) {
+      scheduleSweep(600);
+      return;
+    }
+    const chat = doc.getElementById('chat');
+    if (!chat || !doc.body.classList.contains('str-reading')) return;
+    const active = readerEngine.getActiveMessage();
+    const list = chat.querySelectorAll(':scope > .mes[mesid]');
+    for (let i = 0; i < list.length; i++) {
+      const mes = list[i];
+      const keep = mes === active;
+      const ifrs = mes.querySelectorAll('iframe');
+      for (let j = 0; j < ifrs.length; j++) {
+        if (keep) wakeIframe(ifrs[j]);
+        else hibernateIframe(ifrs[j]);
+      }
+      if (!keep) {
+        mes.querySelectorAll('video, audio').forEach((media) => {
+          try { if (!media.paused) media.pause(); } catch {}
+        });
+      }
+    }
+  }
+
+  function scheduleSweep(delay = 600) {
+    if (lifecycle.disposed || !store.get().hibernateIframes) return;
+    if (sweepTimer) host.clearTimeout(sweepTimer);
+    sweepTimer = host.setTimeout(sweepNow, delay);
+  }
+
+  addCleanup(() => {
+    if (sweepTimer) { host.clearTimeout(sweepTimer); sweepTimer = null; }
+    wakeAll();
+  });
+
+  return { apply, wakeMessage, wakeAll, wakeRecentAndLazyOld, scheduleSweep };
+})();
+
+// === src/core/styles-reader.js ===
+// Reader core CSS for both Theme-Preserving Mode and Pure Book Mode
+
+function buildReaderCss() {
+  return `
+:root {
+  --str-sat: env(safe-area-inset-top, 0px);
+  --str-sab: env(safe-area-inset-bottom, 0px);
+  --str-vh: 100dvh;
+  --str-vtop: 0px;
+}
+
+/* === Shared Single-Chapter Focus Core === */
+body.str-reading #chat > :not(.str-active):not(#str-header):not(#str-footer):not(#str-badge):not(.str-turn-layer) {
+  display: none !important;
+}
+
+#str-header, #str-footer, #str-badge {
+  display: none;
+}
+
+/* Active message horizontal column viewport (unified for both modes) */
+body.str-reading #chat > .mes.str-active .mes_text {
+  column-count: auto !important;
+  column-width: var(--str-col-w, 300px) !important;
+  column-gap: ${COL_GAP}px !important;
+  column-fill: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+  box-sizing: border-box !important;
+  touch-action: pan-y;
+}
+
+body.str-reading.str-scroll-mode #chat > .mes.str-active .mes_text {
+  column-count: auto !important;
+  column-width: auto !important;
+  column-gap: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+body.str-reading.str-scroll-mode #chat > .mes.str-active .mes_text::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+body.str-reading #chat > .mes.str-active .mes_text img {
+  max-width: 100% !important;
+  max-height: 55dvh !important;
+  object-fit: contain !important;
+}
+body.str-reading #chat > .mes.str-active .mes_text pre {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+}
+
+/* Tool call compact mode */
+body.str-reading.str-tc-compact #chat > .mes.str-active.str-is-toolcall .mesAvatarWrapper,
+body.str-reading.str-tc-compact #chat > .mes.str-active.str-is-toolcall .ch_name {
+  display: none !important;
+}
+
+/* === Mode 1: Theme-Preserving Mode (保留美化) === */
+body.str-reading.str-mode-theme #chat {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+body.str-reading.str-mode-theme #chat > .mes.str-active {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+body.str-reading.str-mode-theme #chat > .mes.str-active .mes_block {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+body.str-reading.str-mode-theme #chat > .mes.str-active .mes_text {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  width: 100% !important;
+}
+
+body.str-reading.str-mode-theme.str-show-badge #str-badge {
+  position: absolute !important;
+  right: 12px !important;
+  bottom: 8px !important;
+  z-index: 15 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  background: rgb(from var(--SmartThemeChatTintColor, #1e1e24) r g b / 0.88) !important;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.14)) !important;
+  color: var(--SmartThemeBodyColor, #e8e8e8) !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  font-variant-numeric: tabular-nums !important;
+  opacity: 0.78 !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* === Mode 2: Pure Book Mode (纯净书页) & Theme Fullscreen === */
+html.str-lock,
+body.str-reading.str-fullscreen-shell {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body.str-reading.str-kb-open {
+  --str-sab: 0px !important;
+}
+
+html.str-lock body.str-reading.str-mode-pure #bg1,
+html.str-lock body.str-reading.str-mode-pure #bg_custom {
+  visibility: hidden !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+body.str-reading.str-fullscreen-shell #sheld {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  transform: none !important;
+  clip-path: none !important;
+  overflow: hidden !important;
+  z-index: 40 !important;
+  display: block !important;
+  box-sizing: border-box !important;
+}
+
+body.str-reading.str-mode-pure #sheld {
+  background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
+}
+
+body.str-reading.str-mode-pure #chat {
+  position: absolute !important;
+  inset: 0 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  row-gap: 6px !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  background: var(--str-mid-bg, var(--str-paper, #f3efe6)) var(--str-bg-img, none) center / cover no-repeat !important;
+  padding-top: calc(12px + var(--str-sat, 0px)) !important;
+  padding-right: calc(var(--str-pad-x, 22px) + env(safe-area-inset-right, 0px)) !important;
+  padding-bottom: calc(12px + var(--str-sab, 0px)) !important;
+  padding-left: calc(var(--str-pad-x, 22px) + env(safe-area-inset-left, 0px)) !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+body.str-reading.str-mode-pure #chat > #str-header {
+  grid-row: 1 !important;
+  grid-column: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: min(100%, 760px) !important;
+  min-height: 28px !important;
+  margin: 0 auto !important;
+  z-index: 5 !important;
+  color: var(--str-ink, #322d26) !important;
+}
+
+body.str-reading.str-mode-pure #str-heading {
+  flex: 1 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 12.5px !important;
+  letter-spacing: 0.04em !important;
+  opacity: 0.58 !important;
+}
+
+body.str-reading.str-mode-pure #str-head-gear {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--str-ink, #322d26) !important;
+  opacity: 0.62 !important;
+  cursor: pointer !important;
+  font-size: 13px !important;
+}
+
+body.str-reading.str-mode-pure #chat > #str-footer {
+  grid-row: 3 !important;
+  grid-column: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: min(100%, 760px) !important;
+  height: 24px !important;
+  margin: 0 auto !important;
+  font-size: 11.5px !important;
+  letter-spacing: 0.04em !important;
+  color: var(--str-ink, #322d26) !important;
+  opacity: 0.56 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#str-scroll-nav {
+  display: none !important;
+  align-items: center;
+  gap: 8px;
+}
+body.str-reading.str-mode-pure.str-scroll-mode #str-scroll-nav {
+  display: inline-flex !important;
+}
+#str-scroll-nav button {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--str-ink, #322d26) 10%, transparent) !important;
+  color: var(--str-ink, #322d26) !important;
+  font-size: 11px !important;
+  padding: 2px 10px !important;
+  min-height: 22px !important;
+  cursor: pointer !important;
+}
+#str-scroll-nav button:disabled {
+  opacity: 0.32 !important;
+  cursor: default !important;
+}
+
+body.str-reading.str-mode-pure #chat > .mes.str-active {
+  grid-row: 2 !important;
+  grid-column: 1 !important;
+  display: block !important;
+  position: relative !important;
+  width: min(100%, 760px) !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 auto !important;
+  padding: var(--str-pad-y, 12px) 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--str-ink, #322d26) !important;
+  box-sizing: border-box !important;
+  z-index: 2 !important;
+}
+
+body.str-reading.str-mode-pure #chat > .mes.str-active::before,
+body.str-reading.str-mode-pure #chat > .mes.str-active::after,
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_block::before,
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_block::after,
+body.str-reading.str-mode-pure #chat > .mes.str-active > :not(.mes_block),
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_block > :not(.mes_text) {
+  display: none !important;
+}
+
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_block {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_text {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: var(--str-font-size, 17px) !important;
+  line-height: var(--str-line-height, 1.85) !important;
+  text-align: var(--str-text-align, justify) !important;
+  color: var(--str-ink, #322d26) !important;
+  text-shadow: none !important;
+  overflow-wrap: anywhere !important;
+}
+
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_text p {
+  margin: 0 0 var(--str-para-gap, 0.9em) 0 !important;
+  text-indent: var(--str-text-indent, 0em) !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  color: inherit !important;
+}
+
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_text q,
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_text blockquote,
+body.str-reading.str-mode-pure #chat > .mes.str-active .mes_text blockquote p {
+  color: var(--str-quote, var(--str-ink, #322d26)) !important;
+}
+
+/* === Fullscreen Top & Bottom Bar Reveal (Pure Mode / Theme Fullscreen) === */
+body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+  z-index: 9380 !important;
+}
+body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-settings-holder {
+  height: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar .drawer-toggle,
+body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-settings-holder > .drawer > .drawer-toggle {
+  display: none !important;
+}
+
+body.str-reading.str-fullscreen-shell.str-top-open #top-bar {
+  position: fixed !important;
+  top: var(--str-vtop, 0px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: calc(var(--topBarBlockSize, 42px) + var(--str-sat, 0px)) !important;
+  min-height: calc(42px + var(--str-sat, 0px)) !important;
+  padding-top: var(--str-sat, 0px) !important;
+  box-sizing: border-box !important;
+  background: rgb(from var(--SmartThemeChatTintColor, #222228) r g b / 0.96) !important;
+  border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.14)) !important;
+  z-index: 9380 !important;
+}
+body.str-reading.str-mode-pure.str-top-open #top-bar {
+  background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
+}
+body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder {
+  position: fixed !important;
+  top: calc(var(--str-vtop, 0px) + var(--str-sat, 0px)) !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: var(--topBarBlockSize, 42px) !important;
+  pointer-events: auto !important;
+  z-index: 9390 !important;
+}
+body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
+  display: flex !important;
+}
+body.str-reading.str-mode-pure #top-settings-holder .drawer-icon {
+  color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
+}
+body.str-reading.str-fullscreen-shell #top-bar .drawer-content.openDrawer,
+body.str-reading.str-fullscreen-shell #top-settings-holder .drawer-content.openDrawer,
+body.str-reading.str-fullscreen-shell #rightNavHolder .drawer-content.openDrawer {
+  display: block !important;
+  pointer-events: auto !important;
+  position: fixed !important;
+  top: calc(var(--str-vtop, 0px) + var(--str-sat, 0px) + 46px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  margin: 0 auto !important;
+  width: min(94vw, 760px) !important;
+  max-height: calc(var(--str-vh, 100dvh) - var(--str-sat, 0px) - var(--str-sab, 0px) - 58px) !important;
+  border-radius: 14px !important;
+  overflow-y: auto !important;
+  z-index: 9580 !important;
+}
+
+body.str-reading.str-fullscreen-shell:not(.str-bot-open) #form_sheld {
+  display: none !important;
+  pointer-events: none !important;
+}
+body.str-reading.str-fullscreen-shell.str-bot-open #form_sheld {
+  display: block !important;
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  max-width: 760px !important;
+  height: auto !important;
+  margin: 0 auto !important;
+  z-index: 9350 !important;
+  pointer-events: auto !important;
+}
+body.str-reading.str-mode-pure.str-bot-open #send_form {
+  background: var(--str-bot-bg, var(--str-paper, #f3efe6)) !important;
+  border-radius: 16px 16px 0 0 !important;
+  border-top: 1px solid color-mix(in srgb, var(--str-bot-ink, #322d26) 15%, transparent) !important;
+  padding: 8px 10px calc(8px + var(--str-sab, 0px)) !important;
+}
+body.str-reading.str-mode-pure.str-bot-open #send_textarea,
+body.str-reading.str-mode-pure.str-bot-open #send_form :is(i, #send_but, #mes_stop, #options_button, #extensionsMenuButton) {
+  color: var(--str-bot-ink, var(--str-ink, #322d26)) !important;
+}
+
+/* === GPU Page-Turn Overlay === */
+.str-turn-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 60 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  contain: strict !important;
+  isolation: isolate !important;
+}
+.str-turn-layer.is-under {
+  z-index: 1 !important;
+}
+.str-turn-leaf {
+  position: absolute !important;
+  inset: 0 !important;
+  overflow: hidden !important;
+  will-change: transform, opacity !important;
+  backface-visibility: hidden !important;
+  -webkit-backface-visibility: hidden !important;
+  transform: translate3d(0, 0, 0);
+}
+.str-turn-leaf.is-cover-shadow {
+  box-shadow: 6px 0 20px rgba(0, 0, 0, 0.16) !important;
+}
+.str-turn-layer .mes_text * {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+`;
+}
+
+// === src/core/animator.js ===
+// Pure-GPU Single-Chapter Page-Turn Animator (cover / slide / fade / vertical / none)
+
+const pageAnimator = (() => {
+  let activeTurn = null;
+  let templateCache = null;
+
+  function invalidateCache() {
+    templateCache = null;
+  }
+
+  function stripIds(el) {
+    if (el.hasAttribute && el.hasAttribute('id')) el.removeAttribute('id');
+    el.querySelectorAll?.('[id]').forEach((n) => n.removeAttribute('id'));
+  }
+
+  function getCachedMesTextClone(mesEl) {
+    const srcText = mesEl?.querySelector('.mes_text');
+    if (!srcText) return null;
+    if (!templateCache || templateCache.source !== mesEl) {
+      const clone = srcText.cloneNode(true);
+      clone.querySelectorAll('script, iframe, video, audio, object, embed').forEach((n) => n.remove());
+      stripIds(clone);
+      clone.scrollLeft = 0;
+      templateCache = { source: mesEl, node: clone };
+    }
+    return templateCache.node;
+  }
+
+  function createSnapshotLayer(chatEl, mesEl, scrollLeft, colW, visualMode, pureBgCss) {
+    const srcText = mesEl?.querySelector('.mes_text');
+    if (!chatEl || !srcText) return null;
+
+    const chatRect = chatEl.getBoundingClientRect();
+    const textRect = srcText.getBoundingClientRect();
+    if (!chatRect.width || !chatRect.height || !textRect.width || !textRect.height) return null;
+
+    const layer = doc.createElement('div');
+    layer.className = 'str-turn-layer';
+
+    const leaf = doc.createElement('div');
+    leaf.className = 'str-turn-leaf';
+
+    // Match surface background so cover/slide cleanly masks underlying page
+    if (visualMode === 'pure') {
+      leaf.style.background = pureBgCss || 'var(--str-paper, #f3efe6)';
+    } else {
+      const cs = host.getComputedStyle(mesEl);
+      const chatCs = host.getComputedStyle(chatEl);
+      const bg = (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent')
+        ? cs.backgroundColor
+        : (chatCs.backgroundColor && chatCs.backgroundColor !== 'rgba(0, 0, 0, 0)' && chatCs.backgroundColor !== 'transparent'
+          ? chatCs.backgroundColor
+          : 'rgb(from var(--SmartThemeChatTintColor, #1c1c22) r g b / 0.98)');
+      leaf.style.background = bg;
+    }
+
+    const viewportBox = doc.createElement('div');
+    viewportBox.style.cssText = `
+      position: absolute;
+      left: ${Math.round(textRect.left - chatRect.left)}px;
+      top: ${Math.round(textRect.top - chatRect.top)}px;
+      width: ${Math.round(textRect.width)}px;
+      height: ${Math.round(textRect.height)}px;
+      overflow: hidden;
+      box-sizing: border-box;
+    `;
+
+    const cText = getCachedMesTextClone(mesEl);
+    if (cText) {
+      const cs = host.getComputedStyle(srcText);
+      cText.style.cssText = `
+        display: block;
+        width: ${Math.round(textRect.width)}px;
+        height: ${Math.round(textRect.height)}px;
+        margin: 0;
+        padding: ${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft};
+        box-sizing: border-box;
+        column-count: auto;
+        column-width: ${colW}px;
+        column-gap: ${COL_GAP}px;
+        column-fill: auto;
+        overflow: visible;
+        font-family: ${cs.fontFamily};
+        font-size: ${cs.fontSize};
+        line-height: ${cs.lineHeight};
+        font-weight: ${cs.fontWeight};
+        letter-spacing: ${cs.letterSpacing};
+        text-align: ${cs.textAlign};
+        color: ${cs.color};
+        transform: translate3d(${-Math.round(scrollLeft)}px, 0, 0);
+      `;
+      viewportBox.appendChild(cText);
+    }
+
+    leaf.appendChild(viewportBox);
+    layer.appendChild(leaf);
+    chatEl.appendChild(layer);
+
+    return { layer, leaf, w: chatRect.width, h: chatRect.height };
+  }
+
+  function resetMesTransform(mesEl) {
+    doc.body.classList.remove('str-turning');
+    if (mesEl) {
+      mesEl.style.removeProperty('transform');
+      mesEl.style.removeProperty('opacity');
+    }
+  }
+
+  function finishImmediate() {
+    if (!activeTurn) return;
+    const cur = activeTurn;
+    activeTurn = null;
+    cur.cancel();
+    cur.rollback = null;
+    cur.layer?.remove();
+    resetMesTransform(cur.targetMes);
+    cur.onDone?.();
+  }
+
+  function cancel() {
+    if (!activeTurn) return;
+    const cur = activeTurn;
+    activeTurn = null;
+    cur.cancel();
+    cur.layer?.remove();
+    resetMesTransform(cur.targetMes);
+    cur.rollback?.();
+  }
+
+  function isTurning() {
+    return Boolean(activeTurn);
+  }
+
+  function start(opts) {
+    const {
+      mode,
+      dir,
+      chatEl,
+      beforeMes,
+      beforeScrollLeft,
+      beforeColW,
+      visualMode,
+      pureBgCss,
+      applyTarget,
+      rollback,
+      getTargetMes,
+      interactive,
+      onDone,
+    } = opts;
+
+    if (activeTurn) finishImmediate();
+
+    if (mode === 'none' || mode === 'scroll') {
+      applyTarget();
+      onDone?.();
+      return null;
+    }
+
+    const snap = createSnapshotLayer(chatEl, beforeMes, beforeScrollLeft, beforeColW, visualMode, pureBgCss);
+    applyTarget();
+
+    if (!snap) {
+      onDone?.();
+      return null;
+    }
+
+    const targetMes = getTargetMes?.() || beforeMes;
+    doc.body.classList.add('str-turning');
+
+    const isVert = mode === 'vertical';
+    const dist = isVert ? snap.h : snap.w;
+    const mv = (px) => (isVert ? `translate3d(0,${Math.round(px)}px,0)` : `translate3d(${Math.round(px)}px,0,0)`);
+
+    let paint;
+    if (mode === 'fade') {
+      paint = (p) => {
+        const c = Math.max(0, Math.min(1, p));
+        snap.leaf.style.opacity = String((1 - c).toFixed(3));
+      };
+    } else if (mode === 'cover') {
+      if (dir > 0) {
+        snap.leaf.classList.add('is-cover-shadow');
+        paint = (p) => {
+          const c = Math.max(0, Math.min(1, p));
+          snap.leaf.style.transform = mv(-c * dist);
+        };
+      } else {
+        snap.layer.classList.add('is-under');
+        paint = (p) => {
+          const c = Math.max(0, Math.min(1, p));
+          if (targetMes) targetMes.style.transform = mv((c - 1) * dist);
+        };
+      }
+    } else {
+      // slide or vertical
+      snap.layer.classList.add('is-under');
+      paint = (p) => {
+        const c = Math.max(0, Math.min(1, p));
+        const shift = dir * c * dist;
+        snap.leaf.style.transform = mv(-shift);
+        if (targetMes) targetMes.style.transform = mv(dir * dist - shift);
+      };
+    }
+
+    let rafId = 0;
+    let lastVal = 0;
+    const easeOut = (t) => 1 - Math.pow(1 - t, 2.6);
+
+    const paintTracked = (v) => {
+      lastVal = Math.max(0, Math.min(1, v));
+      paint(lastVal);
+    };
+
+    const cur = {
+      layer: snap.layer,
+      targetMes,
+      rollback,
+      onDone,
+      cancel: () => {
+        if (rafId) {
+          host.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      dragTo: paintTracked,
+      finish: null,
+    };
+
+    const cleanup = () => {
+      cur.cancel();
+      resetMesTransform(targetMes);
+      snap.layer.remove();
+      if (activeTurn === cur) activeTurn = null;
+      onDone?.();
+    };
+
+    activeTurn = cur;
+    paintTracked(0);
+
+    if (interactive) {
+      cur.finish = (from, commit, velocity = 0) => {
+        const startVal = Math.max(0, Math.min(1, from));
+        const endVal = commit ? 1 : 0;
+        const span = endVal - startVal;
+        if (Math.abs(span) < 0.002) {
+          if (!commit) cur.rollback?.();
+          cur.rollback = null;
+          cleanup();
+          return;
+        }
+        const trim = 1 - Math.min(0.25, Math.max(0, velocity - 0.3) * 0.14);
+        const dur = Math.max(140, Math.round((150 + 180 * Math.abs(span)) * trim));
+        let startTs = 0;
+        const step = (now) => {
+          if (!startTs) startTs = now;
+          const t = Math.min(1, (now - startTs) / dur);
+          paintTracked(startVal + span * easeOut(t));
+          if (t < 1) {
+            rafId = host.requestAnimationFrame(step);
+          } else {
+            if (!commit) cur.rollback?.();
+            cur.rollback = null;
+            cleanup();
+          }
+        };
+        rafId = host.requestAnimationFrame(step);
+      };
+    } else {
+      const dur = mode === 'fade' ? 210 : 260;
+      let startTs = 0;
+      const step = (now) => {
+        if (!startTs) startTs = now;
+        const t = Math.min(1, (now - startTs) / dur);
+        paintTracked(easeOut(t));
+        if (t < 1) {
+          rafId = host.requestAnimationFrame(step);
+        } else {
+          cur.rollback = null;
+          cleanup();
+        }
+      };
+      rafId = host.requestAnimationFrame(step);
+    }
+
+    return cur;
+  }
+
+  addCleanup(() => {
+    cancel();
+    invalidateCache();
+  });
+
+  return { start, finishImmediate, cancel, isTurning, invalidateCache };
+})();
+
+// === src/core/engine.js ===
+// Single-Chapter Focus Pagination Engine (supports Theme-Preserving & Pure Book modes)
+
+const readerEngine = (() => {
+  let chatEl = null;
+  let sheldEl = null;
+  let activeMes = null;
+  let activeIndex = 0;
+  let page = 0;
+  let totalPages = 1;
+  let colW = 300;
+  let isEnabled = false;
+  let layoutRaf = 0;
+  let pendingSync = false;
+  let pendingFollowAfterId = null;
+  let pendingFollowUntil = 0;
+  let lastBarCloseAt = 0;
+  let lockedSheldH = 0;
+  let unlockTimer = null;
+  let vpRaf = 0;
+  let wasKbOpen = false;
+  let origThemeColor = null;
+  let chatObserver = null;
+  let formResizeObserver = null;
+  let unbindST = null;
+
+  const wordCountCache = new WeakMap();
+  const scrollBoundSet = new WeakSet();
+  const changeListeners = new Set();
+
+  // Persistent chrome nodes for Pure Mode & Theme Mode badge
+  let headerEl = null;
+  let headingEl = null;
+  let headGearBtn = null;
+  let footerEl = null;
+  let footLeftEl = null;
+  let footRightEl = null;
+  let scrollNavEl = null;
+  let scrollPrevBtn = null;
+  let scrollNextBtn = null;
+  let badgeEl = null;
+
+  function emitChange(reason) {
+    const info = getStatus();
+    changeListeners.forEach((fn) => {
+      try { fn(info, reason); } catch {}
+    });
+  }
+
+  function onChange(fn) {
+    changeListeners.add(fn);
+    return () => changeListeners.delete(fn);
+  }
+
+  function isToolCallMessage(mes) {
+    if (!mes) return false;
+    return mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes');
+  }
+
+  function getAllMessages() {
+    if (!chatEl) return [];
+    return Array.from(chatEl.querySelectorAll(':scope > .mes[mesid]'));
+  }
+
+  function getNavigableMessages() {
+    const list = getAllMessages();
+    if (store.get().toolCallMode === 'skip') {
+      const filtered = list.filter((m) => !isToolCallMessage(m));
+      if (filtered.length) return filtered;
+    }
+    return list;
+  }
+
+  function getMesText(mes = activeMes) {
+    return mes ? mes.querySelector('.mes_text') : null;
+  }
+
+  function getWordCount(mes) {
+    const t = getMesText(mes);
+    if (!t) return 0;
+    const raw = t.textContent || '';
+    const cached = wordCountCache.get(mes);
+    if (cached && cached.rawLen === raw.length) return cached.count;
+    const count = raw.replace(/\s+/g, '').length;
+    wordCountCache.set(mes, { rawLen: raw.length, count });
+    return count;
+  }
+
+  function measureMetrics(mes = activeMes) {
+    const t = getMesText(mes);
+    if (!t) return { w: 300, padL: 0, padR: 0, total: 1 };
+    const cs = host.getComputedStyle(t);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const innerW = Math.floor(t.clientWidth - padL - padR);
+    const w = innerW > 40 ? innerW : Math.max(200, Math.floor(t.clientWidth || 300));
+    if (store.get().flipMode === 'scroll') {
+      return { w, padL, padR, total: 1 };
+    }
+    const contentScrollW = Math.max(w, t.scrollWidth - padL - padR);
+    const total = Math.max(1, Math.ceil((contentScrollW + COL_GAP - 6) / (w + COL_GAP)));
+    return { w, padL, padR, total };
+  }
+
+  function ensureChrome() {
+    if (!headerEl) {
+      headerEl = doc.createElement('div');
+      headerEl.id = 'str-header';
+      headingEl = doc.createElement('div');
+      headingEl.id = 'str-heading';
+      headGearBtn = doc.createElement('button');
+      headGearBtn.id = 'str-head-gear';
+      headGearBtn.type = 'button';
+      headGearBtn.title = '阅读设置';
+      headGearBtn.innerHTML = '<i class="fa-solid fa-sliders"></i>';
+      headGearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        readerPanel.open();
+      });
+      headerEl.append(headingEl, headGearBtn);
+    }
+
+    if (!footerEl) {
+      footerEl = doc.createElement('div');
+      footerEl.id = 'str-footer';
+      footLeftEl = doc.createElement('span');
+      scrollNavEl = doc.createElement('span');
+      scrollNavEl.id = 'str-scroll-nav';
+      scrollPrevBtn = doc.createElement('button');
+      scrollPrevBtn.type = 'button';
+      scrollPrevBtn.textContent = '上一章';
+      scrollNextBtn = doc.createElement('button');
+      scrollNextBtn.type = 'button';
+      scrollNextBtn.textContent = '下一章';
+      scrollPrevBtn.addEventListener('click', (e) => { e.stopPropagation(); turn(-1); });
+      scrollNextBtn.addEventListener('click', (e) => { e.stopPropagation(); turn(1); });
+      scrollNavEl.append(scrollPrevBtn, scrollNextBtn);
+      footRightEl = doc.createElement('span');
+      footerEl.append(footLeftEl, scrollNavEl, footRightEl);
+    }
+
+    if (!badgeEl) {
+      badgeEl = doc.createElement('div');
+      badgeEl.id = 'str-badge';
+      badgeEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        readerPanel.open();
+      });
+    }
+  }
+
+  function mountChrome() {
+    if (!chatEl) return;
+    ensureChrome();
+    if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
+    if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
+    if (!chatEl.contains(badgeEl)) chatEl.appendChild(badgeEl);
+  }
+
+  function unmountChrome() {
+    headerEl?.remove();
+    footerEl?.remove();
+    badgeEl?.remove();
+  }
+
+  function updateIndicators() {
+    const prefs = store.get();
+    if (!activeMes) {
+      if (headingEl) headingEl.textContent = '翻页阅读';
+      if (footLeftEl) footLeftEl.textContent = '';
+      if (footRightEl) footRightEl.textContent = '';
+      if (badgeEl) badgeEl.textContent = '';
+      return;
+    }
+
+    const mesId = activeMes.getAttribute('mesid') || '0';
+    const chName = activeMes.getAttribute('ch_name') || activeMes.querySelector('.name_text')?.textContent?.trim() || '';
+    const title = `#${mesId} ${chName}`.trim();
+    if (headingEl && headingEl.textContent !== title) headingEl.textContent = title;
+
+    const words = getWordCount(activeMes);
+    const leftTxt = words ? `${words.toLocaleString()} 字` : '';
+    if (footLeftEl && footLeftEl.textContent !== leftTxt) footLeftEl.textContent = leftTxt;
+
+    let rightTxt = '';
+    if (prefs.flipMode === 'scroll') {
+      const t = getMesText(activeMes);
+      const maxSc = t ? Math.max(0, t.scrollHeight - t.clientHeight) : 0;
+      const pct = maxSc > 2 ? Math.min(100, Math.max(0, Math.round((t.scrollTop / maxSc) * 100))) : 100;
+      rightTxt = `${pct}%`;
+      const navList = getNavigableMessages();
+      const idx = navList.indexOf(activeMes);
+      if (scrollPrevBtn) scrollPrevBtn.disabled = idx <= 0;
+      if (scrollNextBtn) scrollNextBtn.disabled = idx < 0 || idx >= navList.length - 1;
+    } else {
+      rightTxt = `${page + 1} / ${totalPages}`;
+    }
+
+    if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
+    const badgeTxt = `${mesId} · ${rightTxt}`;
+    if (badgeEl && badgeEl.textContent !== badgeTxt) badgeEl.textContent = badgeTxt;
+  }
+
+  function getActivePalette() {
+    const prefs = store.get();
+    if (prefs.pureBgEnabled && prefs.pureBgId) {
+      const wp = wallpaperDB.getById(prefs.pureBgId);
+      if (wp && wp.palette) return wp.palette;
+    }
+    return {
+      top: prefs.purePaper,
+      mid: prefs.purePaper,
+      bot: prefs.purePaper,
+      topInk: prefs.pureInk,
+      botInk: prefs.pureInk,
+    };
+  }
+
+  function getPureBgCss() {
+    const prefs = store.get();
+    const pal = getActivePalette();
+    if (prefs.pureBgEnabled && prefs.pureBgId) {
+      const wp = wallpaperDB.getById(prefs.pureBgId);
+      if (wp && wp.url) {
+        return `${pal.mid} url("${wp.url}") center / cover no-repeat`;
+      }
+    }
+    return prefs.purePaper;
+  }
+
+  function syncStatusBarColor(activePure) {
+    let meta = doc.querySelector('meta[name="theme-color"]');
+    if (activePure) {
+      if (!meta) {
+        meta = doc.createElement('meta');
+        meta.name = 'theme-color';
+        doc.head.appendChild(meta);
+        origThemeColor = '';
+      } else if (origThemeColor === null) {
+        origThemeColor = meta.getAttribute('content') || '';
+      }
+      const pal = getActivePalette();
+      meta.setAttribute('content', pal.top);
+    } else if (meta && origThemeColor !== null) {
+      if (origThemeColor) meta.setAttribute('content', origThemeColor);
+      else meta.remove();
+      origThemeColor = null;
+    }
+  }
+
+  function applyAppearance() {
+    const prefs = store.get();
+    const body = doc.body;
+    const html = doc.documentElement;
+    const isPure = prefs.visualMode === 'pure';
+    const isFullscreenShell = isEnabled && (isPure || Boolean(prefs.themeFullscreen));
+
+    pageAnimator.invalidateCache();
+
+    html.classList.toggle('str-lock', isFullscreenShell);
+    body.classList.toggle('str-reading', isEnabled);
+    body.classList.toggle('str-mode-pure', isEnabled && isPure);
+    body.classList.toggle('str-mode-theme', isEnabled && !isPure);
+    body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
+    body.classList.toggle('str-scroll-mode', isEnabled && prefs.flipMode === 'scroll');
+    body.classList.toggle('str-show-badge', isEnabled && !isPure && Boolean(prefs.showPageBadge));
+    body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
+
+    const s = body.style;
+    const eff = store.getEffectivePureColors();
+    const pal = getActivePalette();
+    s.setProperty('--str-paper', prefs.purePaper);
+    s.setProperty('--str-ink', eff.ink);
+    s.setProperty('--str-quote', eff.quote);
+    s.setProperty('--str-top-bg', pal.top);
+    s.setProperty('--str-mid-bg', pal.mid);
+    s.setProperty('--str-bot-bg', pal.bot);
+    s.setProperty('--str-top-ink', pal.topInk);
+    s.setProperty('--str-bot-ink', pal.botInk);
+    s.setProperty('--str-font-size', `${prefs.pureFontSize}px`);
+    s.setProperty('--str-line-height', String(prefs.pureLineHeight));
+    s.setProperty('--str-para-gap', `${prefs.pureParaGap}em`);
+    s.setProperty('--str-text-indent', prefs.pureIndent ? '2em' : '0em');
+    s.setProperty('--str-text-align', prefs.pureAlign);
+    s.setProperty('--str-pad-x', `${prefs.purePadX}px`);
+    s.setProperty('--str-pad-y', `${prefs.purePadY}px`);
+
+    const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
+    if (wp && wp.url) {
+      s.setProperty('--str-bg-img', `url("${wp.url}")`);
+    } else {
+      s.removeProperty('--str-bg-img');
+    }
+
+    syncStatusBarColor(isEnabled && isPure);
+    antilag.apply();
+
+    if (isEnabled) {
+      layout();
+    }
+    emitChange('appearance');
+  }
+
+  function layout() {
+    if (!isEnabled || !chatEl) return;
+    if (activeMes) {
+      const t = getMesText(activeMes);
+      if (t) {
+        if (!scrollBoundSet.has(t)) {
+          scrollBoundSet.add(t);
+          let scRaf = 0;
+          onHost(t, 'scroll', () => {
+            if (!isEnabled || store.get().flipMode !== 'scroll' || scRaf) return;
+            scRaf = host.requestAnimationFrame(() => {
+              scRaf = 0;
+              updateIndicators();
+            });
+          }, { passive: true });
+        }
+
+        const firstM = measureMetrics(activeMes);
+        colW = firstM.w;
+        if (store.get().flipMode !== 'scroll') {
+          const colStr = `${colW}px`;
+          if (t.style.getPropertyValue('--str-col-w') !== colStr) {
+            t.style.setProperty('--str-col-w', colStr);
+          }
+          const secondM = measureMetrics(activeMes);
+          totalPages = secondM.total;
+          page = Math.max(0, Math.min(page, totalPages - 1));
+          t.scrollLeft = page * (colW + COL_GAP);
+        } else {
+          t.style.removeProperty('--str-col-w');
+          t.scrollLeft = 0;
+          totalPages = 1;
+          page = 0;
+        }
+      }
+      const list = getNavigableMessages();
+      const idx = list.indexOf(activeMes);
+      if (idx >= 0) activeIndex = idx;
+      saveCurrentProgress();
+    }
+    updateIndicators();
+    syncBottomPos();
+  }
+
+  function scheduleLayout() {
+    if (!isEnabled || layoutRaf) return;
+    layoutRaf = host.requestAnimationFrame(() => {
+      layoutRaf = 0;
+      syncActiveFromDom();
+    });
+  }
+
+  function saveCurrentProgress() {
+    if (!isEnabled || !activeMes) return;
+    const mesId = activeMes.getAttribute('mesid');
+    if (mesId != null) {
+      store.setPosition(getChatKey(), mesId, page);
+    }
+  }
+
+  function selectMessage(mesEl, goLast = false) {
+    if (!mesEl) {
+      activeMes = null;
+      updateIndicators();
+      return;
+    }
+    const changed = activeMes !== mesEl;
+    if (activeMes && changed) {
+      activeMes.classList.remove('str-active');
+      const oldT = getMesText(activeMes);
+      if (oldT) oldT.scrollLeft = 0;
+      pageAnimator.invalidateCache();
+    }
+    activeMes = mesEl;
+    activeMes.classList.toggle('str-is-toolcall', isToolCallMessage(activeMes));
+    if (changed) page = 0;
+
+    antilag.wakeMessage(activeMes);
+    activeMes.classList.add('str-active');
+    layout();
+
+    if (store.get().flipMode === 'scroll') {
+      const t = getMesText(activeMes);
+      if (t && changed) t.scrollTop = goLast ? t.scrollHeight : 0;
+    } else if (goLast) {
+      page = Math.max(0, totalPages - 1);
+      layout();
+    }
+
+    antilag.scheduleSweep(600);
+    emitChange('chapter');
+  }
+
+  function syncActiveFromDom() {
+    if (!isEnabled || !chatEl) return;
+    mountChrome();
+    const list = getNavigableMessages();
+    if (!list.length) {
+      activeMes = null;
+      updateIndicators();
+      return;
+    }
+
+    // Follow newly sent/received message if armed
+    if (pendingFollowAfterId !== null) {
+      if (Date.now() > pendingFollowUntil) {
+        pendingFollowAfterId = null;
+        pendingFollowUntil = 0;
+      } else {
+        const newest = list[list.length - 1];
+        const newestId = Number(newest?.getAttribute('mesid'));
+        if (newest && Number.isFinite(newestId) && newestId > pendingFollowAfterId) {
+          pageAnimator.cancel();
+          selectMessage(newest, false);
+          if (newest.getAttribute('is_user') === 'true') {
+            pendingFollowAfterId = newestId;
+            pendingFollowUntil = Date.now() + 30000;
+          } else {
+            pendingFollowAfterId = null;
+            pendingFollowUntil = 0;
+          }
+          return;
+        }
+      }
+    }
+
+    if (!activeMes || !list.includes(activeMes)) {
+      pageAnimator.cancel();
+      const target = list[Math.min(activeIndex, list.length - 1)] || list[list.length - 1];
+      selectMessage(target, false);
+    } else {
+      activeMes.classList.add('str-active');
+      layout();
+    }
+  }
+
+  function restoreOrPickInitialMessage() {
+    const list = getNavigableMessages();
+    if (!list.length) return;
+    const prefs = store.get();
+    if (prefs.autoRestorePos) {
+      const saved = store.getPosition(getChatKey());
+      if (saved && saved.mesId != null) {
+        const found = list.find((m) => m.getAttribute('mesid') === String(saved.mesId));
+        if (found) {
+          selectMessage(found, false);
+          if (prefs.flipMode !== 'scroll' && saved.page > 0) {
+            page = Math.max(0, Math.min(saved.page, totalPages - 1));
+            layout();
+          }
+          return;
+        }
+      }
+    }
+    selectMessage(list[list.length - 1], false);
+  }
+
+  // Fullscreen top/bottom bar & visualViewport keyboard handling
+  const isFullscreenShell = () => doc.body.classList.contains('str-fullscreen-shell');
+  const isTopOpen = () => doc.body.classList.contains('str-top-open');
+  const isBotOpen = () => doc.body.classList.contains('str-bot-open');
+  const hasOpenDrawer = () => Boolean(doc.querySelector('#top-settings-holder .drawer-content.openDrawer, #rightNavHolder .drawer-content.openDrawer'));
+
+  function lockSheldHeight(lock) {
+    if (unlockTimer) { host.clearTimeout(unlockTimer); unlockTimer = null; }
+    if (!sheldEl || !isFullscreenShell()) return;
+    if (lock) {
+      const h = lockedSheldH || sheldEl.clientHeight || host.innerHeight;
+      if (h > 200) {
+        lockedSheldH = h;
+        sheldEl.style.setProperty('height', `${h}px`, 'important');
+        sheldEl.style.setProperty('bottom', 'auto', 'important');
+      }
+    } else {
+      sheldEl.style.removeProperty('height');
+      sheldEl.style.removeProperty('bottom');
+      lockedSheldH = 0;
+    }
+  }
+
+  function clearBottomInline() {
+    const form = doc.getElementById('form_sheld');
+    if (!form) return;
+    form.style.removeProperty('top');
+    form.style.removeProperty('bottom');
+  }
+
+  function syncBottomPos() {
+    if (!isFullscreenShell() || !isBotOpen()) return;
+    const form = doc.getElementById('form_sheld');
+    if (!form) return;
+    const vv = host.visualViewport;
+    const viewTop = vv ? (vv.offsetTop || 0) : 0;
+    const viewH = vv ? vv.height : (host.innerHeight || doc.documentElement.clientHeight || 0);
+    const formH = form.getBoundingClientRect().height || 52;
+    const targetTop = Math.max(viewTop + 48, Math.round(viewTop + viewH - formH));
+    form.style.setProperty('bottom', 'auto', 'important');
+    form.style.setProperty('top', `${targetTop}px`, 'important');
+  }
+
+  function setTopBar(open) {
+    if (!isFullscreenShell()) return;
+    const show = Boolean(open);
+    const was = isTopOpen();
+    doc.body.classList.toggle('str-top-open', show);
+    if (show) setBotBar(false);
+    else if (was) lastBarCloseAt = Date.now();
+  }
+
+  function setBotBar(open) {
+    if (!isFullscreenShell()) return;
+    const show = Boolean(open);
+    const was = isBotOpen();
+    doc.body.classList.toggle('str-bot-open', show);
+    if (show) {
+      doc.body.classList.remove('str-top-open');
+      lockSheldHeight(true);
+      syncBottomPos();
+      host.setTimeout(syncBottomPos, 60);
+    } else {
+      if (was) lastBarCloseAt = Date.now();
+      clearBottomInline();
+      const form = doc.getElementById('form_sheld');
+      if (form && form.contains(doc.activeElement)) {
+        try { doc.activeElement.blur(); } catch {}
+      }
+      if (unlockTimer) host.clearTimeout(unlockTimer);
+      unlockTimer = host.setTimeout(() => {
+        if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
+          lockSheldHeight(false);
+          if (isEnabled) layout();
+        }
+      }, 200);
+    }
+  }
+
+  function closeBars() {
+    lastBarCloseAt = Date.now();
+    if (!hasOpenDrawer()) setTopBar(false);
+    setBotBar(false);
+  }
+
+  function updateViewport() {
+    vpRaf = 0;
+    if (!isEnabled || !isFullscreenShell()) return;
+    const vv = host.visualViewport;
+    const ih = host.innerHeight || doc.documentElement.clientHeight || 0;
+    const kbOpen = Boolean(vv && ih - vv.height > 100);
+    doc.body.classList.toggle('str-kb-open', kbOpen);
+    doc.documentElement.style.setProperty('--str-vh', kbOpen ? `${Math.round(vv.height)}px` : '100dvh');
+    doc.documentElement.style.setProperty('--str-vtop', kbOpen ? `${Math.max(0, Math.round(vv.offsetTop || 0))}px` : '0px');
+    syncBottomPos();
+    if (wasKbOpen && !kbOpen && !isBotOpen()) {
+      if (unlockTimer) host.clearTimeout(unlockTimer);
+      unlockTimer = host.setTimeout(() => {
+        if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
+          lockSheldHeight(false);
+          if (isEnabled) layout();
+        }
+      }, 180);
+    }
+    wasKbOpen = kbOpen;
+  }
+
+  function scheduleViewport() {
+    if (!vpRaf && isEnabled && isFullscreenShell()) {
+      vpRaf = host.requestAnimationFrame(updateViewport);
+    }
+  }
+
+  // Core turn page / chapter
+  function turn(dir, interactive = false) {
+    if (!isEnabled || !chatEl) return null;
+    if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
+    if (isTopOpen() || isBotOpen()) {
+      closeBars();
+      return null;
+    }
+
+    const prefs = store.get();
+    const mode = prefs.flipMode;
+    pendingFollowAfterId = null;
+    pendingFollowUntil = 0;
+
+    const navList = getNavigableMessages();
+    if (!navList.length) return null;
+    if (!activeMes || !navList.includes(activeMes)) {
+      selectMessage(navList[navList.length - 1], false);
+      return null;
+    }
+
+    if (mode === 'scroll') {
+      const idx = navList.indexOf(activeMes);
+      const next = navList[idx + dir];
+      if (!next) {
+        if (!interactive) notify('info', dir > 0 ? '已是最新一章' : '已是已加载第一章');
+        return null;
+      }
+      selectMessage(next, false);
+      return true;
+    }
+
+    const srcText = getMesText(activeMes);
+    const curScroll = srcText ? srcText.scrollLeft : 0;
+    const curColW = colW;
+    const sameChapter = page + dir >= 0 && page + dir < totalPages;
+    let nextChap = null;
+
+    if (!sameChapter) {
+      const idx = navList.indexOf(activeMes);
+      nextChap = navList[idx + dir] || null;
+      if (!nextChap) {
+        // If turning backwards at first loaded message, try loading earlier messages
+        if (dir < 0 && !interactive) {
+          const loadMoreBtn = doc.getElementById('show_more_messages');
+          if (loadMoreBtn && !loadMoreBtn.disabled) {
+            loadMoreBtn.click();
+            notify('info', '正在加载更早消息');
+            return null;
+          }
+        }
+        if (!interactive) notify('info', dir > 0 ? '已是最后一页' : '已是第一页');
+        return null;
+      }
+    }
+
+    const origMes = activeMes;
+    const origPage = page;
+
+    const applyTarget = () => {
+      if (sameChapter) {
+        page = Math.max(0, Math.min(page + dir, totalPages - 1));
+        if (srcText) srcText.scrollLeft = page * (colW + COL_GAP);
+        updateIndicators();
+        saveCurrentProgress();
+        emitChange('page');
+      } else if (nextChap) {
+        selectMessage(nextChap, dir < 0);
+      }
+    };
+
+    const rollback = () => {
+      if (origMes && origMes.isConnected) {
+        selectMessage(origMes, false);
+        page = origPage;
+        layout();
+      }
+    };
+
+    return pageAnimator.start({
+      mode,
+      dir,
+      chatEl,
+      beforeMes: origMes,
+      beforeScrollLeft: curScroll,
+      beforeColW: curColW,
+      visualMode: prefs.visualMode,
+      pureBgCss: getPureBgCss(),
+      applyTarget,
+      rollback,
+      getTargetMes: () => activeMes,
+      interactive,
+      onDone: () => {
+        if (pendingSync) {
+          pendingSync = false;
+          scheduleLayout();
+        }
+      },
+    });
+  }
+
+  function jumpToMessage(mesId, opts = {}) {
+    if (!chatEl) return false;
+    const target = chatEl.querySelector(`:scope > .mes[mesid="${CSS.escape(String(mesId))}"]`);
+    if (!target) return false;
+    pageAnimator.cancel();
+    closeBars();
+    selectMessage(target, false);
+
+    if (store.get().flipMode !== 'scroll' && totalPages > 1) {
+      const { charIndex, totalLength } = opts || {};
+      if (Number.isFinite(charIndex) && Number.isFinite(totalLength) && totalLength > 0) {
+        const ratio = Math.max(0, Math.min(1, charIndex / totalLength));
+        page = Math.max(0, Math.min(totalPages - 1, Math.floor(ratio * totalPages)));
+        layout();
+      }
+    }
+    return true;
+  }
+
+  function focusMark(mesEl, markEl) {
+    if (!isEnabled || !mesEl || !markEl) return false;
+    pageAnimator.cancel();
+    if (activeMes !== mesEl) {
+      selectMessage(mesEl, false);
+    }
+    if (store.get().flipMode === 'scroll') {
+      try { markEl.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch {}
+      return true;
+    }
+    const t = getMesText(mesEl);
+    if (!t || !colW) return false;
+    const tr = t.getBoundingClientRect();
+    const mr = markEl.getBoundingClientRect();
+    const cs = host.getComputedStyle(t);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const offsetX = (mr.left - tr.left - padL) + t.scrollLeft;
+    const targetPage = Math.max(0, Math.min(totalPages - 1, Math.floor((offsetX + 8) / (colW + COL_GAP))));
+    if (targetPage !== page) {
+      page = targetPage;
+      layout();
+    }
+    return true;
+  }
+
+  function goEdge(edge, scope = 'message') {
+    if (!isEnabled) return false;
+    pageAnimator.cancel();
+    if (scope === 'chat') {
+      const list = getNavigableMessages();
+      if (!list.length) return false;
+      selectMessage(edge === 'start' ? list[0] : list[list.length - 1], edge === 'end');
+      return true;
+    }
+    if (!activeMes) return false;
+    if (store.get().flipMode === 'scroll') {
+      const t = getMesText(activeMes);
+      if (t) t.scrollTop = edge === 'start' ? 0 : t.scrollHeight;
+      updateIndicators();
+      return true;
+    }
+    page = edge === 'start' ? 0 : Math.max(0, totalPages - 1);
+    layout();
+    return true;
+  }
+
+  function setEnabled(val) {
+    const next = Boolean(val);
+    if (next === isEnabled && doc.body.classList.contains('str-reading') === next) return;
+    pageAnimator.cancel();
+    isEnabled = next;
+
+    if (isEnabled) {
+      lockSheldHeight(false);
+      doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
+      mountChrome();
+      applyAppearance();
+      restoreOrPickInitialMessage();
+      host.requestAnimationFrame(layout);
+      antilag.scheduleSweep(500);
+    } else {
+      pendingSync = false;
+      lockSheldHeight(false);
+      clearBottomInline();
+      doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
+      unmountChrome();
+      if (chatEl) {
+        chatEl.querySelectorAll('.mes.str-active').forEach((m) => {
+          m.classList.remove('str-active', 'str-is-toolcall');
+          const t = getMesText(m);
+          if (t) {
+            t.style.removeProperty('--str-col-w');
+            t.scrollLeft = 0;
+          }
+        });
+      }
+      activeMes = null;
+      applyAppearance();
+      antilag.wakeRecentAndLazyOld();
+      // Scroll smoothly to latest message on exit
+      host.requestAnimationFrame(() => {
+        if (!chatEl || isEnabled) return;
+        const list = getAllMessages();
+        const last = list[list.length - 1];
+        if (last) {
+          try { last.scrollIntoView({ block: 'end', behavior: 'instant' }); } catch {}
+        }
+        chatEl.scrollTop = chatEl.scrollHeight;
+      });
+    }
+    emitChange('toggle');
+  }
+
+  // Gesture & click interaction binding
+  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-header,#str-footer,#str-badge';
+
+  function isInteractiveTarget(target) {
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest(BASE_INTERACTIVE)) return true;
+    const custom = (store.get().whitelistSelector || '').trim();
+    if (custom) {
+      try {
+        if (target.closest(custom)) return true;
+      } catch {}
+    }
+    return false;
+  }
+
+  function isInsideScrollableSubcard(target) {
+    let el = target;
+    while (el && el !== chatEl) {
+      if (el.classList?.contains('mes_text')) break;
+      if (el.scrollHeight > el.clientHeight + 6) {
+        const oy = host.getComputedStyle(el).overflowY;
+        if (oy === 'auto' || oy === 'scroll') return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  function bindInteractions() {
+    let drag = null;
+    let suppressTapUntil = 0;
+
+    onHost(chatEl, 'pointerdown', (e) => {
+      if (!isEnabled || !store.get().swipeEnabled) return;
+      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (store.get().flipMode === 'scroll') return;
+      if (isTopOpen() || isBotOpen() || Date.now() - lastBarCloseAt < 350) return;
+      if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(e.target)) return;
+
+      const rect = chatEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const vertical = store.get().flipMode === 'vertical';
+      const now = host.performance.now();
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        startTime: now,
+        lastPos: vertical ? e.clientY : e.clientX,
+        lastTime: now,
+        velocity: 0,
+        span: vertical ? Math.max(200, rect.height * 0.7) : Math.max(180, rect.width * 0.78),
+        vertical,
+        val: 0,
+        dir: 0,
+        turnHandle: null,
+        raf: 0,
+      };
+    });
+
+    onHost(chatEl, 'pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      const primary = drag.vertical ? dy : dx;
+      const cross = drag.vertical ? dx : dy;
+
+      if (!drag.dir) {
+        if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
+          drag = null;
+          return;
+        }
+        if (Math.abs(primary) < 10) return;
+        drag.dir = primary < 0 ? 1 : -1;
+        try { host.getSelection?.()?.removeAllRanges(); } catch {}
+        if (store.get().flipMode !== 'none') {
+          const handle = turn(drag.dir, true);
+          if (!handle || !handle.dragTo) {
+            drag = null;
+            return;
+          }
+          drag.turnHandle = handle;
+        }
+      }
+
+      const curPos = drag.vertical ? e.clientY : e.clientX;
+      const now = host.performance.now();
+      const dt = now - drag.lastTime;
+      if (dt > 2) {
+        drag.velocity = drag.velocity * 0.3 + (-(curPos - drag.lastPos) * drag.dir / dt) * 0.7;
+        drag.lastPos = curPos;
+        drag.lastTime = now;
+      }
+      drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
+      if (drag.turnHandle && !drag.raf) {
+        drag.raf = host.requestAnimationFrame(() => {
+          if (!drag) return;
+          drag.raf = 0;
+          drag.turnHandle?.dragTo?.(drag.val);
+        });
+      }
+    });
+
+    const endDrag = (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      if (drag.raf) {
+        host.cancelAnimationFrame(drag.raf);
+        drag.raf = 0;
+      }
+      const now = host.performance.now();
+      const totalDt = Math.max(1, now - drag.startTime);
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      const primary = drag.vertical ? dy : dx;
+
+      if (drag.dir) {
+        suppressTapUntil = now + 240;
+        const avgV = (-primary * drag.dir) / totalDt;
+        const peakV = Math.max(drag.velocity, avgV);
+        const commit = e.type === 'pointerup' && (drag.val >= 0.14 || (peakV >= 0.22 && Math.abs(primary) >= 14));
+        if (store.get().flipMode === 'none') {
+          if (commit) turn(drag.dir, false);
+        } else {
+          drag.turnHandle?.finish?.(drag.val, commit, peakV);
+        }
+      }
+      drag = null;
+    };
+
+    onHost(chatEl, 'pointerup', endDrag);
+    onHost(chatEl, 'pointercancel', endDrag);
+
+    onHost(chatEl, 'click', (e) => {
+      if (!isEnabled || host.performance.now() < suppressTapUntil) return;
+      if (isInteractiveTarget(e.target)) return;
+      try {
+        if (host.getSelection?.()?.toString()) return;
+      } catch {}
+
+      if (isTopOpen() || isBotOpen()) {
+        closeBars();
+        return;
+      }
+      if (Date.now() - lastBarCloseAt < 350) return;
+
+      const rect = chatEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const py = e.clientY - rect.top;
+      const rx = (e.clientX - rect.left) / rect.width;
+      const ry = py / rect.height;
+
+      // Fullscreen shell edge reveal for top/bottom ST bars
+      if (isFullscreenShell()) {
+        if (py <= 52) {
+          setTopBar(true);
+          return;
+        }
+        if (py >= rect.height - 68) {
+          setBotBar(true);
+          return;
+        }
+      }
+
+      const prefs = store.get();
+      if (prefs.flipMode === 'scroll') {
+        if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) {
+          readerPanel.open();
+        }
+        return;
+      }
+
+      if (!prefs.tapFlipEnabled) {
+        if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) {
+          readerPanel.open();
+        }
+        return;
+      }
+
+      if (prefs.flipMode === 'vertical') {
+        if (ry < 0.34) turn(-1);
+        else if (ry > 0.66) turn(1);
+        else readerPanel.open();
+      } else {
+        if (rx < 0.32) turn(-1);
+        else if (rx > 0.68) turn(1);
+        else readerPanel.open();
+      }
+    });
+
+    // Follow newly sent user message
+    onHost(doc, 'click', (e) => {
+      if (!isEnabled || !store.get().autoFollowNew) return;
+      if (e.target?.closest?.('#send_but') && doc.getElementById('send_textarea')?.value?.trim()) {
+        const list = getNavigableMessages();
+        const maxId = list.reduce((mx, m) => Math.max(mx, Number(m.getAttribute('mesid')) || -1), -1);
+        pendingFollowAfterId = maxId;
+        pendingFollowUntil = Date.now() + 25000;
+        setBotBar(false);
+      }
+    }, true);
+
+    // Keyboard navigation
+    onHost(doc, 'keydown', (e) => {
+      if (!isEnabled || readerPanel.isOpen() || readerModals.isOpen()) return;
+      if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],dialog,.popup')) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === 'Escape') {
+        if (isTopOpen() || isBotOpen()) closeBars();
+        return;
+      }
+      if (isTopOpen() || isBotOpen() || hasOpenDrawer()) return;
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        turn(-1);
+      } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        turn(1);
+      }
+    });
+
+    // Resize & visualViewport
+    onHost(host, 'resize', () => {
+      scheduleViewport();
+      if (isEnabled && !isBotOpen() && !lockedSheldH) {
+        pageAnimator.cancel();
+        scheduleLayout();
+      }
+    }, { passive: true });
+    if (host.visualViewport) {
+      onHost(host.visualViewport, 'resize', scheduleViewport, { passive: true });
+      onHost(host.visualViewport, 'scroll', scheduleViewport, { passive: true });
+    }
+  }
+
+  function bindObserversAndST() {
+    if (typeof host.MutationObserver === 'function') {
+      chatObserver = new host.MutationObserver((mutations) => {
+        if (!isEnabled || lifecycle.disposed) return;
+        let needsLayout = false;
+        for (const m of mutations) {
+          const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+          if (!t || headerEl?.contains(t) || footerEl?.contains(t) || badgeEl?.contains(t)) continue;
+          if (m.target === chatEl && m.type === 'childList') {
+            needsLayout = true;
+            continue;
+          }
+          const mes = t.closest?.('.mes[mesid]');
+          if (mes) {
+            wordCountCache.delete(mes);
+            if (mes === activeMes) {
+              pageAnimator.invalidateCache();
+              needsLayout = true;
+            }
+          }
+        }
+        if (!needsLayout || doc.body.classList.contains('str-kb-open')) return;
+        if (pageAnimator.isTurning()) {
+          pendingSync = true;
+          return;
+        }
+        scheduleLayout();
+      });
+      chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true });
+    }
+
+    const formEl = doc.getElementById('form_sheld');
+    if (formEl && typeof host.ResizeObserver === 'function') {
+      formResizeObserver = new host.ResizeObserver(() => {
+        if (isEnabled && isBotOpen()) syncBottomPos();
+      });
+      formResizeObserver.observe(formEl);
+    }
+
+    const ctx = getSTContext();
+    const es = ctx?.eventSource;
+    const et = ctx?.eventTypes;
+    if (es && et) {
+      const onChatChanged = () => {
+        pageAnimator.cancel();
+        closeBars();
+        activeMes = null;
+        page = 0;
+        if (isEnabled) {
+          host.setTimeout(() => {
+            if (!lifecycle.disposed && isEnabled) {
+              restoreOrPickInitialMessage();
+              antilag.scheduleSweep(600);
+            }
+          }, 80);
+        }
+      };
+      const onSwiped = (id) => {
+        if (isEnabled && activeMes && Number(activeMes.getAttribute('mesid')) === Number(id)) {
+          pageAnimator.cancel();
+          page = 0;
+          scheduleLayout();
+        }
+      };
+      const onReceived = () => {
+        if (!isEnabled) return;
+        if (store.get().autoFollowNew) {
+          const list = getNavigableMessages();
+          const latest = list[list.length - 1];
+          if (latest && latest !== activeMes) {
+            pageAnimator.cancel();
+            selectMessage(latest, false);
+            return;
+          }
+        }
+        scheduleLayout();
+        antilag.scheduleSweep(700);
+      };
+      const onUpdated = () => {
+        if (isEnabled) {
+          scheduleLayout();
+          antilag.scheduleSweep(700);
+        }
+      };
+
+      if (et.CHAT_CHANGED) es.on(et.CHAT_CHANGED, onChatChanged);
+      if (et.MESSAGE_SWIPED) es.on(et.MESSAGE_SWIPED, onSwiped);
+      if (et.MESSAGE_RECEIVED) es.on(et.MESSAGE_RECEIVED, onReceived);
+      if (et.MESSAGE_UPDATED) es.on(et.MESSAGE_UPDATED, onUpdated);
+      if (et.GENERATION_ENDED) es.on(et.GENERATION_ENDED, onUpdated);
+
+      unbindST = () => {
+        if (et.CHAT_CHANGED) es.removeListener?.(et.CHAT_CHANGED, onChatChanged);
+        if (et.MESSAGE_SWIPED) es.removeListener?.(et.MESSAGE_SWIPED, onSwiped);
+        if (et.MESSAGE_RECEIVED) es.removeListener?.(et.MESSAGE_RECEIVED, onReceived);
+        if (et.MESSAGE_UPDATED) es.removeListener?.(et.MESSAGE_UPDATED, onUpdated);
+        if (et.GENERATION_ENDED) es.removeListener?.(et.GENERATION_ENDED, onUpdated);
+      };
+    }
+  }
+
+  function init() {
+    chatEl = doc.getElementById('chat');
+    sheldEl = doc.getElementById('sheld');
+    if (!chatEl || !sheldEl) return false;
+
+    trackStyle(STYLE_READER_ID, buildReaderCss());
+    bindInteractions();
+    bindObserversAndST();
+
+    store.subscribe((prefs, changedKeys) => {
+      if (changedKeys.includes('enabled')) {
+        setEnabled(prefs.enabled);
+      } else {
+        applyAppearance();
+      }
+    });
+
+    setEnabled(store.get().enabled);
+    return true;
+  }
+
+  function getStatus() {
+    return {
+      enabled: isEnabled,
+      visualMode: store.get().visualMode,
+      flipMode: store.get().flipMode,
+      mesId: activeMes ? activeMes.getAttribute('mesid') : null,
+      page,
+      totalPages,
+    };
+  }
+
+  function getActiveMessage() {
+    return activeMes;
+  }
+
+  addCleanup(() => {
+    if (layoutRaf) host.cancelAnimationFrame(layoutRaf);
+    if (vpRaf) host.cancelAnimationFrame(vpRaf);
+    if (unlockTimer) host.clearTimeout(unlockTimer);
+    if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
+    if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
+    if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
+    if (isEnabled) setEnabled(false);
+    unmountChrome();
+    doc.documentElement.classList.remove('str-lock');
+    doc.body.classList.remove(
+      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-fullscreen-shell',
+      'str-scroll-mode', 'str-show-badge', 'str-tc-compact',
+      'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
+    );
+    [
+      '--str-paper', '--str-ink', '--str-quote', '--str-top-bg', '--str-mid-bg', '--str-bot-bg',
+      '--str-top-ink', '--str-bot-ink', '--str-font-size', '--str-line-height', '--str-para-gap',
+      '--str-text-indent', '--str-text-align', '--str-pad-x', '--str-pad-y', '--str-bg-img',
+    ].forEach((k) => doc.body.style.removeProperty(k));
+    ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
+  });
+
+  return {
+    init,
+    setEnabled,
+    applyAppearance,
+    layout,
+    turn,
+    jumpToMessage,
+    focusMark,
+    goEdge,
+    getStatus,
+    getActiveMessage,
+    onChange,
+  };
+})();
+
+// === src/core/bridge.js ===
+// Public window.STReader API & automatic integration with ST-Catalog (menunew)
+
+const ecosystemBridge = (() => {
+  let catalogHookTimer = null;
+  let catalogHookTries = 0;
+
+  function tryHookCatalog() {
+    const cat = host.STCatalog;
+    if (!cat || typeof cat !== 'object') return false;
+
+    if (typeof cat.setJumpHandler === 'function') {
+      cat.setJumpHandler((mesId, opts) => {
+        if (!readerEngine.getStatus().enabled) return false;
+        return readerEngine.jumpToMessage(mesId, opts);
+      });
+    }
+
+    if (typeof cat.setMarkFocusHandler === 'function') {
+      cat.setMarkFocusHandler((mesEl, markEl) => {
+        if (!readerEngine.getStatus().enabled) return false;
+        return readerEngine.focusMark(mesEl, markEl);
+      });
+    }
+
+    return true;
+  }
+
+  function setupCatalogBridge() {
+    if (tryHookCatalog()) return;
+    catalogHookTries = 0;
+    catalogHookTimer = host.setInterval(() => {
+      if (lifecycle.disposed || tryHookCatalog() || ++catalogHookTries >= 8) {
+        host.clearInterval(catalogHookTimer);
+        catalogHookTimer = null;
+      }
+    }, 1200);
+  }
+
+  function exposePublicApi() {
+    host.STReader = {
+      version: '1.0.0',
+      buildHash: BUILD_HASH,
+      isEnabled: () => readerEngine.getStatus().enabled,
+      getVisualMode: () => store.get().visualMode,
+      setEnabled: (val) => store.update({ enabled: Boolean(val) }),
+      setVisualMode: (mode) => {
+        if (mode === 'theme' || mode === 'pure') store.update({ visualMode: mode });
+      },
+      openSettings: () => readerPanel.open(),
+      closeSettings: () => readerPanel.close(),
+      toggleSettings: () => readerPanel.toggle(),
+      jumpToMessage: (mesId, opts) => readerEngine.jumpToMessage(mesId, opts),
+      focusMark: (mesEl, markEl) => readerEngine.focusMark(mesEl, markEl),
+      turnPage: (dir) => readerEngine.turn(dir > 0 ? 1 : -1, false),
+      goEdge: (edge, scope) => readerEngine.goEdge(edge, scope),
+      relayout: () => readerEngine.layout(),
+      getStatus: () => readerEngine.getStatus(),
+      onChange: (fn) => readerEngine.onChange(fn),
+      checkUpdate: () => hotReload.checkAndReload({ manual: true }),
+    };
+  }
+
+  function init() {
+    exposePublicApi();
+    setupCatalogBridge();
+  }
+
+  addCleanup(() => {
+    if (catalogHookTimer) {
+      host.clearInterval(catalogHookTimer);
+      catalogHookTimer = null;
+    }
+    try {
+      if (host.STCatalog && typeof host.STCatalog.setJumpHandler === 'function') {
+        host.STCatalog.setJumpHandler(null);
+      }
+      if (host.STCatalog && typeof host.STCatalog.setMarkFocusHandler === 'function') {
+        host.STCatalog.setMarkFocusHandler(null);
+      }
+    } catch {}
+    try {
+      if (host.STReader && host.STReader.buildHash === BUILD_HASH) {
+        delete host.STReader;
+      }
+    } catch {}
+  });
+
+  return { init };
+})();
+
+// === src/core/hot-reload.js ===
+// One-click in-place hot-reload (SHA-pinned multi-CDN race, zero cross-iframe AbortSignal)
+
+const hotReload = (() => {
+  let reloadInFlight = false;
+
+  function fetchText(url, timeoutMs = 6500) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const timer = host.setTimeout(() => {
+        if (done) return;
+        done = true;
+        reject(new Error('请求超时'));
+      }, timeoutMs);
+      host.fetch(url, { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.text();
+        })
+        .then((text) => {
+          if (done) return;
+          done = true;
+          host.clearTimeout(timer);
+          resolve(text);
+        })
+        .catch((err) => {
+          if (done) return;
+          done = true;
+          host.clearTimeout(timer);
+          reject(err);
+        });
+    });
+  }
+
+  function firstFulfilled(promises) {
+    return new Promise((resolve, reject) => {
+      let pending = promises.length;
+      let firstErr = null;
+      if (!pending) return reject(new Error('empty'));
+      promises.forEach((p) => {
+        Promise.resolve(p).then(resolve, (err) => {
+          if (!firstErr) firstErr = err;
+          pending -= 1;
+          if (pending === 0) reject(firstErr || new Error('all failed'));
+        });
+      });
+    });
+  }
+
+  async function resolveSha() {
+    try {
+      const raw = await fetchText(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/commits/${BRANCH}`, 4000);
+      const json = JSON.parse(raw);
+      if (json && typeof json.sha === 'string' && json.sha.length >= 7) return json.sha;
+    } catch {}
+    return null;
+  }
+
+  function cdnUrls(relPath, ref) {
+    const bust = ref === BRANCH ? `?t=${Date.now()}` : '';
+    return [
+      `https://fastly.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${ref}/${relPath}${bust}`,
+      `https://gcore.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${ref}/${relPath}${bust}`,
+      `https://testingcf.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${ref}/${relPath}${bust}`,
+      `https://cdn.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${ref}/${relPath}${bust}`,
+      `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${ref}/${relPath}${bust}`,
+    ];
+  }
+
+  async function fetchRemote(relPath, sha) {
+    if (sha) {
+      return firstFulfilled(cdnUrls(relPath, sha).map((u) => fetchText(u, 6500)));
+    }
+    try {
+      return await fetchText(
+        `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${BRANCH}/${relPath}?t=${Date.now()}`,
+        4500
+      );
+    } catch {
+      host.fetch(`https://purge.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${BRANCH}/${relPath}`).catch(() => {});
+      return firstFulfilled(cdnUrls(relPath, BRANCH).slice(0, 4).map((u) => fetchText(u, 6500)));
+    }
+  }
+
+  async function checkAndReload({ manual = false } = {}) {
+    if (reloadInFlight) return;
+    reloadInFlight = true;
+    try {
+      const sha = await resolveSha();
+      const verRaw = await fetchRemote(VERSION_PATH, sha);
+      const ver = JSON.parse(verRaw);
+      const remoteHash = String(ver?.buildHash || '');
+
+      if (!remoteHash) throw new Error('版本信息异常');
+      if (remoteHash === BUILD_HASH) {
+        if (manual) notify('info', `已是最新版本 ${BUILD_HASH}`);
+        return;
+      }
+
+      if (manual) notify('info', `发现新版本 ${remoteHash}，正在更新`);
+      const code = await fetchRemote(BUNDLE_PATH, sha);
+      if (!code || code.length < 200 || !code.includes('STReader')) {
+        throw new Error('脚本内容异常');
+      }
+
+      await store.idbSet(KEY_CODE, code).catch(() => {});
+      await store.idbSet(KEY_HASH, remoteHash).catch(() => {});
+      try { host.localStorage?.setItem(LS_HASH_KEY, remoteHash); } catch {}
+
+      const wasOpen = readerPanel.isOpen();
+      host[REOPEN_KEY] = { wasOpen, prevHash: BUILD_HASH, nextHash: remoteHash };
+
+      disposeRuntime();
+      const fn = new Function(code);
+      fn();
+    } catch (err) {
+      if (manual) notify('error', `检查更新失败：${err?.message || err}`);
+    } finally {
+      reloadInFlight = false;
+    }
+  }
+
+  return { checkAndReload };
+})();
+
+// === src/ui/styles-ui.js ===
+// Mobile-first compact sheet UI styles (zero backdrop-filter, synchronous open transition)
+
+function buildUiCss() {
+  return `
+#${PANEL_ROOT_ID},
+#${MODAL_ROOT_ID} {
+  --str-ui-bg: rgb(from var(--SmartThemeChatTintColor, #f7f4ef) r g b / 0.98);
+  --str-ui-card: rgba(255, 255, 255, 0.72);
+  --str-ui-subtle: rgba(120, 108, 94, 0.10);
+  --str-ui-subtle-act: #ffffff;
+  --str-ui-fg: var(--SmartThemeBodyColor, #2c2620);
+  --str-ui-fg2: color-mix(in srgb, var(--str-ui-fg) 72%, transparent);
+  --str-ui-muted: color-mix(in srgb, var(--str-ui-fg) 48%, transparent);
+  --str-ui-border: var(--SmartThemeBorderColor, rgba(120, 108, 94, 0.18));
+  --str-ui-accent: #7f664e;
+  --str-ui-accent-fg: #fffdf9;
+  --str-ui-danger: #c64b40;
+  --str-ui-shadow: 0 -8px 28px rgba(0, 0, 0, 0.16);
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 2147483000 !important;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(16, 14, 12, 0.44);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  box-sizing: border-box !important;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif !important;
+}
+
+#${MODAL_ROOT_ID} {
+  z-index: 2147483100 !important;
+  align-items: center;
+  padding: 16px;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-mode="light"],
+#${MODAL_ROOT_ID}[data-str-ui-mode="light"] {
+  --str-ui-bg: #faf7f2;
+  --str-ui-card: #ffffff;
+  --str-ui-subtle: rgba(132, 112, 92, 0.09);
+  --str-ui-subtle-act: #ffffff;
+  --str-ui-fg: #302922;
+  --str-ui-fg2: #665b50;
+  --str-ui-muted: #988c80;
+  --str-ui-border: rgba(132, 112, 92, 0.16);
+  --str-ui-accent: #826950;
+  --str-ui-accent-fg: #fffcf8;
+}
+
+#${PANEL_ROOT_ID}[data-str-ui-mode="dark"],
+#${MODAL_ROOT_ID}[data-str-ui-mode="dark"] {
+  --str-ui-bg: #1d1b19;
+  --str-ui-card: #282421;
+  --str-ui-subtle: rgba(235, 224, 210, 0.08);
+  --str-ui-subtle-act: #37312c;
+  --str-ui-fg: #eee8e0;
+  --str-ui-fg2: #bbb0a4;
+  --str-ui-muted: #82786e;
+  --str-ui-border: rgba(235, 224, 210, 0.11);
+  --str-ui-accent: #c7b097;
+  --str-ui-accent-fg: #1d1a17;
+}
+
+#${PANEL_ROOT_ID}.is-visible,
+#${MODAL_ROOT_ID}.is-visible {
+  display: flex !important;
+}
+
+#${PANEL_ROOT_ID}.is-open,
+#${MODAL_ROOT_ID}.is-open {
+  opacity: 1;
+}
+
+#${PANEL_ROOT_ID} *,
+#${MODAL_ROOT_ID} * {
+  box-sizing: border-box;
+}
+
+#${PANEL_ROOT_ID} i.fa-regular,
+#${MODAL_ROOT_ID} i.fa-regular {
+  font-family: "Font Awesome 6 Free" !important;
+  font-weight: 400 !important;
+}
+
+.str-sheet {
+  width: min(460px, 100vw);
+  max-height: 82dvh;
+  background: var(--str-ui-bg);
+  color: var(--str-ui-fg);
+  border-top: 1px solid var(--str-ui-border);
+  border-radius: 22px 22px 0 0;
+  box-shadow: var(--str-ui-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translate3d(0, 24px, 0);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#${PANEL_ROOT_ID}.is-open .str-sheet {
+  transform: translate3d(0, 0, 0);
+}
+
+@media (min-width: 721px) {
+  #${PANEL_ROOT_ID} {
+    align-items: center;
+    padding: 20px;
+  }
+  .str-sheet {
+    border: 1px solid var(--str-ui-border);
+    border-radius: 20px;
+    max-height: 80dvh;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  #${PANEL_ROOT_ID}.is-open .str-sheet {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.str-handle {
+  width: 34px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--str-ui-border);
+  margin: 10px auto 4px;
+  flex-shrink: 0;
+}
+
+.str-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px 10px;
+  flex-shrink: 0;
+}
+
+.str-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--str-ui-fg);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.str-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.str-pill-toggle {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-fg2);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.str-pill-toggle.is-on {
+  background: var(--str-ui-accent);
+  color: var(--str-ui-accent-fg);
+}
+
+.str-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12.5px;
+  padding: 0;
+}
+
+.str-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 0 16px 10px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--str-ui-subtle);
+  flex-shrink: 0;
+}
+
+.str-tab {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 4px;
+  background: transparent;
+  color: var(--str-ui-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.str-tab.is-active {
+  background: var(--str-ui-subtle-act);
+  color: var(--str-ui-fg);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.str-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  scrollbar-width: none;
+}
+.str-body::-webkit-scrollbar {
+  display: none;
+}
+
+.str-pane {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+.str-pane.is-active {
+  display: flex;
+}
+
+.str-sec-label {
+  font-size: 11.5px;
+  color: var(--str-ui-muted);
+  margin: 0 0 6px 2px;
+  letter-spacing: 0.04em;
+}
+
+.str-card {
+  background: var(--str-ui-card);
+  border: 1px solid var(--str-ui-border);
+  border-radius: 15px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.str-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 13px;
+  color: var(--str-ui-fg);
+}
+
+.str-seg {
+  display: grid;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--str-ui-subtle);
+}
+.str-seg-2 { grid-template-columns: repeat(2, 1fr); }
+.str-seg-3 { grid-template-columns: repeat(3, 1fr); }
+
+.str-seg-btn {
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 6px;
+  background: transparent;
+  color: var(--str-ui-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.str-seg-btn.is-active {
+  background: var(--str-ui-subtle-act);
+  color: var(--str-ui-fg);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.str-inline-seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--str-ui-subtle);
+}
+.str-inline-seg button {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--str-ui-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.str-inline-seg button.is-active {
+  background: var(--str-ui-subtle-act);
+  color: var(--str-ui-fg);
+  font-weight: 600;
+}
+
+.str-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--str-ui-subtle);
+}
+.str-stepper button {
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--str-ui-subtle-act);
+  color: var(--str-ui-fg);
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.str-stepper span {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shield custom switch from SillyTavern global checkbox ::before checkmark */
+.str-switch {
+  position: relative !important;
+  width: 40px !important;
+  height: 22px !important;
+  min-width: 40px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--str-ui-border) !important;
+  background: var(--str-ui-subtle) !important;
+  outline: none !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+}
+.str-switch::before,
+.str-switch:checked::before {
+  content: none !important;
+  display: none !important;
+}
+.str-switch::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+  transition: transform 0.15s ease !important;
+}
+.str-switch:checked {
+  background: var(--str-ui-accent) !important;
+  border-color: var(--str-ui-accent) !important;
+}
+.str-switch:checked::after {
+  transform: translateX(18px) !important;
+}
+
+.str-paper-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.str-paper-card {
+  border: 1px solid var(--str-ui-border);
+  border-radius: 13px;
+  padding: 10px;
+  text-align: left;
+  cursor: pointer;
+  background: var(--p-bg);
+  color: var(--p-fg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.str-paper-card.is-active {
+  outline: 2px solid var(--str-ui-accent);
+  outline-offset: 1px;
+}
+.str-paper-card strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.str-paper-card span {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.str-hex-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--str-ui-subtle);
+  border: 1px solid var(--str-ui-border);
+}
+.str-hex-box span {
+  font-size: 11.5px;
+  color: var(--str-ui-muted);
+  font-family: ui-monospace, Menlo, monospace;
+}
+.str-hex-box input {
+  width: 68px !important;
+  height: 20px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--str-ui-fg) !important;
+  font-size: 12px !important;
+  font-family: ui-monospace, Menlo, monospace !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.str-bg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.str-bg-tile {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-subtle) center / cover no-repeat;
+  cursor: pointer;
+  overflow: hidden;
+}
+.str-bg-tile.is-active {
+  outline: 2px solid var(--str-ui-accent);
+  outline-offset: 1px;
+}
+.str-bg-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(24, 20, 18, 0.72);
+  color: #ffffff;
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.str-bg-add {
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  border: 1.5px dashed var(--str-ui-border);
+  background: var(--str-ui-card);
+  color: var(--str-ui-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.str-text-input {
+  width: 100% !important;
+  padding: 7px 10px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--str-ui-border) !important;
+  background: var(--str-ui-subtle) !important;
+  color: var(--str-ui-fg) !important;
+  font-size: 12px !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.str-ghost-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.str-ghost-btn.is-danger {
+  color: var(--str-ui-danger);
+}
+
+/* Confirm dialog */
+.str-modal-card {
+  width: min(320px, 90vw);
+  background: var(--str-ui-bg);
+  color: var(--str-ui-fg);
+  border: 1px solid var(--str-ui-border);
+  border-radius: 18px;
+  padding: 18px 16px 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  transform: scale(0.95);
+  transition: transform 0.16s ease;
+}
+#${MODAL_ROOT_ID}.is-open .str-modal-card {
+  transform: scale(1);
+}
+.str-modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.str-modal-msg {
+  font-size: 13px;
+  color: var(--str-ui-fg2);
+  line-height: 1.55;
+  margin-bottom: 16px;
+}
+.str-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.str-modal-btn {
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg2);
+}
+.str-modal-btn.is-primary {
+  border: 0;
+  background: var(--str-ui-accent);
+  color: var(--str-ui-accent-fg);
+}
+.str-modal-btn.is-danger {
+  border: 0;
+  background: var(--str-ui-danger);
+  color: #ffffff;
+}
+`;
+}
+
+// === src/ui/modals.js ===
+// Built-in themed confirmation modal (zero native alert/confirm/prompt)
+
+const readerModals = (() => {
+  let root = null;
+  let resolveCurrent = null;
+
+  function ensureRoot() {
+    if (root && root.isConnected) return root;
+    root = doc.createElement('div');
+    root.id = MODAL_ROOT_ID;
+    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evt) => {
+      root.addEventListener(evt, (e) => {
+        e.stopPropagation();
+        if (evt === 'click' && e.target === root) close(false);
+      });
+    });
+    doc.body.appendChild(root);
+    return root;
+  }
+
+  function close(result) {
+    if (!root) return;
+    root.classList.remove('is-open');
+    host.setTimeout(() => {
+      if (root && !root.classList.contains('is-open')) {
+        root.classList.remove('is-visible');
+      }
+    }, 180);
+    const fn = resolveCurrent;
+    resolveCurrent = null;
+    if (fn) fn(Boolean(result));
+  }
+
+  function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
+    const el = ensureRoot();
+    el.setAttribute('data-str-ui-mode', resolveUiMode(store.get().panelTheme));
+    el.innerHTML = `
+      <div class="str-modal-card" role="dialog" aria-modal="true">
+        <div class="str-modal-title">${escapeHtml(title)}</div>
+        <div class="str-modal-msg">${escapeHtml(message)}</div>
+        <div class="str-modal-actions">
+          <button type="button" class="str-modal-btn" data-act="cancel">${escapeHtml(cancelText)}</button>
+          <button type="button" class="str-modal-btn ${danger ? 'is-danger' : 'is-primary'}" data-act="ok">${escapeHtml(confirmText)}</button>
+        </div>
+      </div>
+    `;
+    el.querySelector('[data-act="cancel"]')?.addEventListener('click', () => close(false));
+    el.querySelector('[data-act="ok"]')?.addEventListener('click', () => close(true));
+
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+
+    return new Promise((resolve) => {
+      resolveCurrent = resolve;
+    });
+  }
+
+  function isOpen() {
+    return Boolean(root && root.classList.contains('is-open'));
+  }
+
+  onHost(doc, 'keydown', (e) => {
+    if (e.key === 'Escape' && isOpen()) {
+      e.preventDefault();
+      e.stopPropagation();
+      close(false);
+    }
+  });
+
+  addCleanup(() => {
+    if (resolveCurrent) {
+      resolveCurrent(false);
+      resolveCurrent = null;
+    }
+    root?.remove();
+    root = null;
+  });
+
+  return { openConfirm, isOpen };
+})();
+
+// === src/ui/panel.js ===
+// Mobile-first compact settings sheet (in-place updates, zero reflow, 2-4 char labels)
+
+const readerPanel = (() => {
+  let root = null;
+  let activeTab = 'read';
+  let bgBusy = false;
+
+  function buildMarkup() {
+    return `
+      <div class="str-sheet" role="dialog" aria-modal="true">
+        <div class="str-handle"></div>
+        <div class="str-head">
+          <span class="str-title">翻页阅读</span>
+          <div class="str-head-right">
+            <button type="button" class="str-pill-toggle" data-act="toggle-enabled"></button>
+            <button type="button" class="str-icon-btn" data-act="reload" title="检查更新"><i class="fa-solid fa-rotate"></i></button>
+            <button type="button" class="str-icon-btn" data-act="close" title="关闭"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+        <div class="str-tabs">
+          <button type="button" class="str-tab is-active" data-tab="read">阅读</button>
+          <button type="button" class="str-tab" data-tab="page">书页</button>
+          <button type="button" class="str-tab" data-tab="perf">性能</button>
+        </div>
+        <div class="str-body">
+          <!-- Tab 1: 阅读 -->
+          <div class="str-pane is-active" data-pane="read">
+            <div>
+              <div class="str-sec-label">视觉模式</div>
+              <div class="str-seg str-seg-2">
+                <button type="button" class="str-seg-btn" data-vmode="theme">保留美化</button>
+                <button type="button" class="str-seg-btn" data-vmode="pure">纯净书页</button>
+              </div>
+            </div>
+            <div>
+              <div class="str-sec-label">翻页动效</div>
+              <div class="str-seg str-seg-3">
+                ${FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="str-card">
+              <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-bool="swipeEnabled"></label>
+              <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-bool="tapFlipEnabled"></label>
+              <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
+              <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
+              <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
+              <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="showPageBadge"></label>
+            </div>
+          </div>
+
+          <!-- Tab 2: 书页（纯净模式专属视觉与排版） -->
+          <div class="str-pane" data-pane="page">
+            <div>
+              <div class="str-sec-label">护眼书纸</div>
+              <div class="str-paper-grid">
+                ${PAPER_PRESETS.map((p) => `<button type="button" class="str-paper-card" data-paper-id="${p.id}" style="--p-bg:${p.paper};--p-fg:${p.ink}"><strong>Aa</strong><span>${p.name}</span></button>`).join('')}
+              </div>
+            </div>
+            <div class="str-card">
+              <label class="str-row"><span>书纸底色</span><span class="str-hex-box"><span>#</span><input type="text" data-hex="paper" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+              <label class="str-row"><span>正文颜色</span><span class="str-hex-box"><span>#</span><input type="text" data-hex="ink" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+              <label class="str-row"><span>引用颜色</span><span class="str-hex-box"><span>#</span><input type="text" data-hex="quote" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            </div>
+            <div>
+              <div class="str-sec-label">本地壁纸</div>
+              <div class="str-bg-grid" data-bg-grid></div>
+              <input type="file" data-bg-file accept="image/png,image/jpeg,image/webp,image/avif" style="display:none;">
+            </div>
+            <div class="str-card">
+              <div class="str-row"><span>字号</span><div class="str-stepper"><button type="button" data-step="pureFontSize" data-d="-1"><i class="fa-solid fa-minus"></i></button><span data-val="pureFontSize"></span><button type="button" data-step="pureFontSize" data-d="1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>行高</span><div class="str-stepper"><button type="button" data-step="pureLineHeight" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureLineHeight"></span><button type="button" data-step="pureLineHeight" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>段距</span><div class="str-stepper"><button type="button" data-step="pureParaGap" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureParaGap"></span><button type="button" data-step="pureParaGap" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>左右留白</span><div class="str-stepper"><button type="button" data-step="purePadX" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadX"></span><button type="button" data-step="purePadX" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>上下留白</span><div class="str-stepper"><button type="button" data-step="purePadY" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadY"></span><button type="button" data-step="purePadY" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row">
+                <span>对齐方式</span>
+                <div class="str-inline-seg">
+                  ${ALIGN_MODES.map((a) => `<button type="button" data-align="${a.id}">${a.label}</button>`).join('')}
+                </div>
+              </div>
+              <label class="str-row"><span>首行缩进</span><input type="checkbox" class="str-switch" data-bool="pureIndent"></label>
+            </div>
+            <button type="button" class="str-ghost-btn" data-act="reset-pure">恢复书页</button>
+          </div>
+
+          <!-- Tab 3: 性能与入口 -->
+          <div class="str-pane" data-pane="perf">
+            <div class="str-card">
+              <label class="str-row"><span>旧楼休眠</span><input type="checkbox" class="str-switch" data-bool="hibernateIframes"></label>
+              <label class="str-row"><span>去毛玻璃</span><input type="checkbox" class="str-switch" data-bool="cleanBlur"></label>
+              <label class="str-row"><span>懒渲染</span><input type="checkbox" class="str-switch" data-bool="lazyRender"></label>
+            </div>
+            <div>
+              <div class="str-sec-label">工具楼层</div>
+              <div class="str-seg str-seg-3">
+                ${TOOL_CALL_MODES.map((m) => `<button type="button" class="str-seg-btn" data-tcmode="${m.id}">${m.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="str-card">
+              <div class="str-sec-label" style="margin:0;">误触排除</div>
+              <input type="text" class="str-text-input" data-text="whitelistSelector" placeholder=".mes_reasoning_details, .thought-block">
+            </div>
+            <div class="str-card">
+              <label class="str-row"><span>快捷栏</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
+              <div class="str-row">
+                <span>面板主题</span>
+                <div class="str-inline-seg">
+                  <button type="button" data-ptheme="auto">自动</button>
+                  <button type="button" data-ptheme="light">浅色</button>
+                  <button type="button" data-ptheme="dark">深色</button>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="str-ghost-btn is-danger" data-act="reset-all">重置配置</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBgGrid() {
+    if (!root) return;
+    const grid = root.querySelector('[data-bg-grid]');
+    if (!grid) return;
+    const prefs = store.get();
+    const list = wallpaperDB.getList();
+    grid.replaceChildren();
+
+    list.forEach((item) => {
+      const tile = doc.createElement('div');
+      tile.className = 'str-bg-tile';
+      tile.style.backgroundImage = `url("${item.url}")`;
+      tile.classList.toggle('is-active', Boolean(prefs.pureBgEnabled && prefs.pureBgId === item.id));
+      tile.addEventListener('click', () => {
+        const bgColors = Object.assign({}, prefs.pureBgColors);
+        if (!bgColors[item.id]) {
+          bgColors[item.id] = { ink: prefs.pureInk, quote: prefs.pureQuote };
+        }
+        store.update({ pureBgId: item.id, pureBgEnabled: true, pureBgColors: bgColors });
+      });
+
+      const delBtn = doc.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'str-bg-del';
+      delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (bgBusy) return;
+        const ok = await readerModals.openConfirm({
+          title: '删除壁纸',
+          message: '确定删除这张本地壁纸吗？',
+          confirmText: '删除',
+          danger: true,
+        });
+        if (!ok) return;
+        bgBusy = true;
+        try {
+          const remain = await wallpaperDB.removeById(item.id);
+          const bgColors = Object.assign({}, store.get().pureBgColors);
+          delete bgColors[item.id];
+          const patch = { pureBgColors: bgColors };
+          if (store.get().pureBgId === item.id) {
+            patch.pureBgId = remain[0]?.id || null;
+            patch.pureBgEnabled = false;
+          }
+          store.update(patch);
+          renderBgGrid();
+        } finally {
+          bgBusy = false;
+        }
+      });
+
+      tile.appendChild(delBtn);
+      grid.appendChild(tile);
+    });
+
+    if (list.length < MAX_WALLPAPERS) {
+      const addBtn = doc.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'str-bg-add';
+      addBtn.disabled = bgBusy;
+      addBtn.innerHTML = '<i class="fa-solid fa-plus"></i><span>导入壁纸</span>';
+      addBtn.addEventListener('click', () => {
+        root.querySelector('[data-bg-file]')?.click();
+      });
+      grid.appendChild(addBtn);
+    }
+  }
+
+  function syncUI() {
+    if (!root) return;
+    const prefs = store.get();
+    root.setAttribute('data-str-ui-mode', resolveUiMode(prefs.panelTheme));
+
+    const togglePill = root.querySelector('[data-act="toggle-enabled"]');
+    if (togglePill) {
+      togglePill.textContent = prefs.enabled ? '已开启' : '已关闭';
+      togglePill.classList.toggle('is-on', Boolean(prefs.enabled));
+    }
+
+    root.querySelectorAll('[data-vmode]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
+    });
+    root.querySelectorAll('[data-flip]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.flip === prefs.flipMode);
+    });
+    root.querySelectorAll('[data-tcmode]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.tcmode === prefs.toolCallMode);
+    });
+    root.querySelectorAll('[data-align]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
+    });
+    root.querySelectorAll('[data-ptheme]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.ptheme === prefs.panelTheme);
+    });
+
+    root.querySelectorAll('[data-bool]').forEach((cb) => {
+      cb.checked = Boolean(prefs[cb.dataset.bool]);
+    });
+
+    root.querySelectorAll('[data-theme-only]').forEach((row) => {
+      row.style.display = prefs.visualMode === 'theme' ? 'flex' : 'none';
+    });
+
+    const eff = store.getEffectivePureColors();
+    const hexMap = { paper: prefs.purePaper, ink: eff.ink, quote: eff.quote };
+    root.querySelectorAll('[data-hex]').forEach((inp) => {
+      if (doc.activeElement !== inp) {
+        inp.value = String(hexMap[inp.dataset.hex] || '').replace(/^#/, '');
+      }
+    });
+
+    root.querySelectorAll('[data-paper-id]').forEach((btn) => {
+      const p = PAPER_PRESETS.find((x) => x.id === btn.dataset.paperId);
+      const matched = Boolean(
+        p && !prefs.pureBgEnabled &&
+        p.paper.toLowerCase() === prefs.purePaper.toLowerCase() &&
+        p.ink.toLowerCase() === prefs.pureInk.toLowerCase()
+      );
+      btn.classList.toggle('is-active', matched);
+    });
+
+    const valMap = {
+      pureFontSize: `${prefs.pureFontSize}px`,
+      pureLineHeight: Number(prefs.pureLineHeight).toFixed(1),
+      pureParaGap: `${Number(prefs.pureParaGap).toFixed(1)}em`,
+      purePadX: `${prefs.purePadX}px`,
+      purePadY: `${prefs.purePadY}px`,
+    };
+    root.querySelectorAll('[data-val]').forEach((el) => {
+      el.textContent = valMap[el.dataset.val] || '';
+    });
+
+    const wlInp = root.querySelector('[data-text="whitelistSelector"]');
+    if (wlInp && doc.activeElement !== wlInp) {
+      wlInp.value = prefs.whitelistSelector || '';
+    }
+
+    renderBgGrid();
+  }
+
+  function ensureRoot() {
+    if (root && root.isConnected) return root;
+    root = doc.createElement('div');
+    root.id = PANEL_ROOT_ID;
+    root.innerHTML = buildMarkup();
+
+    // Prevent bubbling to ST extension drawer backdrop
+    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evt) => {
+      root.addEventListener(evt, (e) => {
+        e.stopPropagation();
+        if (evt === 'click' && e.target === root) close();
+      });
+    });
+
+    root.addEventListener('click', async (e) => {
+      const tabBtn = e.target.closest('[data-tab]');
+      if (tabBtn) {
+        activeTab = tabBtn.dataset.tab;
+        root.querySelectorAll('.str-tab').forEach((b) => b.classList.toggle('is-active', b === tabBtn));
+        root.querySelectorAll('.str-pane').forEach((p) => p.classList.toggle('is-active', p.dataset.pane === activeTab));
+        return;
+      }
+
+      const vBtn = e.target.closest('[data-vmode]');
+      if (vBtn) {
+        store.update({ visualMode: vBtn.dataset.vmode });
+        return;
+      }
+
+      const fBtn = e.target.closest('[data-flip]');
+      if (fBtn) {
+        store.update({ flipMode: fBtn.dataset.flip });
+        return;
+      }
+
+      const tcBtn = e.target.closest('[data-tcmode]');
+      if (tcBtn) {
+        store.update({ toolCallMode: tcBtn.dataset.tcmode });
+        return;
+      }
+
+      const aBtn = e.target.closest('[data-align]');
+      if (aBtn) {
+        store.update({ pureAlign: aBtn.dataset.align });
+        return;
+      }
+
+      const ptBtn = e.target.closest('[data-ptheme]');
+      if (ptBtn) {
+        store.update({ panelTheme: ptBtn.dataset.ptheme });
+        return;
+      }
+
+      const pCard = e.target.closest('[data-paper-id]');
+      if (pCard) {
+        const p = PAPER_PRESETS.find((x) => x.id === pCard.dataset.paperId);
+        if (p) {
+          store.update({
+            purePaper: p.paper,
+            pureInk: p.ink,
+            pureQuote: p.quote,
+            pureBgEnabled: false,
+          });
+        }
+        return;
+      }
+
+      const stepBtn = e.target.closest('[data-step]');
+      if (stepBtn) {
+        const key = stepBtn.dataset.step;
+        const delta = Number(stepBtn.dataset.d);
+        const cur = Number(store.get()[key]) || 0;
+        const next = Math.round((cur + delta) * 10) / 10;
+        store.update({ [key]: next });
+        return;
+      }
+
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'close') {
+        close();
+      } else if (act === 'toggle-enabled') {
+        store.update({ enabled: !store.get().enabled });
+      } else if (act === 'reload') {
+        hotReload.checkAndReload({ manual: true });
+      } else if (act === 'reset-pure') {
+        store.update({
+          purePaper: DEFAULT_PREFS.purePaper,
+          pureInk: DEFAULT_PREFS.pureInk,
+          pureQuote: DEFAULT_PREFS.pureQuote,
+          pureBgEnabled: false,
+          pureFontSize: DEFAULT_PREFS.pureFontSize,
+          pureLineHeight: DEFAULT_PREFS.pureLineHeight,
+          pureParaGap: DEFAULT_PREFS.pureParaGap,
+          pureIndent: DEFAULT_PREFS.pureIndent,
+          pureAlign: DEFAULT_PREFS.pureAlign,
+          purePadX: DEFAULT_PREFS.purePadX,
+          purePadY: DEFAULT_PREFS.purePadY,
+        });
+        notify('success', '已恢复默认书页');
+      } else if (act === 'reset-all') {
+        const ok = await readerModals.openConfirm({
+          title: '重置配置',
+          message: '确定恢复翻页阅读全部默认设置吗？',
+          confirmText: '重置',
+          danger: true,
+        });
+        if (ok) {
+          store.update(Object.assign({}, DEFAULT_PREFS));
+          notify('success', '已恢复默认配置');
+        }
+      }
+    });
+
+    root.addEventListener('change', async (e) => {
+      const target = e.target;
+      if (target.matches('[data-bool]')) {
+        store.update({ [target.dataset.bool]: target.checked });
+        return;
+      }
+      if (target.matches('[data-text]')) {
+        store.update({ [target.dataset.text]: target.value.trim() });
+        return;
+      }
+      if (target.matches('[data-bg-file]')) {
+        const file = target.files?.[0];
+        target.value = '';
+        if (!file || bgBusy) return;
+        bgBusy = true;
+        renderBgGrid();
+        try {
+          const entry = await wallpaperDB.addFile(file);
+          const cur = store.get();
+          const eff = store.getEffectivePureColors();
+          const bgColors = Object.assign({}, cur.pureBgColors, {
+            [entry.id]: { ink: eff.ink, quote: eff.quote },
+          });
+          store.update({ pureBgId: entry.id, pureBgEnabled: true, pureBgColors: bgColors });
+          notify('success', '壁纸已导入');
+        } catch (err) {
+          notify('error', err?.message || '壁纸导入失败');
+        } finally {
+          bgBusy = false;
+          renderBgGrid();
+        }
+      }
+    });
+
+    root.querySelectorAll('[data-hex]').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') inp.blur();
+      });
+      inp.addEventListener('input', () => {
+        const clean = inp.value.replace(/#/g, '');
+        if (clean !== inp.value) inp.value = clean;
+        const hex = normalizeHex(clean);
+        if (hex) store.setEffectivePureColor(inp.dataset.hex, hex);
+      });
+      inp.addEventListener('blur', () => {
+        const hex = normalizeHex(inp.value);
+        if (hex) {
+          store.setEffectivePureColor(inp.dataset.hex, hex);
+          inp.value = hex.slice(1);
+        } else {
+          syncUI();
+        }
+      });
+    });
+
+    doc.body.appendChild(root);
+    return root;
+  }
+
+  function open() {
+    const el = ensureRoot();
+    syncUI();
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+  }
+
+  function close() {
+    if (!root) return;
+    root.classList.remove('is-open');
+    host.setTimeout(() => {
+      if (root && !root.classList.contains('is-open')) {
+        root.classList.remove('is-visible');
+      }
+    }, 200);
+  }
+
+  function toggle() {
+    if (isOpen()) close();
+    else open();
+  }
+
+  function isOpen() {
+    return Boolean(root && root.classList.contains('is-open'));
+  }
+
+  onHost(doc, 'keydown', (e) => {
+    if (e.key === 'Escape' && isOpen() && !readerModals.isOpen()) {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  store.subscribe(() => {
+    if (root && root.classList.contains('is-visible')) syncUI();
+  });
+
+  addCleanup(() => {
+    root?.remove();
+    root = null;
+  });
+
+  return { open, close, toggle, isOpen, syncUI };
+})();
+
+// === src/ui/entries.js ===
+// Host entry points: #extensionsMenu (default) and optional #qr--bar button (no floating ball)
+
+const hostEntries = (() => {
+  let entryObserver = null;
+
+  function syncExtMenu() {
+    const menu = doc.getElementById('extensionsMenu');
+    if (!menu) return;
+    const existing = doc.getElementById(EXT_MENU_ITEM_ID);
+    if (existing && menu.contains(existing)) return;
+    if (existing) existing.remove();
+
+    const item = doc.createElement('div');
+    item.id = EXT_MENU_ITEM_ID;
+    item.className = 'list-group-item flex-container flexGap5 interactable';
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    item.innerHTML = `
+      <i class="fa-solid fa-book-open-reader extensionsMenuExtensionButton"></i>
+      <span>翻页阅读</span>
+    `;
+    item.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        const extMenuBtn = doc.getElementById('extensionsMenuButton');
+        if (extMenuBtn && menu.style.display !== 'none') extMenuBtn.click();
+      } catch {}
+      readerPanel.open();
+    });
+    menu.appendChild(item);
+  }
+
+  function syncQrButton() {
+    const show = Boolean(store.get().showQrEntry);
+    const existing = doc.getElementById(QR_BTN_ID);
+    if (!show) {
+      if (existing) existing.remove();
+      return;
+    }
+    const container = doc.querySelector('#qr--bar .qr--buttons') || doc.getElementById('qr--bar');
+    if (!container) return;
+    if (existing && container.contains(existing)) return;
+    if (existing) existing.remove();
+
+    const btn = doc.createElement('div');
+    btn.id = QR_BTN_ID;
+    btn.className = 'qr--button menu_button interactable';
+    btn.tabIndex = 0;
+    btn.setAttribute('role', 'button');
+    btn.title = '翻页阅读';
+    btn.innerHTML = '<i class="fa-solid fa-book-open-reader"></i>';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      readerPanel.toggle();
+    });
+    container.prepend(btn);
+  }
+
+  function syncAll() {
+    syncExtMenu();
+    syncQrButton();
+  }
+
+  function init() {
+    syncAll();
+    const target = doc.getElementById('send_form') || doc.body;
+    if (target && typeof host.MutationObserver === 'function') {
+      let scheduled = false;
+      entryObserver = new host.MutationObserver(() => {
+        if (scheduled || lifecycle.disposed) return;
+        scheduled = true;
+        host.setTimeout(() => {
+          scheduled = false;
+          if (!lifecycle.disposed) syncAll();
+        }, 180);
+      });
+      entryObserver.observe(target, { childList: true, subtree: true });
+    }
+    store.subscribe((_s, keys) => {
+      if (keys.includes('showQrEntry')) syncQrButton();
+    });
+  }
+
+  addCleanup(() => {
+    if (entryObserver) {
+      try { entryObserver.disconnect(); } catch {}
+      entryObserver = null;
+    }
+    doc.getElementById(EXT_MENU_ITEM_ID)?.remove();
+    doc.getElementById(QR_BTN_ID)?.remove();
+  });
+
+  return { init, syncAll };
+})();
+
+// === src/index.js ===
+// Application bootstrap & lifecycle orchestration
+
+(function bootstrap() {
+  let bootTimer = null;
+
+  function start() {
+    if (lifecycle.disposed) return true;
+    const chat = doc.getElementById('chat');
+    const sheld = doc.getElementById('sheld');
+    if (!chat || !sheld) return false;
+
+    trackStyle(STYLE_UI_ID, buildUiCss());
+    readerEngine.init();
+    ecosystemBridge.init();
+    hostEntries.init();
+
+    // Hydrate IndexedDB preferences & wallpapers asynchronously
+    store.hydrateFromIDB().catch(() => {});
+    wallpaperDB.loadAll().then(() => {
+      if (!lifecycle.disposed) {
+        readerEngine.applyAppearance();
+        readerPanel.syncUI();
+      }
+    }).catch(() => {});
+
+    // Restore open panel state after hot-reload
+    const reopen = host[REOPEN_KEY];
+    if (reopen) {
+      try { delete host[REOPEN_KEY]; } catch {}
+      if (reopen.wasOpen) {
+        host.setTimeout(() => {
+          if (!lifecycle.disposed) readerPanel.open();
+        }, 60);
+      }
+      if (reopen.prevHash && reopen.nextHash && reopen.prevHash !== reopen.nextHash) {
+        notify('success', `翻页阅读已更新 ${reopen.prevHash} -> ${reopen.nextHash}`);
+      }
+    }
+
+    return true;
+  }
+
+  addCleanup(() => {
+    if (bootTimer) {
+      host.clearInterval(bootTimer);
+      bootTimer = null;
+    }
+  });
+
+  if (!start()) {
+    let tries = 0;
+    bootTimer = host.setInterval(() => {
+      if (lifecycle.disposed || start() || ++tries >= 60) {
+        host.clearInterval(bootTimer);
+        bootTimer = null;
+      }
+    }, 400);
+  }
+})();
+
+})();

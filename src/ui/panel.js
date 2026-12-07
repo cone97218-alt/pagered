@@ -1,0 +1,479 @@
+// Mobile-first compact settings sheet (in-place updates, zero reflow, 2-4 char labels)
+
+const readerPanel = (() => {
+  let root = null;
+  let activeTab = 'read';
+  let bgBusy = false;
+
+  function buildMarkup() {
+    return `
+      <div class="str-sheet" role="dialog" aria-modal="true">
+        <div class="str-handle"></div>
+        <div class="str-head">
+          <span class="str-title">翻页阅读</span>
+          <div class="str-head-right">
+            <button type="button" class="str-pill-toggle" data-act="toggle-enabled"></button>
+            <button type="button" class="str-icon-btn" data-act="reload" title="检查更新"><i class="fa-solid fa-rotate"></i></button>
+            <button type="button" class="str-icon-btn" data-act="close" title="关闭"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+        <div class="str-tabs">
+          <button type="button" class="str-tab is-active" data-tab="read">阅读</button>
+          <button type="button" class="str-tab" data-tab="page">书页</button>
+          <button type="button" class="str-tab" data-tab="perf">性能</button>
+        </div>
+        <div class="str-body">
+          <!-- Tab 1: 阅读 -->
+          <div class="str-pane is-active" data-pane="read">
+            <div>
+              <div class="str-sec-label">视觉模式</div>
+              <div class="str-seg str-seg-2">
+                <button type="button" class="str-seg-btn" data-vmode="theme">保留美化</button>
+                <button type="button" class="str-seg-btn" data-vmode="pure">纯净书页</button>
+              </div>
+            </div>
+            <div>
+              <div class="str-sec-label">翻页动效</div>
+              <div class="str-seg str-seg-3">
+                ${FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="str-card">
+              <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-bool="swipeEnabled"></label>
+              <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-bool="tapFlipEnabled"></label>
+              <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
+              <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
+              <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
+              <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="showPageBadge"></label>
+            </div>
+          </div>
+
+          <!-- Tab 2: 书页（纯净模式专属视觉与排版） -->
+          <div class="str-pane" data-pane="page">
+            <div>
+              <div class="str-sec-label">护眼书纸</div>
+              <div class="str-paper-grid">
+                ${PAPER_PRESETS.map((p) => `<button type="button" class="str-paper-card" data-paper-id="${p.id}" style="--p-bg:${p.paper};--p-fg:${p.ink}"><strong>Aa</strong><span>${p.name}</span></button>`).join('')}
+              </div>
+            </div>
+            <div class="str-card">
+              <label class="str-row"><span>书纸底色</span><span class="str-hex-box"><span>#</span><input type="text" data-hex="paper" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+              <label class="str-row"><span>正文颜色</span><span class="str-hex-box"><span>#</span><input type="text" data-hex="ink" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+              <label class="str-row"><span>引用颜色</span><span class="str-hex-box"><span>#</span><input type="text" data-hex="quote" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            </div>
+            <div>
+              <div class="str-sec-label">本地壁纸</div>
+              <div class="str-bg-grid" data-bg-grid></div>
+              <input type="file" data-bg-file accept="image/png,image/jpeg,image/webp,image/avif" style="display:none;">
+            </div>
+            <div class="str-card">
+              <div class="str-row"><span>字号</span><div class="str-stepper"><button type="button" data-step="pureFontSize" data-d="-1"><i class="fa-solid fa-minus"></i></button><span data-val="pureFontSize"></span><button type="button" data-step="pureFontSize" data-d="1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>行高</span><div class="str-stepper"><button type="button" data-step="pureLineHeight" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureLineHeight"></span><button type="button" data-step="pureLineHeight" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>段距</span><div class="str-stepper"><button type="button" data-step="pureParaGap" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureParaGap"></span><button type="button" data-step="pureParaGap" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>左右留白</span><div class="str-stepper"><button type="button" data-step="purePadX" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadX"></span><button type="button" data-step="purePadX" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>上下留白</span><div class="str-stepper"><button type="button" data-step="purePadY" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadY"></span><button type="button" data-step="purePadY" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row">
+                <span>对齐方式</span>
+                <div class="str-inline-seg">
+                  ${ALIGN_MODES.map((a) => `<button type="button" data-align="${a.id}">${a.label}</button>`).join('')}
+                </div>
+              </div>
+              <label class="str-row"><span>首行缩进</span><input type="checkbox" class="str-switch" data-bool="pureIndent"></label>
+            </div>
+            <button type="button" class="str-ghost-btn" data-act="reset-pure">恢复书页</button>
+          </div>
+
+          <!-- Tab 3: 性能与入口 -->
+          <div class="str-pane" data-pane="perf">
+            <div class="str-card">
+              <label class="str-row"><span>旧楼休眠</span><input type="checkbox" class="str-switch" data-bool="hibernateIframes"></label>
+              <label class="str-row"><span>去毛玻璃</span><input type="checkbox" class="str-switch" data-bool="cleanBlur"></label>
+              <label class="str-row"><span>懒渲染</span><input type="checkbox" class="str-switch" data-bool="lazyRender"></label>
+            </div>
+            <div>
+              <div class="str-sec-label">工具楼层</div>
+              <div class="str-seg str-seg-3">
+                ${TOOL_CALL_MODES.map((m) => `<button type="button" class="str-seg-btn" data-tcmode="${m.id}">${m.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="str-card">
+              <div class="str-sec-label" style="margin:0;">误触排除</div>
+              <input type="text" class="str-text-input" data-text="whitelistSelector" placeholder=".mes_reasoning_details, .thought-block">
+            </div>
+            <div class="str-card">
+              <label class="str-row"><span>快捷栏</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
+              <div class="str-row">
+                <span>面板主题</span>
+                <div class="str-inline-seg">
+                  <button type="button" data-ptheme="auto">自动</button>
+                  <button type="button" data-ptheme="light">浅色</button>
+                  <button type="button" data-ptheme="dark">深色</button>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="str-ghost-btn is-danger" data-act="reset-all">重置配置</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBgGrid() {
+    if (!root) return;
+    const grid = root.querySelector('[data-bg-grid]');
+    if (!grid) return;
+    const prefs = store.get();
+    const list = wallpaperDB.getList();
+    grid.replaceChildren();
+
+    list.forEach((item) => {
+      const tile = doc.createElement('div');
+      tile.className = 'str-bg-tile';
+      tile.style.backgroundImage = `url("${item.url}")`;
+      tile.classList.toggle('is-active', Boolean(prefs.pureBgEnabled && prefs.pureBgId === item.id));
+      tile.addEventListener('click', () => {
+        const bgColors = Object.assign({}, prefs.pureBgColors);
+        if (!bgColors[item.id]) {
+          bgColors[item.id] = { ink: prefs.pureInk, quote: prefs.pureQuote };
+        }
+        store.update({ pureBgId: item.id, pureBgEnabled: true, pureBgColors: bgColors });
+      });
+
+      const delBtn = doc.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'str-bg-del';
+      delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (bgBusy) return;
+        const ok = await readerModals.openConfirm({
+          title: '删除壁纸',
+          message: '确定删除这张本地壁纸吗？',
+          confirmText: '删除',
+          danger: true,
+        });
+        if (!ok) return;
+        bgBusy = true;
+        try {
+          const remain = await wallpaperDB.removeById(item.id);
+          const bgColors = Object.assign({}, store.get().pureBgColors);
+          delete bgColors[item.id];
+          const patch = { pureBgColors: bgColors };
+          if (store.get().pureBgId === item.id) {
+            patch.pureBgId = remain[0]?.id || null;
+            patch.pureBgEnabled = false;
+          }
+          store.update(patch);
+          renderBgGrid();
+        } finally {
+          bgBusy = false;
+        }
+      });
+
+      tile.appendChild(delBtn);
+      grid.appendChild(tile);
+    });
+
+    if (list.length < MAX_WALLPAPERS) {
+      const addBtn = doc.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'str-bg-add';
+      addBtn.disabled = bgBusy;
+      addBtn.innerHTML = '<i class="fa-solid fa-plus"></i><span>导入壁纸</span>';
+      addBtn.addEventListener('click', () => {
+        root.querySelector('[data-bg-file]')?.click();
+      });
+      grid.appendChild(addBtn);
+    }
+  }
+
+  function syncUI() {
+    if (!root) return;
+    const prefs = store.get();
+    root.setAttribute('data-str-ui-mode', resolveUiMode(prefs.panelTheme));
+
+    const togglePill = root.querySelector('[data-act="toggle-enabled"]');
+    if (togglePill) {
+      togglePill.textContent = prefs.enabled ? '已开启' : '已关闭';
+      togglePill.classList.toggle('is-on', Boolean(prefs.enabled));
+    }
+
+    root.querySelectorAll('[data-vmode]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
+    });
+    root.querySelectorAll('[data-flip]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.flip === prefs.flipMode);
+    });
+    root.querySelectorAll('[data-tcmode]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.tcmode === prefs.toolCallMode);
+    });
+    root.querySelectorAll('[data-align]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
+    });
+    root.querySelectorAll('[data-ptheme]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.ptheme === prefs.panelTheme);
+    });
+
+    root.querySelectorAll('[data-bool]').forEach((cb) => {
+      cb.checked = Boolean(prefs[cb.dataset.bool]);
+    });
+
+    root.querySelectorAll('[data-theme-only]').forEach((row) => {
+      row.style.display = prefs.visualMode === 'theme' ? 'flex' : 'none';
+    });
+
+    const eff = store.getEffectivePureColors();
+    const hexMap = { paper: prefs.purePaper, ink: eff.ink, quote: eff.quote };
+    root.querySelectorAll('[data-hex]').forEach((inp) => {
+      if (doc.activeElement !== inp) {
+        inp.value = String(hexMap[inp.dataset.hex] || '').replace(/^#/, '');
+      }
+    });
+
+    root.querySelectorAll('[data-paper-id]').forEach((btn) => {
+      const p = PAPER_PRESETS.find((x) => x.id === btn.dataset.paperId);
+      const matched = Boolean(
+        p && !prefs.pureBgEnabled &&
+        p.paper.toLowerCase() === prefs.purePaper.toLowerCase() &&
+        p.ink.toLowerCase() === prefs.pureInk.toLowerCase()
+      );
+      btn.classList.toggle('is-active', matched);
+    });
+
+    const valMap = {
+      pureFontSize: `${prefs.pureFontSize}px`,
+      pureLineHeight: Number(prefs.pureLineHeight).toFixed(1),
+      pureParaGap: `${Number(prefs.pureParaGap).toFixed(1)}em`,
+      purePadX: `${prefs.purePadX}px`,
+      purePadY: `${prefs.purePadY}px`,
+    };
+    root.querySelectorAll('[data-val]').forEach((el) => {
+      el.textContent = valMap[el.dataset.val] || '';
+    });
+
+    const wlInp = root.querySelector('[data-text="whitelistSelector"]');
+    if (wlInp && doc.activeElement !== wlInp) {
+      wlInp.value = prefs.whitelistSelector || '';
+    }
+
+    renderBgGrid();
+  }
+
+  function ensureRoot() {
+    if (root && root.isConnected) return root;
+    root = doc.createElement('div');
+    root.id = PANEL_ROOT_ID;
+    root.innerHTML = buildMarkup();
+
+    // Prevent bubbling to ST extension drawer backdrop
+    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evt) => {
+      root.addEventListener(evt, (e) => {
+        e.stopPropagation();
+        if (evt === 'click' && e.target === root) close();
+      });
+    });
+
+    root.addEventListener('click', async (e) => {
+      const tabBtn = e.target.closest('[data-tab]');
+      if (tabBtn) {
+        activeTab = tabBtn.dataset.tab;
+        root.querySelectorAll('.str-tab').forEach((b) => b.classList.toggle('is-active', b === tabBtn));
+        root.querySelectorAll('.str-pane').forEach((p) => p.classList.toggle('is-active', p.dataset.pane === activeTab));
+        return;
+      }
+
+      const vBtn = e.target.closest('[data-vmode]');
+      if (vBtn) {
+        store.update({ visualMode: vBtn.dataset.vmode });
+        return;
+      }
+
+      const fBtn = e.target.closest('[data-flip]');
+      if (fBtn) {
+        store.update({ flipMode: fBtn.dataset.flip });
+        return;
+      }
+
+      const tcBtn = e.target.closest('[data-tcmode]');
+      if (tcBtn) {
+        store.update({ toolCallMode: tcBtn.dataset.tcmode });
+        return;
+      }
+
+      const aBtn = e.target.closest('[data-align]');
+      if (aBtn) {
+        store.update({ pureAlign: aBtn.dataset.align });
+        return;
+      }
+
+      const ptBtn = e.target.closest('[data-ptheme]');
+      if (ptBtn) {
+        store.update({ panelTheme: ptBtn.dataset.ptheme });
+        return;
+      }
+
+      const pCard = e.target.closest('[data-paper-id]');
+      if (pCard) {
+        const p = PAPER_PRESETS.find((x) => x.id === pCard.dataset.paperId);
+        if (p) {
+          store.update({
+            purePaper: p.paper,
+            pureInk: p.ink,
+            pureQuote: p.quote,
+            pureBgEnabled: false,
+          });
+        }
+        return;
+      }
+
+      const stepBtn = e.target.closest('[data-step]');
+      if (stepBtn) {
+        const key = stepBtn.dataset.step;
+        const delta = Number(stepBtn.dataset.d);
+        const cur = Number(store.get()[key]) || 0;
+        const next = Math.round((cur + delta) * 10) / 10;
+        store.update({ [key]: next });
+        return;
+      }
+
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'close') {
+        close();
+      } else if (act === 'toggle-enabled') {
+        store.update({ enabled: !store.get().enabled });
+      } else if (act === 'reload') {
+        hotReload.checkAndReload({ manual: true });
+      } else if (act === 'reset-pure') {
+        store.update({
+          purePaper: DEFAULT_PREFS.purePaper,
+          pureInk: DEFAULT_PREFS.pureInk,
+          pureQuote: DEFAULT_PREFS.pureQuote,
+          pureBgEnabled: false,
+          pureFontSize: DEFAULT_PREFS.pureFontSize,
+          pureLineHeight: DEFAULT_PREFS.pureLineHeight,
+          pureParaGap: DEFAULT_PREFS.pureParaGap,
+          pureIndent: DEFAULT_PREFS.pureIndent,
+          pureAlign: DEFAULT_PREFS.pureAlign,
+          purePadX: DEFAULT_PREFS.purePadX,
+          purePadY: DEFAULT_PREFS.purePadY,
+        });
+        notify('success', '已恢复默认书页');
+      } else if (act === 'reset-all') {
+        const ok = await readerModals.openConfirm({
+          title: '重置配置',
+          message: '确定恢复翻页阅读全部默认设置吗？',
+          confirmText: '重置',
+          danger: true,
+        });
+        if (ok) {
+          store.update(Object.assign({}, DEFAULT_PREFS));
+          notify('success', '已恢复默认配置');
+        }
+      }
+    });
+
+    root.addEventListener('change', async (e) => {
+      const target = e.target;
+      if (target.matches('[data-bool]')) {
+        store.update({ [target.dataset.bool]: target.checked });
+        return;
+      }
+      if (target.matches('[data-text]')) {
+        store.update({ [target.dataset.text]: target.value.trim() });
+        return;
+      }
+      if (target.matches('[data-bg-file]')) {
+        const file = target.files?.[0];
+        target.value = '';
+        if (!file || bgBusy) return;
+        bgBusy = true;
+        renderBgGrid();
+        try {
+          const entry = await wallpaperDB.addFile(file);
+          const cur = store.get();
+          const eff = store.getEffectivePureColors();
+          const bgColors = Object.assign({}, cur.pureBgColors, {
+            [entry.id]: { ink: eff.ink, quote: eff.quote },
+          });
+          store.update({ pureBgId: entry.id, pureBgEnabled: true, pureBgColors: bgColors });
+          notify('success', '壁纸已导入');
+        } catch (err) {
+          notify('error', err?.message || '壁纸导入失败');
+        } finally {
+          bgBusy = false;
+          renderBgGrid();
+        }
+      }
+    });
+
+    root.querySelectorAll('[data-hex]').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') inp.blur();
+      });
+      inp.addEventListener('input', () => {
+        const clean = inp.value.replace(/#/g, '');
+        if (clean !== inp.value) inp.value = clean;
+        const hex = normalizeHex(clean);
+        if (hex) store.setEffectivePureColor(inp.dataset.hex, hex);
+      });
+      inp.addEventListener('blur', () => {
+        const hex = normalizeHex(inp.value);
+        if (hex) {
+          store.setEffectivePureColor(inp.dataset.hex, hex);
+          inp.value = hex.slice(1);
+        } else {
+          syncUI();
+        }
+      });
+    });
+
+    doc.body.appendChild(root);
+    return root;
+  }
+
+  function open() {
+    const el = ensureRoot();
+    syncUI();
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+  }
+
+  function close() {
+    if (!root) return;
+    root.classList.remove('is-open');
+    host.setTimeout(() => {
+      if (root && !root.classList.contains('is-open')) {
+        root.classList.remove('is-visible');
+      }
+    }, 200);
+  }
+
+  function toggle() {
+    if (isOpen()) close();
+    else open();
+  }
+
+  function isOpen() {
+    return Boolean(root && root.classList.contains('is-open'));
+  }
+
+  onHost(doc, 'keydown', (e) => {
+    if (e.key === 'Escape' && isOpen() && !readerModals.isOpen()) {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  store.subscribe(() => {
+    if (root && root.classList.contains('is-visible')) syncUI();
+  });
+
+  addCleanup(() => {
+    root?.remove();
+    root = null;
+  });
+
+  return { open, close, toggle, isOpen, syncUI };
+})();

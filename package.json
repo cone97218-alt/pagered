@@ -1,0 +1,11 @@
+{
+  "name": "st-pagered",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SillyTavern / Tavern Helper 轻量化单楼聚焦翻页阅读脚本（保留美化与纯净书页双模式）",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check dist/st-pagered.bundle.js && node --check loader.js"
+  }
+}

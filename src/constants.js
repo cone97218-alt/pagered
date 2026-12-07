@@ -1,0 +1,102 @@
+// Global constants, defaults, and preset definitions for ST-PageRed
+
+const RUNTIME_SYMBOL = Symbol.for('st-pagered-runtime');
+const REOPEN_KEY = '__st_pagered_reopen__';
+
+const REPO_OWNER = 'cone97218-alt';
+const REPO_NAME = 'pagered';
+const BRANCH = 'main';
+const BUNDLE_PATH = 'dist/st-pagered.bundle.js';
+const VERSION_PATH = 'dist/version.json';
+
+const IDB_NAME = 'st_pagered_db';
+const IDB_STORE = 'kv';
+const ASSET_DB_NAME = 'st_pagered_assets';
+const ASSET_DB_STORE = 'wallpapers';
+
+const KEY_PREFS = 'pagered_prefs_v1';
+const KEY_POSITIONS = 'pagered_positions_v1';
+const KEY_CODE = 'loader_bundle_code';
+const KEY_HASH = 'loader_bundle_hash';
+
+const LS_PREFS_KEY = 'st_pagered_prefs_v1';
+const LS_POS_KEY = 'st_pagered_positions_v1';
+const LS_HASH_KEY = 'st_pagered_loader_hash';
+
+const STYLE_READER_ID = 'str-reader-style';
+const STYLE_ANTILAG_ID = 'str-antilag-style';
+const STYLE_UI_ID = 'str-ui-style';
+
+const EXT_MENU_ITEM_ID = 'str-ext-menu-item';
+const QR_BTN_ID = 'str-qr-btn';
+const PANEL_ROOT_ID = 'str-panel-root';
+const MODAL_ROOT_ID = 'str-modal-root';
+
+const COL_GAP = 36;
+const MAX_WALLPAPERS = 6;
+const MAX_SAVED_CHATS = 120;
+
+const PAPER_PRESETS = [
+  { id: 'xuan', name: '素宣白', paper: '#f3efe6', ink: '#322d26', quote: '#7c5c3e' },
+  { id: 'apricot', name: '暖杏黄', paper: '#e7dac2', ink: '#3e3326', quote: '#8a5a36' },
+  { id: 'mist', name: '雾蓝纸', paper: '#d6dde4', ink: '#2c3540', quote: '#4b6584' },
+  { id: 'bamboo', name: '竹影绿', paper: '#d6e2d3', ink: '#263529', quote: '#3d6b4c' },
+  { id: 'caramel', name: '焦糖夜', paper: '#1e1c1a', ink: '#d6cfc5', quote: '#c8a682' },
+  { id: 'slate', name: '深石板', paper: '#1c2026', ink: '#c8d0da', quote: '#8fa8c8' },
+];
+
+const FLIP_MODES = [
+  { id: 'cover', label: '覆盖' },
+  { id: 'slide', label: '平移' },
+  { id: 'fade', label: '淡入' },
+  { id: 'vertical', label: '上下' },
+  { id: 'scroll', label: '自由滚动' },
+  { id: 'none', label: '无动画' },
+];
+
+const ALIGN_MODES = [
+  { id: 'left', label: '左对齐' },
+  { id: 'justify', label: '两端' },
+  { id: 'right', label: '右对齐' },
+];
+
+const TOOL_CALL_MODES = [
+  { id: 'skip', label: '自动跳过' },
+  { id: 'compact', label: '极简显示' },
+  { id: 'normal', label: '正常显示' },
+];
+
+const DEFAULT_PREFS = {
+  enabled: true,
+  visualMode: 'theme', // 'theme' | 'pure'
+  flipMode: 'cover',   // 'cover' | 'slide' | 'fade' | 'vertical' | 'scroll' | 'none'
+  swipeEnabled: true,
+  tapFlipEnabled: true,
+  themeFullscreen: false,
+  showPageBadge: true,
+  autoRestorePos: true,
+  autoFollowNew: true,
+  toolCallMode: 'skip',
+  whitelistSelector: '.mes_reasoning_details, .thought-block, details',
+  showQrEntry: false,
+  panelTheme: 'auto', // 'auto' | 'light' | 'dark'
+  hibernateIframes: true,
+  cleanBlur: true,
+  lazyRender: true,
+  // Pure book mode visual settings
+  purePaper: '#f3efe6',
+  pureInk: '#322d26',
+  pureQuote: '#7c5c3e',
+  pureBgEnabled: false,
+  pureBgId: null,
+  pureBgColors: {},
+  pureFontSize: 17,
+  pureLineHeight: 1.85,
+  pureParaGap: 0.9,
+  pureIndent: false,
+  pureAlign: 'justify',
+  purePadX: 22,
+  purePadY: 12,
+};
+
+const PERSIST_KEYS = Object.keys(DEFAULT_PREFS);
