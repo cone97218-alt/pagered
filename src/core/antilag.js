@@ -9,9 +9,9 @@ const antilag = (() => {
     if (prefs.cleanBlur) {
       css += `
 body.str-reading #chat,
-body.str-reading #chat .mes.str-active,
-body.str-reading #chat .mes.str-active .mes_block,
-body.str-reading #chat .mes.str-active .mes_text {
+body.str-reading #chat .mes[data-str-active="1"],
+body.str-reading #chat .mes[data-str-active="1"] .mes_block,
+body.str-reading #chat .mes[data-str-active="1"] .mes_text {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

@@ -1,4 +1,6 @@
-// Pure-GPU Single-Chapter Page-Turn Animator (cover / slide / fade / vertical / none)
+// Pure-GPU Page-Turn Animator
+// Pure Mode: full-screen Folio-grade leaf snapshot (header + mes_block + footer + paper/wallpaper)
+// Theme Mode: direct GPU transform/fade on #chat (zero mismatched background overlay over #bg1)
 
 const pageAnimator = (() => {
   let activeTurn = null;
@@ -13,26 +15,23 @@ const pageAnimator = (() => {
     el.querySelectorAll?.('[id]').forEach((n) => n.removeAttribute('id'));
   }
 
-  function getCachedMesTextClone(mesEl) {
-    const srcText = mesEl?.querySelector('.mes_text');
-    if (!srcText) return null;
+  function getSanitizedBlockClone(mesEl) {
+    const srcBlock = mesEl?.querySelector('.mes_block');
+    if (!srcBlock) return null;
     if (!templateCache || templateCache.source !== mesEl) {
-      const clone = srcText.cloneNode(true);
-      clone.querySelectorAll('script, iframe, video, audio, object, embed').forEach((n) => n.remove());
+      const clone = srcBlock.cloneNode(true);
+      clone.querySelectorAll('script, iframe, video, audio, object, embed, .mes_reasoning_details, .mes_reasoning_header, .mes_reasoning_content').forEach((n) => n.remove());
       stripIds(clone);
       clone.scrollLeft = 0;
-      templateCache = { source: mesEl, node: clone };
+      templateCache = { source: mesEl, block: clone };
     }
-    return templateCache.node;
+    return templateCache.block;
   }
 
-  function createSnapshotLayer(chatEl, mesEl, scrollLeft, colW, visualMode, pureBgCss) {
-    const srcText = mesEl?.querySelector('.mes_text');
-    if (!chatEl || !srcText) return null;
-
-    const chatRect = chatEl.getBoundingClientRect();
-    const textRect = srcText.getBoundingClientRect();
-    if (!chatRect.width || !chatRect.height || !textRect.width || !textRect.height) return null;
+  function buildPureSnapshot(sheldEl, headerEl, footerEl, mesEl, colW, exactScroll) {
+    if (!sheldEl || !mesEl) return null;
+    const rect = sheldEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
 
     const layer = doc.createElement('div');
     layer.className = 'str-turn-layer';
@@ -40,70 +39,60 @@ const pageAnimator = (() => {
     const leaf = doc.createElement('div');
     leaf.className = 'str-turn-leaf';
 
-    // Match surface background so cover/slide cleanly masks underlying page
-    if (visualMode === 'pure') {
-      leaf.style.background = pureBgCss || 'var(--str-paper, #f3efe6)';
-    } else {
-      const cs = host.getComputedStyle(mesEl);
-      const chatCs = host.getComputedStyle(chatEl);
-      const bg = (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent')
-        ? cs.backgroundColor
-        : (chatCs.backgroundColor && chatCs.backgroundColor !== 'rgba(0, 0, 0, 0)' && chatCs.backgroundColor !== 'transparent'
-          ? chatCs.backgroundColor
-          : 'rgb(from var(--SmartThemeChatTintColor, #1c1c22) r g b / 0.98)');
-      leaf.style.background = bg;
+    const cloneChat = doc.createElement('div');
+    cloneChat.className = 'str-chat-clone';
+
+    if (headerEl) {
+      const hClone = headerEl.cloneNode(true);
+      hClone.className = 'str-header-clone';
+      hClone.querySelector('#str-heading')?.classList.add('str-heading-clone');
+      hClone.querySelector('#str-head-gear')?.classList.add('str-head-gear-clone');
+      stripIds(hClone);
+      cloneChat.appendChild(hClone);
     }
 
-    const viewportBox = doc.createElement('div');
-    viewportBox.style.cssText = `
-      position: absolute;
-      left: ${Math.round(textRect.left - chatRect.left)}px;
-      top: ${Math.round(textRect.top - chatRect.top)}px;
-      width: ${Math.round(textRect.width)}px;
-      height: ${Math.round(textRect.height)}px;
-      overflow: hidden;
-      box-sizing: border-box;
-    `;
+    const mClone = doc.createElement('div');
+    mClone.className = mesEl.className;
+    const cBlock = getSanitizedBlockClone(mesEl);
+    if (cBlock) {
+      const colStr = `${colW}px`;
+      cBlock.style.setProperty('--str-vp-w', colStr);
+      cBlock.scrollLeft = 0;
+      const cText = cBlock.querySelector('.mes_text');
+      if (cText) {
+        cText.style.setProperty('--str-col-w', colStr);
+        if (exactScroll > 0) {
+          cText.style.setProperty('transform', `translate3d(${-Math.round(exactScroll)}px, 0, 0)`, 'important');
+        } else {
+          cText.style.removeProperty('transform');
+        }
+      }
+      mClone.appendChild(cBlock);
+    }
+    cloneChat.appendChild(mClone);
 
-    const cText = getCachedMesTextClone(mesEl);
-    if (cText) {
-      const cs = host.getComputedStyle(srcText);
-      cText.style.cssText = `
-        display: block;
-        width: ${Math.round(textRect.width)}px;
-        height: ${Math.round(textRect.height)}px;
-        margin: 0;
-        padding: ${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft};
-        box-sizing: border-box;
-        column-count: auto;
-        column-width: ${colW}px;
-        column-gap: ${COL_GAP}px;
-        column-fill: auto;
-        overflow: visible;
-        font-family: ${cs.fontFamily};
-        font-size: ${cs.fontSize};
-        line-height: ${cs.lineHeight};
-        font-weight: ${cs.fontWeight};
-        letter-spacing: ${cs.letterSpacing};
-        text-align: ${cs.textAlign};
-        color: ${cs.color};
-        transform: translate3d(${-Math.round(scrollLeft)}px, 0, 0);
-      `;
-      viewportBox.appendChild(cText);
+    if (footerEl) {
+      const fClone = footerEl.cloneNode(true);
+      fClone.className = 'str-footer-clone';
+      fClone.querySelector('#str-scroll-nav')?.remove();
+      stripIds(fClone);
+      cloneChat.appendChild(fClone);
     }
 
-    leaf.appendChild(viewportBox);
+    leaf.appendChild(cloneChat);
     layer.appendChild(leaf);
-    chatEl.appendChild(layer);
+    sheldEl.appendChild(layer);
 
-    return { layer, leaf, w: chatRect.width, h: chatRect.height };
+    return { layer, leaf, w: rect.width, h: rect.height };
   }
 
-  function resetMesTransform(mesEl) {
+  function resetChatTransform(chatEl) {
     doc.body.classList.remove('str-turning');
-    if (mesEl) {
-      mesEl.style.removeProperty('transform');
-      mesEl.style.removeProperty('opacity');
+    if (chatEl) {
+      chatEl.style.removeProperty('transform');
+      chatEl.style.removeProperty('opacity');
+      chatEl.style.removeProperty('box-shadow');
+      chatEl.style.removeProperty('z-index');
     }
   }
 
@@ -114,7 +103,7 @@ const pageAnimator = (() => {
     cur.cancel();
     cur.rollback = null;
     cur.layer?.remove();
-    resetMesTransform(cur.targetMes);
+    resetChatTransform(cur.chatEl);
     cur.onDone?.();
   }
 
@@ -124,7 +113,7 @@ const pageAnimator = (() => {
     activeTurn = null;
     cur.cancel();
     cur.layer?.remove();
-    resetMesTransform(cur.targetMes);
+    resetChatTransform(cur.chatEl);
     cur.rollback?.();
   }
 
@@ -137,14 +126,15 @@ const pageAnimator = (() => {
       mode,
       dir,
       chatEl,
+      sheldEl,
+      headerEl,
+      footerEl,
       beforeMes,
       beforeScrollLeft,
       beforeColW,
       visualMode,
-      pureBgCss,
       applyTarget,
       rollback,
-      getTargetMes,
       interactive,
       onDone,
     } = opts;
@@ -157,17 +147,106 @@ const pageAnimator = (() => {
       return null;
     }
 
-    const snap = createSnapshotLayer(chatEl, beforeMes, beforeScrollLeft, beforeColW, visualMode, pureBgCss);
-    applyTarget();
+    // Theme Mode: clean direct GPU transition on #chat (no opaque overlay covering #bg1)
+    if (visualMode === 'theme') {
+      const rect = chatEl.getBoundingClientRect();
+      const isVert = mode === 'vertical';
+      const dist = isVert ? Math.min(rect.height * 0.25, 140) : Math.min(rect.width * 0.35, 180);
 
+      if (interactive) {
+        // During drag in theme mode, smoothly nudge #chat then commit on release
+        doc.body.classList.add('str-turning');
+        let rafId = 0;
+        let committed = false;
+        const easeOut = (t) => 1 - Math.pow(1 - t, 2.5);
+
+        const paintDrag = (v) => {
+          const c = Math.max(0, Math.min(1, v));
+          const shift = Math.round(-dir * c * dist * 0.45);
+          chatEl.style.setProperty('transform', isVert ? `translate3d(0,${shift}px,0)` : `translate3d(${shift}px,0,0)`, 'important');
+        };
+
+        const cur = {
+          layer: null,
+          chatEl,
+          rollback: null,
+          onDone,
+          cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
+          dragTo: paintDrag,
+          finish: (from, commit) => {
+            if (commit && !committed) {
+              committed = true;
+              applyTarget();
+            }
+            const startShift = commit ? (dir * Math.round(dist * 0.32)) : Math.round(-dir * Math.max(0, Math.min(1, from)) * dist * 0.45);
+            const dur = 190;
+            let t0 = 0;
+            const step = (now) => {
+              if (!t0) t0 = now;
+              const t = Math.min(1, (now - t0) / dur);
+              const px = Math.round(startShift * (1 - easeOut(t)));
+              chatEl.style.setProperty('transform', isVert ? `translate3d(0,${px}px,0)` : `translate3d(${px}px,0,0)`, 'important');
+              if (t < 1) {
+                rafId = host.requestAnimationFrame(step);
+              } else {
+                resetChatTransform(chatEl);
+                if (activeTurn === cur) activeTurn = null;
+                onDone?.();
+              }
+            };
+            rafId = host.requestAnimationFrame(step);
+          },
+        };
+        activeTurn = cur;
+        return cur;
+      }
+
+      // Tap flip in theme mode: apply target then smooth slide/fade in
+      applyTarget();
+      doc.body.classList.add('str-turning');
+      let rafId = 0;
+      const easeOut = (t) => 1 - Math.pow(1 - t, 2.5);
+      const dur = mode === 'fade' ? 180 : 210;
+      const cur = {
+        layer: null,
+        chatEl,
+        rollback: null,
+        onDone,
+        cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
+      };
+      activeTurn = cur;
+      let t0 = 0;
+      const step = (now) => {
+        if (!t0) t0 = now;
+        const t = Math.min(1, (now - t0) / dur);
+        const e = easeOut(t);
+        if (mode === 'fade') {
+          chatEl.style.setProperty('opacity', String((0.35 + 0.65 * e).toFixed(3)), 'important');
+        } else {
+          const px = Math.round(dir * dist * 0.28 * (1 - e));
+          chatEl.style.setProperty('transform', isVert ? `translate3d(0,${px}px,0)` : `translate3d(${px}px,0,0)`, 'important');
+        }
+        if (t < 1) {
+          rafId = host.requestAnimationFrame(step);
+        } else {
+          resetChatTransform(chatEl);
+          if (activeTurn === cur) activeTurn = null;
+          onDone?.();
+        }
+      };
+      rafId = host.requestAnimationFrame(step);
+      return cur;
+    }
+
+    // Pure Book Mode: full-screen Folio-grade leaf snapshot (header + mes_block + footer)
+    const snap = buildPureSnapshot(sheldEl, headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft);
+    applyTarget();
     if (!snap) {
       onDone?.();
       return null;
     }
 
-    const targetMes = getTargetMes?.() || beforeMes;
     doc.body.classList.add('str-turning');
-
     const isVert = mode === 'vertical';
     const dist = isVert ? snap.h : snap.w;
     const mv = (px) => (isVert ? `translate3d(0,${Math.round(px)}px,0)` : `translate3d(${Math.round(px)}px,0,0)`);
@@ -175,68 +254,56 @@ const pageAnimator = (() => {
     let paint;
     if (mode === 'fade') {
       paint = (p) => {
-        const c = Math.max(0, Math.min(1, p));
-        snap.leaf.style.opacity = String((1 - c).toFixed(3));
+        snap.leaf.style.opacity = String((1 - Math.max(0, Math.min(1, p))).toFixed(3));
       };
     } else if (mode === 'cover') {
       if (dir > 0) {
         snap.leaf.classList.add('is-cover-shadow');
         paint = (p) => {
-          const c = Math.max(0, Math.min(1, p));
-          snap.leaf.style.transform = mv(-c * dist);
+          snap.leaf.style.transform = mv(-Math.max(0, Math.min(1, p)) * dist);
         };
       } else {
         snap.layer.classList.add('is-under');
+        chatEl.style.setProperty('z-index', '5', 'important');
+        chatEl.style.setProperty('box-shadow', '6px 0 22px rgba(0,0,0,0.16)', 'important');
         paint = (p) => {
-          const c = Math.max(0, Math.min(1, p));
-          if (targetMes) targetMes.style.transform = mv((c - 1) * dist);
+          chatEl.style.setProperty('transform', mv((Math.max(0, Math.min(1, p)) - 1) * dist), 'important');
         };
       }
     } else {
       // slide or vertical
       snap.layer.classList.add('is-under');
+      chatEl.style.setProperty('z-index', '5', 'important');
       paint = (p) => {
-        const c = Math.max(0, Math.min(1, p));
-        const shift = dir * c * dist;
+        const shift = Math.round(dir * Math.max(0, Math.min(1, p)) * dist);
         snap.leaf.style.transform = mv(-shift);
-        if (targetMes) targetMes.style.transform = mv(dir * dist - shift);
+        chatEl.style.setProperty('transform', mv(dir * dist - shift), 'important');
       };
     }
 
     let rafId = 0;
-    let lastVal = 0;
-    const easeOut = (t) => 1 - Math.pow(1 - t, 2.6);
-
-    const paintTracked = (v) => {
-      lastVal = Math.max(0, Math.min(1, v));
-      paint(lastVal);
-    };
+    const easeSoft = (t) => 1 - Math.pow(1 - t, 2.5);
 
     const cur = {
       layer: snap.layer,
-      targetMes,
+      chatEl,
       rollback,
       onDone,
-      cancel: () => {
-        if (rafId) {
-          host.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      },
-      dragTo: paintTracked,
+      cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
+      dragTo: (v) => paint(Math.max(0, Math.min(1, v))),
       finish: null,
     };
 
     const cleanup = () => {
       cur.cancel();
-      resetMesTransform(targetMes);
+      resetChatTransform(chatEl);
       snap.layer.remove();
       if (activeTurn === cur) activeTurn = null;
       onDone?.();
     };
 
     activeTurn = cur;
-    paintTracked(0);
+    paint(0);
 
     if (interactive) {
       cur.finish = (from, commit, velocity = 0) => {
@@ -249,13 +316,13 @@ const pageAnimator = (() => {
           cleanup();
           return;
         }
-        const trim = 1 - Math.min(0.25, Math.max(0, velocity - 0.3) * 0.14);
-        const dur = Math.max(140, Math.round((150 + 180 * Math.abs(span)) * trim));
-        let startTs = 0;
+        const trim = 1 - Math.min(0.22, Math.max(0, velocity - 0.32) * 0.12);
+        const dur = Math.max(150, Math.round((160 + 190 * Math.abs(span)) * trim));
+        let t0 = 0;
         const step = (now) => {
-          if (!startTs) startTs = now;
-          const t = Math.min(1, (now - startTs) / dur);
-          paintTracked(startVal + span * easeOut(t));
+          if (!t0) t0 = now;
+          const t = Math.min(1, (now - t0) / dur);
+          paint(startVal + span * easeSoft(t));
           if (t < 1) {
             rafId = host.requestAnimationFrame(step);
           } else {
@@ -267,12 +334,12 @@ const pageAnimator = (() => {
         rafId = host.requestAnimationFrame(step);
       };
     } else {
-      const dur = mode === 'fade' ? 210 : 260;
-      let startTs = 0;
+      const dur = mode === 'fade' ? 220 : 270;
+      let t0 = 0;
       const step = (now) => {
-        if (!startTs) startTs = now;
-        const t = Math.min(1, (now - startTs) / dur);
-        paintTracked(easeOut(t));
+        if (!t0) t0 = now;
+        const t = Math.min(1, (now - t0) / dur);
+        paint(easeSoft(t));
         if (t < 1) {
           rafId = host.requestAnimationFrame(step);
         } else {

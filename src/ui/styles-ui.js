@@ -188,7 +188,8 @@ function buildUiCss() {
 
 .str-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 4px;
   margin: 0 16px 10px;
   padding: 3px;

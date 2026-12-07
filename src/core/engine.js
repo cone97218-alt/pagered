@@ -1,4 +1,6 @@
-// Single-Chapter Focus Pagination Engine (supports Theme-Preserving & Pure Book modes)
+// Single-Chapter Focus Pagination Engine
+// Theme Mode: #chat multi-column viewport (gap 0, exact 100% width)
+// Pure Mode:  .mes_block scroll viewport + .mes_text multi-column (gap COL_GAP)
 
 const readerEngine = (() => {
   let chatEl = null;
@@ -27,7 +29,6 @@ const readerEngine = (() => {
   const scrollBoundSet = new WeakSet();
   const changeListeners = new Set();
 
-  // Persistent chrome nodes for Pure Mode & Theme Mode badge
   let headerEl = null;
   let headingEl = null;
   let headGearBtn = null;
@@ -51,6 +52,10 @@ const readerEngine = (() => {
     return () => changeListeners.delete(fn);
   }
 
+  function isPureMode() {
+    return store.get().visualMode === 'pure';
+  }
+
   function isToolCallMessage(mes) {
     if (!mes) return false;
     return mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes');
@@ -70,6 +75,10 @@ const readerEngine = (() => {
     return list;
   }
 
+  function getMesBlock(mes = activeMes) {
+    return mes ? mes.querySelector('.mes_block') : null;
+  }
+
   function getMesText(mes = activeMes) {
     return mes ? mes.querySelector('.mes_text') : null;
   }
@@ -85,20 +94,13 @@ const readerEngine = (() => {
     return count;
   }
 
-  function measureMetrics(mes = activeMes) {
-    const t = getMesText(mes);
-    if (!t) return { w: 300, padL: 0, padR: 0, total: 1 };
-    const cs = host.getComputedStyle(t);
-    const padL = parseFloat(cs.paddingLeft) || 0;
-    const padR = parseFloat(cs.paddingRight) || 0;
-    const innerW = Math.floor(t.clientWidth - padL - padR);
-    const w = innerW > 40 ? innerW : Math.max(200, Math.floor(t.clientWidth || 300));
-    if (store.get().flipMode === 'scroll') {
-      return { w, padL, padR, total: 1 };
-    }
-    const contentScrollW = Math.max(w, t.scrollWidth - padL - padR);
-    const total = Math.max(1, Math.ceil((contentScrollW + COL_GAP - 6) / (w + COL_GAP)));
-    return { w, padL, padR, total };
+  function getScrollViewport(mes = activeMes) {
+    if (isPureMode()) return getMesBlock(mes);
+    return chatEl;
+  }
+
+  function getColumnStep() {
+    return isPureMode() ? (colW + COL_GAP) : colW;
   }
 
   function ensureChrome() {
@@ -151,9 +153,15 @@ const readerEngine = (() => {
   function mountChrome() {
     if (!chatEl) return;
     ensureChrome();
-    if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
-    if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
-    if (!chatEl.contains(badgeEl)) chatEl.appendChild(badgeEl);
+    if (isPureMode()) {
+      if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
+      if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
+      if (badgeEl.isConnected) badgeEl.remove();
+    } else {
+      if (headerEl.isConnected) headerEl.remove();
+      if (footerEl.isConnected) footerEl.remove();
+      if (!doc.body.contains(badgeEl)) doc.body.appendChild(badgeEl);
+    }
   }
 
   function unmountChrome() {
@@ -183,9 +191,9 @@ const readerEngine = (() => {
 
     let rightTxt = '';
     if (prefs.flipMode === 'scroll') {
-      const t = getMesText(activeMes);
-      const maxSc = t ? Math.max(0, t.scrollHeight - t.clientHeight) : 0;
-      const pct = maxSc > 2 ? Math.min(100, Math.max(0, Math.round((t.scrollTop / maxSc) * 100))) : 100;
+      const vp = getScrollViewport(activeMes);
+      const maxSc = vp ? Math.max(0, vp.scrollHeight - vp.clientHeight) : 0;
+      const pct = maxSc > 2 ? Math.min(100, Math.max(0, Math.round((vp.scrollTop / maxSc) * 100))) : 100;
       rightTxt = `${pct}%`;
       const navList = getNavigableMessages();
       const idx = navList.indexOf(activeMes);
@@ -215,18 +223,6 @@ const readerEngine = (() => {
     };
   }
 
-  function getPureBgCss() {
-    const prefs = store.get();
-    const pal = getActivePalette();
-    if (prefs.pureBgEnabled && prefs.pureBgId) {
-      const wp = wallpaperDB.getById(prefs.pureBgId);
-      if (wp && wp.url) {
-        return `${pal.mid} url("${wp.url}") center / cover no-repeat`;
-      }
-    }
-    return prefs.purePaper;
-  }
-
   function syncStatusBarColor(activePure) {
     let meta = doc.querySelector('meta[name="theme-color"]');
     if (activePure) {
@@ -238,8 +234,7 @@ const readerEngine = (() => {
       } else if (origThemeColor === null) {
         origThemeColor = meta.getAttribute('content') || '';
       }
-      const pal = getActivePalette();
-      meta.setAttribute('content', pal.top);
+      meta.setAttribute('content', getActivePalette().top);
     } else if (meta && origThemeColor !== null) {
       if (origThemeColor) meta.setAttribute('content', origThemeColor);
       else meta.remove();
@@ -251,18 +246,18 @@ const readerEngine = (() => {
     const prefs = store.get();
     const body = doc.body;
     const html = doc.documentElement;
-    const isPure = prefs.visualMode === 'pure';
-    const isFullscreenShell = isEnabled && (isPure || Boolean(prefs.themeFullscreen));
+    const pure = prefs.visualMode === 'pure';
+    const isFullscreenShell = isEnabled && (pure || Boolean(prefs.themeFullscreen));
 
     pageAnimator.invalidateCache();
 
     html.classList.toggle('str-lock', isFullscreenShell);
     body.classList.toggle('str-reading', isEnabled);
-    body.classList.toggle('str-mode-pure', isEnabled && isPure);
-    body.classList.toggle('str-mode-theme', isEnabled && !isPure);
+    body.classList.toggle('str-mode-pure', isEnabled && pure);
+    body.classList.toggle('str-mode-theme', isEnabled && !pure);
     body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
     body.classList.toggle('str-scroll-mode', isEnabled && prefs.flipMode === 'scroll');
-    body.classList.toggle('str-show-badge', isEnabled && !isPure && Boolean(prefs.showPageBadge));
+    body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.showPageBadge));
     body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
 
     const s = body.style;
@@ -285,16 +280,25 @@ const readerEngine = (() => {
     s.setProperty('--str-pad-y', `${prefs.purePadY}px`);
 
     const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
-    if (wp && wp.url) {
-      s.setProperty('--str-bg-img', `url("${wp.url}")`);
-    } else {
-      s.removeProperty('--str-bg-img');
-    }
+    if (wp && wp.url) s.setProperty('--str-bg-img', `url("${wp.url}")`);
+    else s.removeProperty('--str-bg-img');
 
-    syncStatusBarColor(isEnabled && isPure);
+    syncStatusBarColor(isEnabled && pure);
     antilag.apply();
 
     if (isEnabled) {
+      mountChrome();
+      // Reset stale inline props when switching between theme & pure mode
+      if (chatEl) {
+        chatEl.scrollLeft = 0;
+        if (pure) chatEl.style.removeProperty('--str-col-w');
+      }
+      if (activeMes) {
+        const mb = getMesBlock(activeMes);
+        const mt = getMesText(activeMes);
+        if (mb) { mb.scrollLeft = 0; if (!pure) mb.style.removeProperty('--str-vp-w'); }
+        if (mt && !pure) mt.style.removeProperty('--str-col-w');
+      }
       layout();
     }
     emitChange('appearance');
@@ -302,44 +306,73 @@ const readerEngine = (() => {
 
   function layout() {
     if (!isEnabled || !chatEl) return;
-    if (activeMes) {
-      const t = getMesText(activeMes);
-      if (t) {
-        if (!scrollBoundSet.has(t)) {
-          scrollBoundSet.add(t);
-          let scRaf = 0;
-          onHost(t, 'scroll', () => {
-            if (!isEnabled || store.get().flipMode !== 'scroll' || scRaf) return;
-            scRaf = host.requestAnimationFrame(() => {
-              scRaf = 0;
-              updateIndicators();
-            });
-          }, { passive: true });
-        }
+    const prefs = store.get();
+    const pure = prefs.visualMode === 'pure';
+    const isScroll = prefs.flipMode === 'scroll';
 
-        const firstM = measureMetrics(activeMes);
-        colW = firstM.w;
-        if (store.get().flipMode !== 'scroll') {
+    if (activeMes) {
+      const vp = getScrollViewport(activeMes);
+      if (vp && !scrollBoundSet.has(vp)) {
+        scrollBoundSet.add(vp);
+        let scRaf = 0;
+        onHost(vp, 'scroll', () => {
+          if (!isEnabled || store.get().flipMode !== 'scroll' || scRaf) return;
+          scRaf = host.requestAnimationFrame(() => {
+            scRaf = 0;
+            updateIndicators();
+          });
+        }, { passive: true });
+      }
+
+      if (pure) {
+        const mb = getMesBlock(activeMes);
+        const mt = getMesText(activeMes);
+        const mesW = Math.floor(activeMes.getBoundingClientRect().width || chatEl.clientWidth || 300);
+        if (mb && mt && mesW > 40) {
+          colW = mesW;
           const colStr = `${colW}px`;
-          if (t.style.getPropertyValue('--str-col-w') !== colStr) {
-            t.style.setProperty('--str-col-w', colStr);
+          if (mb.style.getPropertyValue('--str-vp-w') !== colStr) mb.style.setProperty('--str-vp-w', colStr);
+          if (isScroll) {
+            mt.style.removeProperty('--str-col-w');
+            mb.scrollLeft = 0;
+            totalPages = 1;
+            page = 0;
+          } else {
+            if (mt.style.getPropertyValue('--str-col-w') !== colStr) mt.style.setProperty('--str-col-w', colStr);
+            const step = colW + COL_GAP;
+            totalPages = Math.max(1, Math.ceil((mb.scrollWidth + COL_GAP - 8) / step));
+            page = Math.max(0, Math.min(page, totalPages - 1));
+            mb.scrollLeft = page * step;
           }
-          const secondM = measureMetrics(activeMes);
-          totalPages = secondM.total;
-          page = Math.max(0, Math.min(page, totalPages - 1));
-          t.scrollLeft = page * (colW + COL_GAP);
-        } else {
-          t.style.removeProperty('--str-col-w');
-          t.scrollLeft = 0;
-          totalPages = 1;
-          page = 0;
+        }
+      } else {
+        // Theme-Preserving Mode: #chat itself is the exact-width multi-column container (column-gap: 0)
+        const chatW = Math.floor(chatEl.clientWidth || chatEl.getBoundingClientRect().width || 300);
+        if (chatW > 40) {
+          colW = chatW;
+          if (isScroll) {
+            chatEl.style.removeProperty('--str-col-w');
+            chatEl.scrollLeft = 0;
+            totalPages = 1;
+            page = 0;
+          } else {
+            const colStr = `${colW}px`;
+            if (chatEl.style.getPropertyValue('--str-col-w') !== colStr) {
+              chatEl.style.setProperty('--str-col-w', colStr);
+            }
+            totalPages = Math.max(1, Math.ceil((chatEl.scrollWidth - 4) / colW));
+            page = Math.max(0, Math.min(page, totalPages - 1));
+            chatEl.scrollLeft = page * colW;
+          }
         }
       }
+
       const list = getNavigableMessages();
       const idx = list.indexOf(activeMes);
       if (idx >= 0) activeIndex = idx;
       saveCurrentProgress();
     }
+
     updateIndicators();
     syncBottomPos();
   }
@@ -355,9 +388,17 @@ const readerEngine = (() => {
   function saveCurrentProgress() {
     if (!isEnabled || !activeMes) return;
     const mesId = activeMes.getAttribute('mesid');
-    if (mesId != null) {
-      store.setPosition(getChatKey(), mesId, page);
-    }
+    if (mesId != null) store.setPosition(getChatKey(), mesId, page);
+  }
+
+  function clearActiveAttr(mes) {
+    if (!mes) return;
+    mes.removeAttribute('data-str-active');
+    mes.classList.remove('str-is-toolcall');
+    const mb = getMesBlock(mes);
+    const mt = getMesText(mes);
+    if (mb) { mb.style.removeProperty('--str-vp-w'); mb.scrollLeft = 0; }
+    if (mt) mt.style.removeProperty('--str-col-w');
   }
 
   function selectMessage(mesEl, goLast = false) {
@@ -368,9 +409,8 @@ const readerEngine = (() => {
     }
     const changed = activeMes !== mesEl;
     if (activeMes && changed) {
-      activeMes.classList.remove('str-active');
-      const oldT = getMesText(activeMes);
-      if (oldT) oldT.scrollLeft = 0;
+      clearActiveAttr(activeMes);
+      if (chatEl) chatEl.scrollLeft = 0;
       pageAnimator.invalidateCache();
     }
     activeMes = mesEl;
@@ -378,12 +418,12 @@ const readerEngine = (() => {
     if (changed) page = 0;
 
     antilag.wakeMessage(activeMes);
-    activeMes.classList.add('str-active');
+    activeMes.setAttribute('data-str-active', '1');
     layout();
 
     if (store.get().flipMode === 'scroll') {
-      const t = getMesText(activeMes);
-      if (t && changed) t.scrollTop = goLast ? t.scrollHeight : 0;
+      const vp = getScrollViewport(activeMes);
+      if (vp && changed) vp.scrollTop = goLast ? vp.scrollHeight : 0;
     } else if (goLast) {
       page = Math.max(0, totalPages - 1);
       layout();
@@ -403,7 +443,6 @@ const readerEngine = (() => {
       return;
     }
 
-    // Follow newly sent/received message if armed
     if (pendingFollowAfterId !== null) {
       if (Date.now() > pendingFollowUntil) {
         pendingFollowAfterId = null;
@@ -431,7 +470,7 @@ const readerEngine = (() => {
       const target = list[Math.min(activeIndex, list.length - 1)] || list[list.length - 1];
       selectMessage(target, false);
     } else {
-      activeMes.classList.add('str-active');
+      activeMes.setAttribute('data-str-active', '1');
       layout();
     }
   }
@@ -570,7 +609,6 @@ const readerEngine = (() => {
     }
   }
 
-  // Core turn page / chapter
   function turn(dir, interactive = false) {
     if (!isEnabled || !chatEl) return null;
     if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
@@ -602,8 +640,8 @@ const readerEngine = (() => {
       return true;
     }
 
-    const srcText = getMesText(activeMes);
-    const curScroll = srcText ? srcText.scrollLeft : 0;
+    const vp = getScrollViewport(activeMes);
+    const curScroll = vp ? vp.scrollLeft : 0;
     const curColW = colW;
     const sameChapter = page + dir >= 0 && page + dir < totalPages;
     let nextChap = null;
@@ -612,7 +650,6 @@ const readerEngine = (() => {
       const idx = navList.indexOf(activeMes);
       nextChap = navList[idx + dir] || null;
       if (!nextChap) {
-        // If turning backwards at first loaded message, try loading earlier messages
         if (dir < 0 && !interactive) {
           const loadMoreBtn = doc.getElementById('show_more_messages');
           if (loadMoreBtn && !loadMoreBtn.disabled) {
@@ -632,7 +669,7 @@ const readerEngine = (() => {
     const applyTarget = () => {
       if (sameChapter) {
         page = Math.max(0, Math.min(page + dir, totalPages - 1));
-        if (srcText) srcText.scrollLeft = page * (colW + COL_GAP);
+        if (vp) vp.scrollLeft = page * getColumnStep();
         updateIndicators();
         saveCurrentProgress();
         emitChange('page');
@@ -653,14 +690,15 @@ const readerEngine = (() => {
       mode,
       dir,
       chatEl,
+      sheldEl,
+      headerEl,
+      footerEl,
       beforeMes: origMes,
       beforeScrollLeft: curScroll,
       beforeColW: curColW,
       visualMode: prefs.visualMode,
-      pureBgCss: getPureBgCss(),
       applyTarget,
       rollback,
-      getTargetMes: () => activeMes,
       interactive,
       onDone: () => {
         if (pendingSync) {
@@ -693,21 +731,18 @@ const readerEngine = (() => {
   function focusMark(mesEl, markEl) {
     if (!isEnabled || !mesEl || !markEl) return false;
     pageAnimator.cancel();
-    if (activeMes !== mesEl) {
-      selectMessage(mesEl, false);
-    }
+    if (activeMes !== mesEl) selectMessage(mesEl, false);
     if (store.get().flipMode === 'scroll') {
       try { markEl.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch {}
       return true;
     }
-    const t = getMesText(mesEl);
-    if (!t || !colW) return false;
-    const tr = t.getBoundingClientRect();
+    const vp = getScrollViewport(mesEl);
+    const step = getColumnStep();
+    if (!vp || !step) return false;
+    const vr = vp.getBoundingClientRect();
     const mr = markEl.getBoundingClientRect();
-    const cs = host.getComputedStyle(t);
-    const padL = parseFloat(cs.paddingLeft) || 0;
-    const offsetX = (mr.left - tr.left - padL) + t.scrollLeft;
-    const targetPage = Math.max(0, Math.min(totalPages - 1, Math.floor((offsetX + 8) / (colW + COL_GAP))));
+    const offsetX = (mr.left - vr.left) + vp.scrollLeft;
+    const targetPage = Math.max(0, Math.min(totalPages - 1, Math.floor((offsetX + 8) / step)));
     if (targetPage !== page) {
       page = targetPage;
       layout();
@@ -726,8 +761,8 @@ const readerEngine = (() => {
     }
     if (!activeMes) return false;
     if (store.get().flipMode === 'scroll') {
-      const t = getMesText(activeMes);
-      if (t) t.scrollTop = edge === 'start' ? 0 : t.scrollHeight;
+      const vp = getScrollViewport(activeMes);
+      if (vp) vp.scrollTop = edge === 'start' ? 0 : vp.scrollHeight;
       updateIndicators();
       return true;
     }
@@ -745,7 +780,6 @@ const readerEngine = (() => {
     if (isEnabled) {
       lockSheldHeight(false);
       doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
-      mountChrome();
       applyAppearance();
       restoreOrPickInitialMessage();
       host.requestAnimationFrame(layout);
@@ -757,19 +791,13 @@ const readerEngine = (() => {
       doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
       unmountChrome();
       if (chatEl) {
-        chatEl.querySelectorAll('.mes.str-active').forEach((m) => {
-          m.classList.remove('str-active', 'str-is-toolcall');
-          const t = getMesText(m);
-          if (t) {
-            t.style.removeProperty('--str-col-w');
-            t.scrollLeft = 0;
-          }
-        });
+        chatEl.style.removeProperty('--str-col-w');
+        chatEl.scrollLeft = 0;
+        chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
       }
       activeMes = null;
       applyAppearance();
       antilag.wakeRecentAndLazyOld();
-      // Scroll smoothly to latest message on exit
       host.requestAnimationFrame(() => {
         if (!chatEl || isEnabled) return;
         const list = getAllMessages();
@@ -783,7 +811,6 @@ const readerEngine = (() => {
     emitChange('toggle');
   }
 
-  // Gesture & click interaction binding
   const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-header,#str-footer,#str-badge';
 
   function isInteractiveTarget(target) {
@@ -791,9 +818,7 @@ const readerEngine = (() => {
     if (target.closest(BASE_INTERACTIVE)) return true;
     const custom = (store.get().whitelistSelector || '').trim();
     if (custom) {
-      try {
-        if (target.closest(custom)) return true;
-      } catch {}
+      try { if (target.closest(custom)) return true; } catch {}
     }
     return false;
   }
@@ -801,7 +826,7 @@ const readerEngine = (() => {
   function isInsideScrollableSubcard(target) {
     let el = target;
     while (el && el !== chatEl) {
-      if (el.classList?.contains('mes_text')) break;
+      if (el.classList?.contains('mes_text') || el.classList?.contains('mes_block')) break;
       if (el.scrollHeight > el.clientHeight + 6) {
         const oy = host.getComputedStyle(el).overflowY;
         if (oy === 'auto' || oy === 'scroll') return true;
@@ -888,10 +913,7 @@ const readerEngine = (() => {
 
     const endDrag = (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      if (drag.raf) {
-        host.cancelAnimationFrame(drag.raf);
-        drag.raf = 0;
-      }
+      if (drag.raf) { host.cancelAnimationFrame(drag.raf); drag.raf = 0; }
       const now = host.performance.now();
       const totalDt = Math.max(1, now - drag.startTime);
       const dx = e.clientX - drag.x;
@@ -918,14 +940,9 @@ const readerEngine = (() => {
     onHost(chatEl, 'click', (e) => {
       if (!isEnabled || host.performance.now() < suppressTapUntil) return;
       if (isInteractiveTarget(e.target)) return;
-      try {
-        if (host.getSelection?.()?.toString()) return;
-      } catch {}
+      try { if (host.getSelection?.()?.toString()) return; } catch {}
 
-      if (isTopOpen() || isBotOpen()) {
-        closeBars();
-        return;
-      }
+      if (isTopOpen() || isBotOpen()) { closeBars(); return; }
       if (Date.now() - lastBarCloseAt < 350) return;
 
       const rect = chatEl.getBoundingClientRect();
@@ -934,30 +951,19 @@ const readerEngine = (() => {
       const rx = (e.clientX - rect.left) / rect.width;
       const ry = py / rect.height;
 
-      // Fullscreen shell edge reveal for top/bottom ST bars
       if (isFullscreenShell()) {
-        if (py <= 52) {
-          setTopBar(true);
-          return;
-        }
-        if (py >= rect.height - 68) {
-          setBotBar(true);
-          return;
-        }
+        if (py <= 52) { setTopBar(true); return; }
+        if (py >= rect.height - 68) { setBotBar(true); return; }
       }
 
       const prefs = store.get();
       if (prefs.flipMode === 'scroll') {
-        if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) {
-          readerPanel.open();
-        }
+        if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
         return;
       }
 
       if (!prefs.tapFlipEnabled) {
-        if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) {
-          readerPanel.open();
-        }
+        if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
         return;
       }
 
@@ -972,7 +978,6 @@ const readerEngine = (() => {
       }
     });
 
-    // Follow newly sent user message
     onHost(doc, 'click', (e) => {
       if (!isEnabled || !store.get().autoFollowNew) return;
       if (e.target?.closest?.('#send_but') && doc.getElementById('send_textarea')?.value?.trim()) {
@@ -984,7 +989,6 @@ const readerEngine = (() => {
       }
     }, true);
 
-    // Keyboard navigation
     onHost(doc, 'keydown', (e) => {
       if (!isEnabled || readerPanel.isOpen() || readerModals.isOpen()) return;
       if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],dialog,.popup')) return;
@@ -994,16 +998,10 @@ const readerEngine = (() => {
         return;
       }
       if (isTopOpen() || isBotOpen() || hasOpenDrawer()) return;
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault();
-        turn(-1);
-      } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
-        e.preventDefault();
-        turn(1);
-      }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); turn(-1); }
+      else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); turn(1); }
     });
 
-    // Resize & visualViewport
     onHost(host, 'resize', () => {
       scheduleViewport();
       if (isEnabled && !isBotOpen() && !lockedSheldH) {

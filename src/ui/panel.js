@@ -218,8 +218,19 @@ const readerPanel = (() => {
       cb.checked = Boolean(prefs[cb.dataset.bool]);
     });
 
+    const isPure = prefs.visualMode === 'pure';
+    const pageTabBtn = root.querySelector('[data-tab="page"]');
+    if (pageTabBtn) {
+      pageTabBtn.style.display = isPure ? '' : 'none';
+    }
+    if (!isPure && activeTab === 'page') {
+      activeTab = 'read';
+      root.querySelectorAll('.str-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === activeTab));
+      root.querySelectorAll('.str-pane').forEach((p) => p.classList.toggle('is-active', p.dataset.pane === activeTab));
+    }
+
     root.querySelectorAll('[data-theme-only]').forEach((row) => {
-      row.style.display = prefs.visualMode === 'theme' ? 'flex' : 'none';
+      row.style.display = !isPure ? 'flex' : 'none';
     });
 
     const eff = store.getEffectivePureColors();
