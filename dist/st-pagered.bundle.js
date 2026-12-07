@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 22e91fc3 | 2026-12-07T17:52:45.580Z
+// ST-PageRed Bundle | build 891967bb | 2026-12-07T18:07:40.330Z
 (function () {
   'use strict';
-  const BUILD_HASH = '22e91fc3';
+  const BUILD_HASH = '891967bb';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1865,23 +1865,12 @@ body.str-reading.str-hide-top.str-top-open #top-bar {
   z-index: 9380 !important;
 }
 body.str-reading.str-mode-pure.str-top-open #top-bar {
-  height: calc(var(--topBarBlockSize, 42px) + var(--str-sat, 0px)) !important;
-  min-height: calc(42px + var(--str-sat, 0px)) !important;
-  padding-top: var(--str-sat, 0px) !important;
-  box-sizing: border-box !important;
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
   border-bottom: 1px solid color-mix(in srgb, var(--str-top-ink, #322d26) 14%, transparent) !important;
 }
 body.str-reading.str-hide-top.str-top-open #top-settings-holder {
   pointer-events: auto !important;
   z-index: 9390 !important;
-}
-body.str-reading.str-mode-pure.str-top-open #top-settings-holder {
-  position: fixed !important;
-  top: calc(var(--str-vtop, 0px) + var(--str-sat, 0px)) !important;
-  left: 0 !important;
-  right: 0 !important;
-  height: var(--topBarBlockSize, 42px) !important;
 }
 body.str-reading.str-hide-top.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
   display: flex !important;
