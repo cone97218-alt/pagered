@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build a1108b9f | 2026-12-07T07:41:58.909Z
+// ST-PageRed Bundle | build afa7d314 | 2026-12-07T07:45:54.731Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'a1108b9f';
+  const BUILD_HASH = 'afa7d314';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -75,19 +75,28 @@ const TOOL_CALL_MODES = [
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
-  flipMode: 'cover',   // 'cover' | 'slide' | 'fade' | 'vertical' | 'scroll' | 'none'
-  swipeEnabled: true,
-  tapFlipEnabled: true,
+  // Theme-Preserving Mode independent settings
+  themeFlipMode: 'slide',
+  themeSwipeEnabled: true,
+  themeTapFlipEnabled: true,
   themeFullscreen: false,
-  showPageBadge: true,
+  themeShowBadge: true,
+  // Pure Book Mode independent settings
+  pureFlipMode: 'curl',
+  pureSwipeEnabled: true,
+  pureTapFlipEnabled: true,
+  pureShowHeader: true,
+  pureShowFooter: true,
+  // Shared reading behavior
   autoRestorePos: true,
   autoFollowNew: true,
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,
-  panelTheme: 'auto', // 'auto' | 'light' | 'dark'
+  panelTheme: 'auto',
+  // Anti-lag independent switches
   hibernateIframes: true,
-  cleanBlur: true,
+  cleanBlur: false,
   lazyRender: true,
   // Pure book mode visual settings
   purePaper: '#f3efe6',
@@ -342,7 +351,8 @@ const store = (() => {
       if (raw[k] !== undefined) out[k] = raw[k];
     }
     if (out.visualMode !== 'theme' && out.visualMode !== 'pure') out.visualMode = 'theme';
-    if (!FLIP_MODES.some((m) => m.id === out.flipMode)) out.flipMode = 'cover';
+    if (!FLIP_MODES.some((m) => m.id === out.themeFlipMode)) out.themeFlipMode = 'slide';
+    if (!FLIP_MODES.some((m) => m.id === out.pureFlipMode)) out.pureFlipMode = 'curl';
     if (!ALIGN_MODES.some((m) => m.id === out.pureAlign)) out.pureAlign = 'justify';
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
@@ -1009,10 +1019,6 @@ body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
 }
 
 body.str-reading.str-mode-theme.str-scroll-mode #chat {
-  position: relative !important;
-  display: block !important;
-  height: 100% !important;
-  max-height: 100% !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   column-count: auto !important;
@@ -1022,8 +1028,6 @@ body.str-reading.str-mode-theme.str-scroll-mode #chat {
   touch-action: pan-y !important;
 }
 body.str-reading.str-mode-theme.str-scroll-mode #chat > [data-str-active="1"] {
-  height: auto !important;
-  max-height: none !important;
   touch-action: pan-y !important;
 }
 
@@ -1190,6 +1194,14 @@ body.str-reading.str-mode-pure .str-head-btn-clone {
   font-size: 13px !important;
 }
 body.str-reading.str-mode-pure .str-head-btn[hidden] {
+  display: none !important;
+}
+body.str-reading.str-mode-pure.str-hide-header #chat > #str-header,
+body.str-reading.str-mode-pure.str-hide-header .str-chat-clone > .str-header-clone {
+  display: none !important;
+}
+body.str-reading.str-mode-pure.str-hide-footer #chat > #str-footer,
+body.str-reading.str-mode-pure.str-hide-footer .str-chat-clone > .str-footer-clone {
   display: none !important;
 }
 
@@ -2063,6 +2075,21 @@ const readerEngine = (() => {
     return store.get().visualMode === 'pure';
   }
 
+  function getActiveFlipMode() {
+    const p = store.get();
+    return p.visualMode === 'pure' ? p.pureFlipMode : p.themeFlipMode;
+  }
+
+  function isActiveSwipeEnabled() {
+    const p = store.get();
+    return p.visualMode === 'pure' ? Boolean(p.pureSwipeEnabled) : Boolean(p.themeSwipeEnabled);
+  }
+
+  function isActiveTapFlipEnabled() {
+    const p = store.get();
+    return p.visualMode === 'pure' ? Boolean(p.pureTapFlipEnabled) : Boolean(p.themeTapFlipEnabled);
+  }
+
   function isToolCallMessage(mes) {
     if (!mes) return false;
     return mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes');
@@ -2212,7 +2239,7 @@ const readerEngine = (() => {
     if (footLeftEl && footLeftEl.textContent !== leftTxt) footLeftEl.textContent = leftTxt;
 
     let rightTxt = '';
-    if (prefs.flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
       const maxSc = vp ? Math.max(0, vp.scrollHeight - vp.clientHeight) : 0;
       const pct = maxSc > 2 ? Math.min(100, Math.max(0, Math.round((vp.scrollTop / maxSc) * 100))) : 100;
@@ -2278,8 +2305,10 @@ const readerEngine = (() => {
     body.classList.toggle('str-mode-pure', isEnabled && pure);
     body.classList.toggle('str-mode-theme', isEnabled && !pure);
     body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
-    body.classList.toggle('str-scroll-mode', isEnabled && prefs.flipMode === 'scroll');
-    body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.showPageBadge));
+    body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
+    body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
+    body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
+    body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
     body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
 
     const s = body.style;
@@ -2330,7 +2359,7 @@ const readerEngine = (() => {
     if (!isEnabled || !chatEl) return;
     const prefs = store.get();
     const pure = prefs.visualMode === 'pure';
-    const isScroll = prefs.flipMode === 'scroll';
+    const isScroll = getActiveFlipMode() === 'scroll';
 
     if (activeMes) {
       const vp = getScrollViewport(activeMes);
@@ -2338,7 +2367,7 @@ const readerEngine = (() => {
         scrollBoundSet.add(vp);
         let scRaf = 0;
         onHost(vp, 'scroll', () => {
-          if (!isEnabled || store.get().flipMode !== 'scroll' || scRaf) return;
+          if (!isEnabled || getActiveFlipMode() !== 'scroll' || scRaf) return;
           scRaf = host.requestAnimationFrame(() => {
             scRaf = 0;
             updateIndicators();
@@ -2447,7 +2476,7 @@ const readerEngine = (() => {
     activeMes.setAttribute('data-str-active', '1');
     layout();
 
-    if (store.get().flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
       if (vp && changed) vp.scrollTop = goLast ? vp.scrollHeight : 0;
     } else if (goLast) {
@@ -2511,7 +2540,7 @@ const readerEngine = (() => {
         const found = list.find((m) => m.getAttribute('mesid') === String(saved.mesId));
         if (found) {
           selectMessage(found, false);
-          if (prefs.flipMode !== 'scroll' && saved.page > 0) {
+          if (getActiveFlipMode() !== 'scroll' && saved.page > 0) {
             page = Math.max(0, Math.min(saved.page, totalPages - 1));
             layout();
           }
@@ -2644,7 +2673,7 @@ const readerEngine = (() => {
     }
 
     const prefs = store.get();
-    const mode = prefs.flipMode;
+    const mode = getActiveFlipMode();
     pendingFollowAfterId = null;
     pendingFollowUntil = 0;
 
@@ -2744,7 +2773,7 @@ const readerEngine = (() => {
     closeBars();
     selectMessage(target, false);
 
-    if (store.get().flipMode !== 'scroll' && totalPages > 1) {
+    if (getActiveFlipMode() !== 'scroll' && totalPages > 1) {
       const { charIndex, totalLength } = opts || {};
       if (Number.isFinite(charIndex) && Number.isFinite(totalLength) && totalLength > 0) {
         const ratio = Math.max(0, Math.min(1, charIndex / totalLength));
@@ -2759,7 +2788,7 @@ const readerEngine = (() => {
     if (!isEnabled || !mesEl || !markEl) return false;
     pageAnimator.cancel();
     if (activeMes !== mesEl) selectMessage(mesEl, false);
-    if (store.get().flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       try { markEl.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch {}
       return true;
     }
@@ -2787,7 +2816,7 @@ const readerEngine = (() => {
       return true;
     }
     if (!activeMes) return false;
-    if (store.get().flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
       if (vp) vp.scrollTop = edge === 'start' ? 0 : vp.scrollHeight;
       updateIndicators();
@@ -2876,20 +2905,20 @@ const readerEngine = (() => {
     onHost(chatEl, 'touchmove', (e) => {
       if (!isEnabled) return;
       e.stopPropagation();
-      if (store.get().flipMode === 'scroll' || isInsideScrollableSubcard(e.target)) return;
+      if (getActiveFlipMode() === 'scroll' || isInsideScrollableSubcard(e.target)) return;
       if (drag && drag.dir && e.cancelable) e.preventDefault();
     }, { passive: false });
 
     onHost(chatEl, 'pointerdown', (e) => {
-      if (!isEnabled || !store.get().swipeEnabled) return;
+      if (!isEnabled || !isActiveSwipeEnabled()) return;
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (store.get().flipMode === 'scroll') return;
+      if (getActiveFlipMode() === 'scroll') return;
       if (isTopOpen() || isBotOpen() || Date.now() - lastBarCloseAt < 350) return;
       if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const vertical = store.get().flipMode === 'vertical';
+      const vertical = getActiveFlipMode() === 'vertical';
       const now = host.performance.now();
       drag = {
         id: e.pointerId,
@@ -2924,7 +2953,7 @@ const readerEngine = (() => {
         drag.dir = primary < 0 ? 1 : -1;
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
         try { chatEl.setPointerCapture(e.pointerId); } catch {}
-        if (store.get().flipMode !== 'none') {
+        if (getActiveFlipMode() !== 'none') {
           const handle = turn(drag.dir, true);
           if (!handle || !handle.dragTo) {
             drag = null;
@@ -2966,7 +2995,7 @@ const readerEngine = (() => {
         const avgV = (-primary * drag.dir) / totalDt;
         const peakV = Math.max(drag.velocity, avgV);
         const commit = e.type === 'pointerup' && (drag.val >= 0.14 || (peakV >= 0.22 && Math.abs(primary) >= 14));
-        if (store.get().flipMode === 'none') {
+        if (getActiveFlipMode() === 'none') {
           if (commit) turn(drag.dir, false);
         } else {
           drag.turnHandle?.finish?.(drag.val, commit, peakV);
@@ -2997,18 +3026,18 @@ const readerEngine = (() => {
         if (py >= rect.height - 68) { setBotBar(true); return; }
       }
 
-      const prefs = store.get();
-      if (prefs.flipMode === 'scroll') {
+      const curFlip = getActiveFlipMode();
+      if (curFlip === 'scroll') {
         if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
         return;
       }
 
-      if (!prefs.tapFlipEnabled) {
+      if (!isActiveTapFlipEnabled()) {
         if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
         return;
       }
 
-      if (prefs.flipMode === 'vertical') {
+      if (curFlip === 'vertical') {
         if (ry < 0.34) turn(-1);
         else if (ry > 0.66) turn(1);
         else readerPanel.open();
@@ -3182,7 +3211,7 @@ const readerEngine = (() => {
     return {
       enabled: isEnabled,
       visualMode: store.get().visualMode,
-      flipMode: store.get().flipMode,
+      flipMode: getActiveFlipMode(),
       mesId: activeMes ? activeMes.getAttribute('mesid') : null,
       page,
       totalPages,
@@ -4148,12 +4177,14 @@ const readerPanel = (() => {
               </div>
             </div>
             <div class="str-card">
-              <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-bool="swipeEnabled"></label>
-              <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-bool="tapFlipEnabled"></label>
+              <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-mode-bool="swipe"></label>
+              <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-mode-bool="tap"></label>
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
-              <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="showPageBadge"></label>
+              <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
+              <label class="str-row" data-pure-only><span>显示页眉</span><input type="checkbox" class="str-switch" data-bool="pureShowHeader"></label>
+              <label class="str-row" data-pure-only><span>显示页脚</span><input type="checkbox" class="str-switch" data-bool="pureShowFooter"></label>
             </div>
           </div>
 
@@ -4305,11 +4336,12 @@ const readerPanel = (() => {
       togglePill.classList.toggle('is-on', Boolean(prefs.enabled));
     }
 
+    const curFlip = isPure ? prefs.pureFlipMode : prefs.themeFlipMode;
     root.querySelectorAll('[data-vmode]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
     });
     root.querySelectorAll('[data-flip]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.flip === prefs.flipMode);
+      b.classList.toggle('is-active', b.dataset.flip === curFlip);
     });
     root.querySelectorAll('[data-tcmode]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.tcmode === prefs.toolCallMode);
@@ -4317,12 +4349,14 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-align]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
     });
-    root.querySelectorAll('[data-ptheme]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.ptheme === prefs.panelTheme);
-    });
 
     root.querySelectorAll('[data-bool]').forEach((cb) => {
       cb.checked = Boolean(prefs[cb.dataset.bool]);
+    });
+    root.querySelectorAll('[data-mode-bool]').forEach((cb) => {
+      const k = cb.dataset.modeBool;
+      if (k === 'swipe') cb.checked = Boolean(isPure ? prefs.pureSwipeEnabled : prefs.themeSwipeEnabled);
+      else if (k === 'tap') cb.checked = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
     });
 
     const pageTabBtn = root.querySelector('[data-tab="page"]');
@@ -4337,6 +4371,9 @@ const readerPanel = (() => {
 
     root.querySelectorAll('[data-theme-only]').forEach((row) => {
       row.style.display = !isPure ? 'flex' : 'none';
+    });
+    root.querySelectorAll('[data-pure-only]').forEach((row) => {
+      row.style.display = isPure ? 'flex' : 'none';
     });
 
     const eff = store.getEffectivePureColors();
@@ -4407,7 +4444,8 @@ const readerPanel = (() => {
 
       const fBtn = e.target.closest('[data-flip]');
       if (fBtn) {
-        store.update({ flipMode: fBtn.dataset.flip });
+        const isPure = store.get().visualMode === 'pure';
+        store.update(isPure ? { pureFlipMode: fBtn.dataset.flip } : { themeFlipMode: fBtn.dataset.flip });
         return;
       }
 
@@ -4496,6 +4534,16 @@ const readerPanel = (() => {
       const target = e.target;
       if (target.matches('[data-bool]')) {
         store.update({ [target.dataset.bool]: target.checked });
+        return;
+      }
+      if (target.matches('[data-mode-bool]')) {
+        const isPure = store.get().visualMode === 'pure';
+        const k = target.dataset.modeBool;
+        if (k === 'swipe') {
+          store.update(isPure ? { pureSwipeEnabled: target.checked } : { themeSwipeEnabled: target.checked });
+        } else if (k === 'tap') {
+          store.update(isPure ? { pureTapFlipEnabled: target.checked } : { themeTapFlipEnabled: target.checked });
+        }
         return;
       }
       if (target.matches('[data-text]')) {

@@ -57,6 +57,21 @@ const readerEngine = (() => {
     return store.get().visualMode === 'pure';
   }
 
+  function getActiveFlipMode() {
+    const p = store.get();
+    return p.visualMode === 'pure' ? p.pureFlipMode : p.themeFlipMode;
+  }
+
+  function isActiveSwipeEnabled() {
+    const p = store.get();
+    return p.visualMode === 'pure' ? Boolean(p.pureSwipeEnabled) : Boolean(p.themeSwipeEnabled);
+  }
+
+  function isActiveTapFlipEnabled() {
+    const p = store.get();
+    return p.visualMode === 'pure' ? Boolean(p.pureTapFlipEnabled) : Boolean(p.themeTapFlipEnabled);
+  }
+
   function isToolCallMessage(mes) {
     if (!mes) return false;
     return mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes');
@@ -206,7 +221,7 @@ const readerEngine = (() => {
     if (footLeftEl && footLeftEl.textContent !== leftTxt) footLeftEl.textContent = leftTxt;
 
     let rightTxt = '';
-    if (prefs.flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
       const maxSc = vp ? Math.max(0, vp.scrollHeight - vp.clientHeight) : 0;
       const pct = maxSc > 2 ? Math.min(100, Math.max(0, Math.round((vp.scrollTop / maxSc) * 100))) : 100;
@@ -272,8 +287,10 @@ const readerEngine = (() => {
     body.classList.toggle('str-mode-pure', isEnabled && pure);
     body.classList.toggle('str-mode-theme', isEnabled && !pure);
     body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
-    body.classList.toggle('str-scroll-mode', isEnabled && prefs.flipMode === 'scroll');
-    body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.showPageBadge));
+    body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
+    body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
+    body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
+    body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
     body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
 
     const s = body.style;
@@ -324,7 +341,7 @@ const readerEngine = (() => {
     if (!isEnabled || !chatEl) return;
     const prefs = store.get();
     const pure = prefs.visualMode === 'pure';
-    const isScroll = prefs.flipMode === 'scroll';
+    const isScroll = getActiveFlipMode() === 'scroll';
 
     if (activeMes) {
       const vp = getScrollViewport(activeMes);
@@ -332,7 +349,7 @@ const readerEngine = (() => {
         scrollBoundSet.add(vp);
         let scRaf = 0;
         onHost(vp, 'scroll', () => {
-          if (!isEnabled || store.get().flipMode !== 'scroll' || scRaf) return;
+          if (!isEnabled || getActiveFlipMode() !== 'scroll' || scRaf) return;
           scRaf = host.requestAnimationFrame(() => {
             scRaf = 0;
             updateIndicators();
@@ -441,7 +458,7 @@ const readerEngine = (() => {
     activeMes.setAttribute('data-str-active', '1');
     layout();
 
-    if (store.get().flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
       if (vp && changed) vp.scrollTop = goLast ? vp.scrollHeight : 0;
     } else if (goLast) {
@@ -505,7 +522,7 @@ const readerEngine = (() => {
         const found = list.find((m) => m.getAttribute('mesid') === String(saved.mesId));
         if (found) {
           selectMessage(found, false);
-          if (prefs.flipMode !== 'scroll' && saved.page > 0) {
+          if (getActiveFlipMode() !== 'scroll' && saved.page > 0) {
             page = Math.max(0, Math.min(saved.page, totalPages - 1));
             layout();
           }
@@ -638,7 +655,7 @@ const readerEngine = (() => {
     }
 
     const prefs = store.get();
-    const mode = prefs.flipMode;
+    const mode = getActiveFlipMode();
     pendingFollowAfterId = null;
     pendingFollowUntil = 0;
 
@@ -738,7 +755,7 @@ const readerEngine = (() => {
     closeBars();
     selectMessage(target, false);
 
-    if (store.get().flipMode !== 'scroll' && totalPages > 1) {
+    if (getActiveFlipMode() !== 'scroll' && totalPages > 1) {
       const { charIndex, totalLength } = opts || {};
       if (Number.isFinite(charIndex) && Number.isFinite(totalLength) && totalLength > 0) {
         const ratio = Math.max(0, Math.min(1, charIndex / totalLength));
@@ -753,7 +770,7 @@ const readerEngine = (() => {
     if (!isEnabled || !mesEl || !markEl) return false;
     pageAnimator.cancel();
     if (activeMes !== mesEl) selectMessage(mesEl, false);
-    if (store.get().flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       try { markEl.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch {}
       return true;
     }
@@ -781,7 +798,7 @@ const readerEngine = (() => {
       return true;
     }
     if (!activeMes) return false;
-    if (store.get().flipMode === 'scroll') {
+    if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
       if (vp) vp.scrollTop = edge === 'start' ? 0 : vp.scrollHeight;
       updateIndicators();
@@ -870,20 +887,20 @@ const readerEngine = (() => {
     onHost(chatEl, 'touchmove', (e) => {
       if (!isEnabled) return;
       e.stopPropagation();
-      if (store.get().flipMode === 'scroll' || isInsideScrollableSubcard(e.target)) return;
+      if (getActiveFlipMode() === 'scroll' || isInsideScrollableSubcard(e.target)) return;
       if (drag && drag.dir && e.cancelable) e.preventDefault();
     }, { passive: false });
 
     onHost(chatEl, 'pointerdown', (e) => {
-      if (!isEnabled || !store.get().swipeEnabled) return;
+      if (!isEnabled || !isActiveSwipeEnabled()) return;
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (store.get().flipMode === 'scroll') return;
+      if (getActiveFlipMode() === 'scroll') return;
       if (isTopOpen() || isBotOpen() || Date.now() - lastBarCloseAt < 350) return;
       if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const vertical = store.get().flipMode === 'vertical';
+      const vertical = getActiveFlipMode() === 'vertical';
       const now = host.performance.now();
       drag = {
         id: e.pointerId,
@@ -918,7 +935,7 @@ const readerEngine = (() => {
         drag.dir = primary < 0 ? 1 : -1;
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
         try { chatEl.setPointerCapture(e.pointerId); } catch {}
-        if (store.get().flipMode !== 'none') {
+        if (getActiveFlipMode() !== 'none') {
           const handle = turn(drag.dir, true);
           if (!handle || !handle.dragTo) {
             drag = null;
@@ -960,7 +977,7 @@ const readerEngine = (() => {
         const avgV = (-primary * drag.dir) / totalDt;
         const peakV = Math.max(drag.velocity, avgV);
         const commit = e.type === 'pointerup' && (drag.val >= 0.14 || (peakV >= 0.22 && Math.abs(primary) >= 14));
-        if (store.get().flipMode === 'none') {
+        if (getActiveFlipMode() === 'none') {
           if (commit) turn(drag.dir, false);
         } else {
           drag.turnHandle?.finish?.(drag.val, commit, peakV);
@@ -991,18 +1008,18 @@ const readerEngine = (() => {
         if (py >= rect.height - 68) { setBotBar(true); return; }
       }
 
-      const prefs = store.get();
-      if (prefs.flipMode === 'scroll') {
+      const curFlip = getActiveFlipMode();
+      if (curFlip === 'scroll') {
         if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
         return;
       }
 
-      if (!prefs.tapFlipEnabled) {
+      if (!isActiveTapFlipEnabled()) {
         if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
         return;
       }
 
-      if (prefs.flipMode === 'vertical') {
+      if (curFlip === 'vertical') {
         if (ry < 0.34) turn(-1);
         else if (ry > 0.66) turn(1);
         else readerPanel.open();
@@ -1176,7 +1193,7 @@ const readerEngine = (() => {
     return {
       enabled: isEnabled,
       visualMode: store.get().visualMode,
-      flipMode: store.get().flipMode,
+      flipMode: getActiveFlipMode(),
       mesId: activeMes ? activeMes.getAttribute('mesid') : null,
       page,
       totalPages,

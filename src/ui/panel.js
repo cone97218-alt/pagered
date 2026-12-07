@@ -40,12 +40,14 @@ const readerPanel = (() => {
               </div>
             </div>
             <div class="str-card">
-              <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-bool="swipeEnabled"></label>
-              <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-bool="tapFlipEnabled"></label>
+              <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-mode-bool="swipe"></label>
+              <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-mode-bool="tap"></label>
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
-              <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="showPageBadge"></label>
+              <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
+              <label class="str-row" data-pure-only><span>显示页眉</span><input type="checkbox" class="str-switch" data-bool="pureShowHeader"></label>
+              <label class="str-row" data-pure-only><span>显示页脚</span><input type="checkbox" class="str-switch" data-bool="pureShowFooter"></label>
             </div>
           </div>
 
@@ -197,11 +199,12 @@ const readerPanel = (() => {
       togglePill.classList.toggle('is-on', Boolean(prefs.enabled));
     }
 
+    const curFlip = isPure ? prefs.pureFlipMode : prefs.themeFlipMode;
     root.querySelectorAll('[data-vmode]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
     });
     root.querySelectorAll('[data-flip]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.flip === prefs.flipMode);
+      b.classList.toggle('is-active', b.dataset.flip === curFlip);
     });
     root.querySelectorAll('[data-tcmode]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.tcmode === prefs.toolCallMode);
@@ -209,12 +212,14 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-align]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
     });
-    root.querySelectorAll('[data-ptheme]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.ptheme === prefs.panelTheme);
-    });
 
     root.querySelectorAll('[data-bool]').forEach((cb) => {
       cb.checked = Boolean(prefs[cb.dataset.bool]);
+    });
+    root.querySelectorAll('[data-mode-bool]').forEach((cb) => {
+      const k = cb.dataset.modeBool;
+      if (k === 'swipe') cb.checked = Boolean(isPure ? prefs.pureSwipeEnabled : prefs.themeSwipeEnabled);
+      else if (k === 'tap') cb.checked = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
     });
 
     const pageTabBtn = root.querySelector('[data-tab="page"]');
@@ -229,6 +234,9 @@ const readerPanel = (() => {
 
     root.querySelectorAll('[data-theme-only]').forEach((row) => {
       row.style.display = !isPure ? 'flex' : 'none';
+    });
+    root.querySelectorAll('[data-pure-only]').forEach((row) => {
+      row.style.display = isPure ? 'flex' : 'none';
     });
 
     const eff = store.getEffectivePureColors();
@@ -299,7 +307,8 @@ const readerPanel = (() => {
 
       const fBtn = e.target.closest('[data-flip]');
       if (fBtn) {
-        store.update({ flipMode: fBtn.dataset.flip });
+        const isPure = store.get().visualMode === 'pure';
+        store.update(isPure ? { pureFlipMode: fBtn.dataset.flip } : { themeFlipMode: fBtn.dataset.flip });
         return;
       }
 
@@ -388,6 +397,16 @@ const readerPanel = (() => {
       const target = e.target;
       if (target.matches('[data-bool]')) {
         store.update({ [target.dataset.bool]: target.checked });
+        return;
+      }
+      if (target.matches('[data-mode-bool]')) {
+        const isPure = store.get().visualMode === 'pure';
+        const k = target.dataset.modeBool;
+        if (k === 'swipe') {
+          store.update(isPure ? { pureSwipeEnabled: target.checked } : { themeSwipeEnabled: target.checked });
+        } else if (k === 'tap') {
+          store.update(isPure ? { pureTapFlipEnabled: target.checked } : { themeTapFlipEnabled: target.checked });
+        }
         return;
       }
       if (target.matches('[data-text]')) {

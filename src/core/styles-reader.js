@@ -116,10 +116,6 @@ body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
 }
 
 body.str-reading.str-mode-theme.str-scroll-mode #chat {
-  position: relative !important;
-  display: block !important;
-  height: 100% !important;
-  max-height: 100% !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   column-count: auto !important;
@@ -129,8 +125,6 @@ body.str-reading.str-mode-theme.str-scroll-mode #chat {
   touch-action: pan-y !important;
 }
 body.str-reading.str-mode-theme.str-scroll-mode #chat > [data-str-active="1"] {
-  height: auto !important;
-  max-height: none !important;
   touch-action: pan-y !important;
 }
 
@@ -297,6 +291,14 @@ body.str-reading.str-mode-pure .str-head-btn-clone {
   font-size: 13px !important;
 }
 body.str-reading.str-mode-pure .str-head-btn[hidden] {
+  display: none !important;
+}
+body.str-reading.str-mode-pure.str-hide-header #chat > #str-header,
+body.str-reading.str-mode-pure.str-hide-header .str-chat-clone > .str-header-clone {
+  display: none !important;
+}
+body.str-reading.str-mode-pure.str-hide-footer #chat > #str-footer,
+body.str-reading.str-mode-pure.str-hide-footer .str-chat-clone > .str-footer-clone {
   display: none !important;
 }
 

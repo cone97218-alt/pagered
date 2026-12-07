@@ -69,19 +69,28 @@ const TOOL_CALL_MODES = [
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
-  flipMode: 'cover',   // 'cover' | 'slide' | 'fade' | 'vertical' | 'scroll' | 'none'
-  swipeEnabled: true,
-  tapFlipEnabled: true,
+  // Theme-Preserving Mode independent settings
+  themeFlipMode: 'slide',
+  themeSwipeEnabled: true,
+  themeTapFlipEnabled: true,
   themeFullscreen: false,
-  showPageBadge: true,
+  themeShowBadge: true,
+  // Pure Book Mode independent settings
+  pureFlipMode: 'curl',
+  pureSwipeEnabled: true,
+  pureTapFlipEnabled: true,
+  pureShowHeader: true,
+  pureShowFooter: true,
+  // Shared reading behavior
   autoRestorePos: true,
   autoFollowNew: true,
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,
-  panelTheme: 'auto', // 'auto' | 'light' | 'dark'
+  panelTheme: 'auto',
+  // Anti-lag independent switches
   hibernateIframes: true,
-  cleanBlur: true,
+  cleanBlur: false,
   lazyRender: true,
   // Pure book mode visual settings
   purePaper: '#f3efe6',

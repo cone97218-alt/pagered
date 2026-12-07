@@ -60,7 +60,8 @@ const store = (() => {
       if (raw[k] !== undefined) out[k] = raw[k];
     }
     if (out.visualMode !== 'theme' && out.visualMode !== 'pure') out.visualMode = 'theme';
-    if (!FLIP_MODES.some((m) => m.id === out.flipMode)) out.flipMode = 'cover';
+    if (!FLIP_MODES.some((m) => m.id === out.themeFlipMode)) out.themeFlipMode = 'slide';
+    if (!FLIP_MODES.some((m) => m.id === out.pureFlipMode)) out.pureFlipMode = 'curl';
     if (!ALIGN_MODES.some((m) => m.id === out.pureAlign)) out.pureAlign = 'justify';
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
