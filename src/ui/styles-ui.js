@@ -492,7 +492,8 @@ function buildUiCss() {
   cursor: pointer;
 }
 
-.str-text-input {
+.str-text-input,
+.str-select {
   width: 100% !important;
   padding: 7px 10px !important;
   border-radius: 10px !important;
@@ -502,6 +503,60 @@ function buildUiCss() {
   font-size: 12px !important;
   outline: none !important;
   box-shadow: none !important;
+}
+.str-select {
+  width: auto !important;
+  min-width: 112px;
+  max-width: 170px;
+  padding: 5px 8px !important;
+}
+.str-font-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.str-font-bar .str-select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+.str-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-fg2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  flex-shrink: 0;
+  padding: 0;
+}
+.str-mini-btn.is-danger {
+  color: var(--str-ui-danger);
+}
+.str-textarea {
+  width: 100% !important;
+  min-height: 84px;
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--str-ui-border) !important;
+  background: var(--str-ui-subtle) !important;
+  color: var(--str-ui-fg) !important;
+  font-size: 12px !important;
+  font-family: ui-monospace, Menlo, monospace !important;
+  resize: vertical;
+  outline: none !important;
+}
+.str-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .str-ghost-btn {

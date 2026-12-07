@@ -130,6 +130,7 @@ const pageAnimator = (() => {
       applyTarget,
       rollback,
       interactive,
+      initialGrabY = 0.5,
       onDone,
     } = opts;
 
@@ -202,10 +203,120 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // === Pure Book Mode: minimal 1-layer GPU snapshot, removed immediately on finish ===
+    // === Pure Book Mode: Readest WebGL 3D curl (auto-falls back to 2D fold on complex cards) ===
     const w = sheldEl.clientWidth || host.innerWidth || 375;
     const h = sheldEl.clientHeight || host.innerHeight || 720;
 
+    if (mode === 'curl') {
+      const dpr = Math.max(1, Math.min(3, host.devicePixelRatio || 1));
+      const cap0 = curlGL.capturePage(0, chatEl, beforeMes, headerEl, footerEl, w, h, dpr);
+      const glObj = cap0 ? curlGL.ensureContext(sheldEl, w, h, dpr) : null;
+      if (glObj && cap0) {
+        curlGL.uploadTex(glObj, 0, cap0);
+        const prefs = store.get();
+        const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
+        const rgb = curlGL.hexToRgb01(wp?.palette?.mid || prefs.purePaper);
+        glObj.gl.uniform3f(glObj.uPaper, rgb[0], rgb[1], rgb[2]);
+
+        applyTarget();
+
+        let returning = false;
+        let okGL = true;
+        if (dir < 0) {
+          const targetMes = readerEngine.getActiveMessage();
+          const cap1 = curlGL.capturePage(1, chatEl, targetMes, headerEl, footerEl, w, h, dpr);
+          if (cap1) {
+            curlGL.uploadTex(glObj, 1, cap1);
+            returning = true;
+          } else {
+            okGL = false;
+          }
+        }
+
+        if (okGL) {
+          doc.body.classList.add('str-turning');
+          glObj.layer.style.display = 'block';
+          let grabY = Math.max(0.15, Math.min(0.85, initialGrabY));
+          let rafId = 0;
+          const easeSoft = (t) => 1 - Math.pow(1 - t, 2.5);
+          const easeTap = (t) => 0.45 * (0.5 - 0.5 * Math.cos(Math.PI * t)) + 0.55 * (1 - Math.pow(1 - t, 2.5));
+
+          const paintGL = (val, gy = grabY) => {
+            grabY = Math.max(0.15, Math.min(0.85, gy));
+            curlGL.draw(glObj, Math.max(0, Math.min(1, val)), grabY, returning);
+          };
+
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback,
+            onDone,
+            cancel: () => {
+              if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; }
+              glObj.layer.style.display = 'none';
+            },
+            dragTo: paintGL,
+            finish: null,
+          };
+
+          const cleanupGL = () => {
+            cur.cancel();
+            resetChatTransform(chatEl);
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          };
+
+          activeTurn = cur;
+          paintGL(0, grabY);
+
+          if (interactive) {
+            cur.finish = (from, commit, velocity = 0) => {
+              const startVal = Math.max(0, Math.min(1, from));
+              const endVal = commit ? 1 : 0;
+              const span = endVal - startVal;
+              if (Math.abs(span) < 0.002) {
+                if (!commit) cur.rollback?.();
+                cur.rollback = null;
+                cleanupGL();
+                return;
+              }
+              const trim = 1 - Math.min(0.24, Math.max(0, velocity - 0.35) * 0.12);
+              const dur = Math.max(220, Math.round((200 + 260 * Math.abs(span)) * trim));
+              let t0 = 0;
+              const step = (now) => {
+                if (!t0) t0 = now;
+                const t = Math.min(1, (now - t0) / dur);
+                paintGL(startVal + span * easeSoft(t), grabY);
+                if (t < 1) rafId = host.requestAnimationFrame(step);
+                else {
+                  if (!commit) cur.rollback?.();
+                  cur.rollback = null;
+                  cleanupGL();
+                }
+              };
+              rafId = host.requestAnimationFrame(step);
+            };
+          } else {
+            const dur = 420;
+            let t0 = 0;
+            const step = (now) => {
+              if (!t0) t0 = now;
+              const t = Math.min(1, (now - t0) / dur);
+              paintGL(easeTap(t), grabY);
+              if (t < 1) rafId = host.requestAnimationFrame(step);
+              else {
+                cur.rollback = null;
+                cleanupGL();
+              }
+            };
+            rafId = host.requestAnimationFrame(step);
+          }
+          return cur;
+        }
+      }
+    }
+
+    // === Pure Book Mode: minimal 1-layer GPU snapshot, removed immediately on finish ===
     const layer = doc.createElement('div');
     layer.className = 'str-turn-layer';
     const leaf = doc.createElement('div');

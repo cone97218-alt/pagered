@@ -65,16 +65,33 @@ const readerPanel = (() => {
           <!-- Tab 2A: 排版（保留美化模式专属独立排版与避刘海留白） -->
           <div class="str-pane" data-pane="typo">
             <div class="str-card">
+              <div class="str-sec-label" style="margin:0;">正文字体</div>
+              <div class="str-font-bar">
+                <select class="str-select" data-font-select="theme"></select>
+                <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
+                <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
+                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+            <div class="str-card">
               <div class="str-row"><span>顶部留白</span><div class="str-stepper"><button type="button" data-step="themePadTop" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadTop"></span><button type="button" data-step="themePadTop" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>底部留白</span><div class="str-stepper"><button type="button" data-step="themePadBottom" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadBottom"></span><button type="button" data-step="themePadBottom" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>左边距</span><div class="str-stepper"><button type="button" data-step="themePadLeft" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadLeft"></span><button type="button" data-step="themePadLeft" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>右边距</span><div class="str-stepper"><button type="button" data-step="themePadRight" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadRight"></span><button type="button" data-step="themePadRight" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>状态缩放</span><div class="str-stepper"><button type="button" data-step="statusScale" data-d="-0.05"><i class="fa-solid fa-minus"></i></button><span data-val="statusScale"></span><button type="button" data-step="statusScale" data-d="0.05"><i class="fa-solid fa-plus"></i></button></div></div>
             </div>
             <div class="str-card">
               <label class="str-row"><span>覆盖排版</span><input type="checkbox" class="str-switch" data-bool="themeCustomTypo"></label>
               <div class="str-row" data-theme-typo-item><span>字号</span><div class="str-stepper"><button type="button" data-step="themeFontSize" data-d="-1"><i class="fa-solid fa-minus"></i></button><span data-val="themeFontSize"></span><button type="button" data-step="themeFontSize" data-d="1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row" data-theme-typo-item><span>行高</span><div class="str-stepper"><button type="button" data-step="themeLineHeight" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="themeLineHeight"></span><button type="button" data-step="themeLineHeight" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row" data-theme-typo-item><span>段距</span><div class="str-stepper"><button type="button" data-step="themeParaGap" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="themeParaGap"></span><button type="button" data-step="themeParaGap" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row" data-theme-typo-item><span>字间距</span><div class="str-stepper"><button type="button" data-step="themeLetterSpacing" data-d="-0.2"><i class="fa-solid fa-minus"></i></button><span data-val="themeLetterSpacing"></span><button type="button" data-step="themeLetterSpacing" data-d="0.2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row" data-theme-typo-item>
+                <span>字重</span>
+                <div class="str-inline-seg">
+                  ${FONT_WEIGHTS.map((w) => `<button type="button" data-tweight="${w.id}">${w.label}</button>`).join('')}
+                </div>
+              </div>
               <div class="str-row" data-theme-typo-item>
                 <span>对齐方式</span>
                 <div class="str-inline-seg">
@@ -105,11 +122,29 @@ const readerPanel = (() => {
               <input type="file" data-bg-file accept="image/png,image/jpeg,image/webp,image/avif" style="display:none;">
             </div>
             <div class="str-card">
+              <div class="str-sec-label" style="margin:0;">正文字体</div>
+              <div class="str-font-bar">
+                <select class="str-select" data-font-select="pure"></select>
+                <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
+                <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
+                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
+              </div>
+              <input type="file" data-font-file accept=".ttf,.otf,.woff,.woff2" style="display:none;">
+            </div>
+            <div class="str-card">
               <div class="str-row"><span>字号</span><div class="str-stepper"><button type="button" data-step="pureFontSize" data-d="-1"><i class="fa-solid fa-minus"></i></button><span data-val="pureFontSize"></span><button type="button" data-step="pureFontSize" data-d="1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>行高</span><div class="str-stepper"><button type="button" data-step="pureLineHeight" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureLineHeight"></span><button type="button" data-step="pureLineHeight" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>段距</span><div class="str-stepper"><button type="button" data-step="pureParaGap" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureParaGap"></span><button type="button" data-step="pureParaGap" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>字间距</span><div class="str-stepper"><button type="button" data-step="pureLetterSpacing" data-d="-0.2"><i class="fa-solid fa-minus"></i></button><span data-val="pureLetterSpacing"></span><button type="button" data-step="pureLetterSpacing" data-d="0.2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row">
+                <span>字重</span>
+                <div class="str-inline-seg">
+                  ${FONT_WEIGHTS.map((w) => `<button type="button" data-pweight="${w.id}">${w.label}</button>`).join('')}
+                </div>
+              </div>
               <div class="str-row"><span>左右留白</span><div class="str-stepper"><button type="button" data-step="purePadX" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadX"></span><button type="button" data-step="purePadX" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>上下留白</span><div class="str-stepper"><button type="button" data-step="purePadY" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadY"></span><button type="button" data-step="purePadY" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>状态缩放</span><div class="str-stepper"><button type="button" data-step="statusScale" data-d="-0.05"><i class="fa-solid fa-minus"></i></button><span data-val="statusScale"></span><button type="button" data-step="statusScale" data-d="0.05"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row">
                 <span>对齐方式</span>
                 <div class="str-inline-seg">
@@ -257,8 +292,22 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-talign]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.talign === prefs.themeAlign);
     });
+    root.querySelectorAll('[data-pweight]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.pweight === prefs.pureFontWeight);
+    });
+    root.querySelectorAll('[data-tweight]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.tweight === prefs.themeFontWeight);
+    });
     root.querySelectorAll('[data-bstyle]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
+    });
+
+    const fontOpts = fontManager.getFontOptions();
+    root.querySelectorAll('[data-font-select]').forEach((sel) => {
+      const targetVal = sel.dataset.fontSelect === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+      const html = fontOpts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+      if (sel.innerHTML !== html) sel.innerHTML = html;
+      sel.value = targetVal || 'inherit';
     });
 
     root.querySelectorAll('[data-bool]').forEach((cb) => {
@@ -317,15 +366,18 @@ const readerPanel = (() => {
       pureFontSize: `${prefs.pureFontSize}px`,
       pureLineHeight: Number(prefs.pureLineHeight).toFixed(1),
       pureParaGap: `${Number(prefs.pureParaGap).toFixed(1)}em`,
+      pureLetterSpacing: `${Number(prefs.pureLetterSpacing).toFixed(1)}px`,
       purePadX: `${prefs.purePadX}px`,
       purePadY: `${prefs.purePadY}px`,
       themeFontSize: `${prefs.themeFontSize}px`,
       themeLineHeight: Number(prefs.themeLineHeight).toFixed(1),
       themeParaGap: `${Number(prefs.themeParaGap).toFixed(1)}em`,
+      themeLetterSpacing: `${Number(prefs.themeLetterSpacing).toFixed(1)}px`,
       themePadTop: `${prefs.themePadTop}px`,
       themePadBottom: `${prefs.themePadBottom}px`,
       themePadLeft: `${prefs.themePadLeft}px`,
       themePadRight: `${prefs.themePadRight}px`,
+      statusScale: `${Math.round(Number(prefs.statusScale) * 100)}%`,
     };
     root.querySelectorAll('[data-val]').forEach((el) => {
       el.textContent = valMap[el.dataset.val] || '';
@@ -393,6 +445,18 @@ const readerPanel = (() => {
         return;
       }
 
+      const pwBtn = e.target.closest('[data-pweight]');
+      if (pwBtn) {
+        store.update({ pureFontWeight: pwBtn.dataset.pweight });
+        return;
+      }
+
+      const twBtn = e.target.closest('[data-tweight]');
+      if (twBtn) {
+        store.update({ themeFontWeight: twBtn.dataset.tweight });
+        return;
+      }
+
       const bsBtn = e.target.closest('[data-bstyle]');
       if (bsBtn) {
         store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
@@ -424,7 +488,7 @@ const readerPanel = (() => {
         const key = stepBtn.dataset.step;
         const delta = Number(stepBtn.dataset.d);
         const cur = Number(store.get()[key]) || 0;
-        const next = Math.round((cur + delta) * 10) / 10;
+        const next = Math.round((cur + delta) * 100) / 100;
         store.update({ [key]: next });
         return;
       }
@@ -442,6 +506,35 @@ const readerPanel = (() => {
         store.update({ enabled: !store.get().enabled });
       } else if (act === 'reload') {
         hotReload.checkAndReload({ manual: true });
+      } else if (act === 'font-file') {
+        root.querySelector('[data-font-file]')?.click();
+      } else if (act === 'font-url') {
+        const res = await readerModals.openFontImport();
+        if (res && res.raw) {
+          try {
+            const name = await fontManager.importSnippet(res.raw, res.name, res.family);
+            notify('success', `已导入字体 ${name}`);
+          } catch (err) {
+            notify('error', err?.message || '字体导入失败');
+          }
+        }
+      } else if (act === 'font-del') {
+        const prefs = store.get();
+        const curFam = prefs.visualMode === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+        if (!curFam || curFam === 'inherit' || BUILTIN_FONTS[curFam]) {
+          notify('warning', '默认与内置字体不可删除');
+          return;
+        }
+        const ok = await readerModals.openConfirm({
+          title: '删除字体',
+          message: `确定删除自定义字体 ${curFam} 吗？`,
+          confirmText: '删除',
+          danger: true,
+        });
+        if (ok) {
+          await fontManager.removeFont(curFam);
+          notify('success', '已删除字体');
+        }
       } else if (act === 'reset-theme-typo') {
         store.update({
           themeCustomTypo: DEFAULT_PREFS.themeCustomTypo,
@@ -487,6 +580,23 @@ const readerPanel = (() => {
 
     root.addEventListener('change', async (e) => {
       const target = e.target;
+      if (target.matches('[data-font-select]')) {
+        const isPure = target.dataset.fontSelect === 'pure';
+        store.update(isPure ? { pureFontFamily: target.value } : { themeFontFamily: target.value });
+        return;
+      }
+      if (target.matches('[data-font-file]')) {
+        const file = target.files?.[0];
+        target.value = '';
+        if (!file) return;
+        try {
+          const name = await fontManager.importFile(file);
+          notify('success', `已导入字体 ${name}`);
+        } catch (err) {
+          notify('error', err?.message || '字体导入失败');
+        }
+        return;
+      }
       if (target.matches('[data-bool]')) {
         store.update({ [target.dataset.bool]: target.checked });
         return;

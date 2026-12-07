@@ -27,7 +27,41 @@ const readerEngine = (() => {
 
   const wordCountCache = new WeakMap();
   const scrollBoundSet = new WeakSet();
+  const wrappedSigCache = new WeakMap();
   const changeListeners = new Set();
+
+  function classifyMessageBlocks(mes) {
+    const mt = getMesText(mes);
+    if (!mt) return;
+    const sig = `${mt.childElementCount}:${mt.textContent?.length || 0}`;
+    if (wrappedSigCache.get(mes) === sig) return;
+    wrappedSigCache.set(mes, sig);
+
+    mt.querySelectorAll('details').forEach((det) => {
+      det.classList.toggle('str-rich-details', Boolean(det.querySelector('iframe, table, svg, canvas, style, img, input, button')));
+    });
+
+    for (const child of mt.children) {
+      if (!child || ['P', 'DETAILS', 'STYLE', 'SCRIPT', 'HR', 'BR', 'IFRAME', 'PRE'].includes(child.tagName)) continue;
+      const pCount = child.querySelectorAll('p').length;
+      const textLen = (child.textContent || '').replace(/\s+/g, '').length;
+      if ((pCount >= 2 && textLen > 160) || textLen > 260) {
+        child.classList.remove('str-status-card');
+        continue;
+      }
+      const isCard = Boolean(child.querySelector('input[type="checkbox"], input[type="radio"], button, [onclick]'))
+        || (Boolean(child.querySelector('table, svg, canvas, iframe')) && pCount <= 1);
+      child.classList.toggle('str-status-card', isCard);
+    }
+
+    mt.querySelectorAll('div, section, article, blockquote').forEach((el) => {
+      if (el.classList.contains('str-flow-break') || el.classList.contains('str-status-card') || el.closest('details')) return;
+      if (el.querySelector('iframe, table, svg, canvas, style, input, button, details')) return;
+      if (el.querySelector('p') && el.offsetHeight > 140) {
+        el.classList.add('str-flow-break');
+      }
+    });
+  }
 
   let headerEl = null;
   let headingEl = null;
@@ -303,8 +337,13 @@ const readerEngine = (() => {
     body.classList.toggle('str-mode-theme', isEnabled && !pure);
     body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
     body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
+    const pureFontStack = fontManager.buildFontStack(prefs.pureFontFamily);
+    const themeFontStack = fontManager.buildFontStack(prefs.themeFontFamily);
+
     body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-theme-typo', isEnabled && !pure && Boolean(prefs.themeCustomTypo));
+    body.classList.toggle('str-theme-font', isEnabled && !pure && Boolean(themeFontStack));
+    body.classList.toggle('str-pure-font', isEnabled && pure && Boolean(pureFontStack));
     body.classList.toggle('str-theme-pad-x', isEnabled && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
     body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
@@ -324,20 +363,31 @@ const readerEngine = (() => {
     s.setProperty('--str-font-size', `${prefs.pureFontSize}px`);
     s.setProperty('--str-line-height', String(prefs.pureLineHeight));
     s.setProperty('--str-para-gap', `${prefs.pureParaGap}em`);
+    s.setProperty('--str-letter-spacing', `${prefs.pureLetterSpacing}px`);
+    s.setProperty('--str-font-weight', prefs.pureFontWeight || 'normal');
     s.setProperty('--str-text-indent', prefs.pureIndent ? '2em' : '0em');
     s.setProperty('--str-text-align', prefs.pureAlign);
     s.setProperty('--str-pad-x', `${prefs.purePadX}px`);
     s.setProperty('--str-pad-y', `${prefs.purePadY}px`);
+    s.setProperty('--str-status-scale', String(prefs.statusScale));
+    if (pureFontStack) s.setProperty('--str-pure-font-family', pureFontStack);
+    else s.removeProperty('--str-pure-font-family');
     // Theme-mode independent typography & safe padding vars
     s.setProperty('--str-t-font-size', `${prefs.themeFontSize}px`);
     s.setProperty('--str-t-line-height', String(prefs.themeLineHeight));
     s.setProperty('--str-t-para-gap', `${prefs.themeParaGap}em`);
+    s.setProperty('--str-t-letter-spacing', `${prefs.themeLetterSpacing}px`);
+    s.setProperty('--str-t-font-weight', prefs.themeFontWeight || 'normal');
     s.setProperty('--str-t-indent', prefs.themeIndent ? '2em' : '0em');
     s.setProperty('--str-t-align', prefs.themeAlign);
     s.setProperty('--str-t-pad-top', `${prefs.themePadTop}px`);
     s.setProperty('--str-t-pad-bot', `${prefs.themePadBottom}px`);
     s.setProperty('--str-t-pad-l', `${prefs.themePadLeft}px`);
     s.setProperty('--str-t-pad-r', `${prefs.themePadRight}px`);
+    if (themeFontStack) s.setProperty('--str-t-font-family', themeFontStack);
+    else s.removeProperty('--str-t-font-family');
+
+    fontManager.applyActiveFont().catch(() => {});
 
     const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
     if (wp && wp.url) s.setProperty('--str-bg-img', `url("${wp.url}")`);
@@ -483,6 +533,7 @@ const readerEngine = (() => {
 
     antilag.wakeMessage(activeMes);
     activeMes.setAttribute('data-str-active', '1');
+    classifyMessageBlocks(activeMes);
     layout();
 
     if (getActiveFlipMode() === 'scroll') {
@@ -682,7 +733,7 @@ const readerEngine = (() => {
     }
   }
 
-  function turn(dir, interactive = false) {
+  function turn(dir, interactive = false, initialGrabY = 0.5) {
     if (!isEnabled || !chatEl) return null;
     if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
     if (isTopOpen() || isBotOpen()) {
@@ -773,6 +824,7 @@ const readerEngine = (() => {
       applyTarget,
       rollback,
       interactive,
+      initialGrabY,
       onDone: () => {
         saveCurrentProgress();
         if (pendingSync) {
@@ -901,7 +953,7 @@ const readerEngine = (() => {
     let el = target;
     while (el && el !== chatEl) {
       if (el.classList?.contains('mes_text') || el.classList?.contains('mes_block')) break;
-      if (el.matches?.('pre, details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
+      if (el.matches?.('pre, details[open], .str-status-card, .str-rich-details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
         const oy = host.getComputedStyle(el).overflowY;
         if (oy === 'auto' || oy === 'scroll') return true;
       }
@@ -955,6 +1007,8 @@ const readerEngine = (() => {
       const dy = e.clientY - drag.y;
       const primary = drag.vertical ? dy : dx;
       const cross = drag.vertical ? dx : dy;
+      const hSpan = Math.max(200, chatEl.clientHeight || host.innerHeight || 600);
+      drag.grabY = Math.max(0.15, Math.min(0.85, 0.5 + dy / hSpan));
 
       if (!drag.dir) {
         if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
@@ -966,7 +1020,7 @@ const readerEngine = (() => {
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
         try { chatEl.setPointerCapture(e.pointerId); } catch {}
         if (getActiveFlipMode() !== 'none') {
-          const handle = turn(drag.dir, true);
+          const handle = turn(drag.dir, true, drag.grabY);
           if (!handle || !handle.dragTo) {
             drag = null;
             return;
@@ -985,7 +1039,7 @@ const readerEngine = (() => {
       }
       drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
       if (drag.turnHandle) {
-        drag.turnHandle.dragTo?.(drag.val);
+        drag.turnHandle.dragTo?.(drag.val, drag.grabY);
       }
     });
 

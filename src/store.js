@@ -74,16 +74,24 @@ const store = (() => {
     out.pureFontSize = Math.min(32, Math.max(12, Number(out.pureFontSize) || 17));
     out.pureLineHeight = Math.min(2.6, Math.max(1.2, Number(out.pureLineHeight) || 1.85));
     out.pureParaGap = Math.min(2.4, Math.max(0, Number(out.pureParaGap) ?? 0.9));
+    out.pureLetterSpacing = Math.min(6, Math.max(-1, Number(out.pureLetterSpacing) || 0));
+    if (!FONT_WEIGHTS.some((w) => w.id === out.pureFontWeight)) out.pureFontWeight = 'normal';
     out.purePadX = Math.min(64, Math.max(8, Number(out.purePadX) || 22));
     out.purePadY = Math.min(64, Math.max(0, Number(out.purePadY) ?? 12));
 
     out.themeFontSize = Math.min(32, Math.max(12, Number(out.themeFontSize) || 16));
     out.themeLineHeight = Math.min(2.6, Math.max(1.2, Number(out.themeLineHeight) || 1.7));
     out.themeParaGap = Math.min(2.4, Math.max(0, Number(out.themeParaGap) ?? 0.6));
+    out.themeLetterSpacing = Math.min(6, Math.max(-1, Number(out.themeLetterSpacing) || 0));
+    if (!FONT_WEIGHTS.some((w) => w.id === out.themeFontWeight)) out.themeFontWeight = 'normal';
     out.themePadTop = Math.min(120, Math.max(0, Number(out.themePadTop) ?? 44));
     out.themePadBottom = Math.min(120, Math.max(0, Number(out.themePadBottom) ?? 16));
     out.themePadLeft = Math.min(48, Math.max(-24, Number(out.themePadLeft) || 0));
     out.themePadRight = Math.min(48, Math.max(-24, Number(out.themePadRight) || 0));
+    out.statusScale = Math.min(1, Math.max(0.35, Number(out.statusScale) || 1));
+    if (!out.customFonts || typeof out.customFonts !== 'object' || Array.isArray(out.customFonts)) {
+      out.customFonts = {};
+    }
 
     if (!out.pureBgColors || typeof out.pureBgColors !== 'object' || Array.isArray(out.pureBgColors)) {
       out.pureBgColors = {};

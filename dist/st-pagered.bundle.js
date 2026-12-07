@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 0d2f5abb | 2026-12-07T08:38:14.851Z
+// ST-PageRed Bundle | build e66f0666 | 2026-12-07T08:51:15.778Z
 (function () {
   'use strict';
-  const BUILD_HASH = '0d2f5abb';
+  const BUILD_HASH = 'e66f0666';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -79,6 +79,24 @@ const TOOL_CALL_MODES = [
   { id: 'normal', label: '正常显示' },
 ];
 
+const FONT_DB_NAME = 'st_pagered_fonts';
+const FONT_DB_STORE = 'fonts';
+const STYLE_FONT_ID = 'str-font-style';
+const LINK_FONT_ID = 'str-font-link';
+
+const BUILTIN_FONTS = {
+  'Huiwen-mincho': { name: '汇文明朝', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
+  'Noto Serif CJK': { name: '思源宋体', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
+};
+
+const FONT_WEIGHTS = [
+  { id: '300', label: '细体' },
+  { id: 'normal', label: '常规' },
+  { id: '500', label: '中等' },
+  { id: '600', label: '半粗' },
+  { id: 'bold', label: '粗体' },
+];
+
 const BADGE_STYLES = [
   { id: 'pill', label: '胶囊' },
   { id: 'minimal', label: '极简' },
@@ -100,6 +118,9 @@ const DEFAULT_PREFS = {
   themeFontSize: 16,
   themeLineHeight: 1.7,
   themeParaGap: 0.6,
+  themeLetterSpacing: 0,
+  themeFontWeight: 'normal',
+  themeFontFamily: 'inherit',
   themeIndent: false,
   themeAlign: 'left',
   themePadTop: 44,
@@ -113,6 +134,8 @@ const DEFAULT_PREFS = {
   pureShowHeader: true,
   pureShowFooter: true,
   // Shared reading behavior
+  statusScale: 1,
+  customFonts: {},
   autoRestorePos: true,
   autoFollowNew: true,
   toolCallMode: 'skip',
@@ -133,6 +156,9 @@ const DEFAULT_PREFS = {
   pureFontSize: 17,
   pureLineHeight: 1.85,
   pureParaGap: 0.9,
+  pureLetterSpacing: 0.4,
+  pureFontWeight: 'normal',
+  pureFontFamily: 'inherit',
   pureIndent: false,
   pureAlign: 'justify',
   purePadX: 22,
@@ -390,16 +416,24 @@ const store = (() => {
     out.pureFontSize = Math.min(32, Math.max(12, Number(out.pureFontSize) || 17));
     out.pureLineHeight = Math.min(2.6, Math.max(1.2, Number(out.pureLineHeight) || 1.85));
     out.pureParaGap = Math.min(2.4, Math.max(0, Number(out.pureParaGap) ?? 0.9));
+    out.pureLetterSpacing = Math.min(6, Math.max(-1, Number(out.pureLetterSpacing) || 0));
+    if (!FONT_WEIGHTS.some((w) => w.id === out.pureFontWeight)) out.pureFontWeight = 'normal';
     out.purePadX = Math.min(64, Math.max(8, Number(out.purePadX) || 22));
     out.purePadY = Math.min(64, Math.max(0, Number(out.purePadY) ?? 12));
 
     out.themeFontSize = Math.min(32, Math.max(12, Number(out.themeFontSize) || 16));
     out.themeLineHeight = Math.min(2.6, Math.max(1.2, Number(out.themeLineHeight) || 1.7));
     out.themeParaGap = Math.min(2.4, Math.max(0, Number(out.themeParaGap) ?? 0.6));
+    out.themeLetterSpacing = Math.min(6, Math.max(-1, Number(out.themeLetterSpacing) || 0));
+    if (!FONT_WEIGHTS.some((w) => w.id === out.themeFontWeight)) out.themeFontWeight = 'normal';
     out.themePadTop = Math.min(120, Math.max(0, Number(out.themePadTop) ?? 44));
     out.themePadBottom = Math.min(120, Math.max(0, Number(out.themePadBottom) ?? 16));
     out.themePadLeft = Math.min(48, Math.max(-24, Number(out.themePadLeft) || 0));
     out.themePadRight = Math.min(48, Math.max(-24, Number(out.themePadRight) || 0));
+    out.statusScale = Math.min(1, Math.max(0.35, Number(out.statusScale) || 1));
+    if (!out.customFonts || typeof out.customFonts !== 'object' || Array.isArray(out.customFonts)) {
+      out.customFonts = {};
+    }
 
     if (!out.pureBgColors || typeof out.pureBgColors !== 'object' || Array.isArray(out.pureBgColors)) {
       out.pureBgColors = {};
@@ -764,6 +798,279 @@ const wallpaperDB = (() => {
   return { loadAll, addFile, removeById, getList, getById };
 })();
 
+// === src/core/font-db.js ===
+// On-demand Font Manager (Builtin ZeoSeven fonts + IndexedDB local fonts + Custom URL/@font-face)
+
+const fontManager = (() => {
+  let dbPromise = null;
+  const activeBlobUrls = new Map();
+
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      try {
+        const idb = host.indexedDB || window.indexedDB;
+        if (!idb) return reject(new Error('IndexedDB unavailable'));
+        const req = idb.open(FONT_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(FONT_DB_STORE)) {
+            req.result.createObjectStore(FONT_DB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    return dbPromise;
+  }
+
+  async function saveLocalFont(id, arrayBuffer, mime = 'font/ttf') {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(FONT_DB_STORE, 'readwrite');
+      tx.objectStore(FONT_DB_STORE).put({ id, data: arrayBuffer, mime, updatedAt: Date.now() });
+      tx.oncomplete = () => {
+        if (activeBlobUrls.has(id)) {
+          try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
+          activeBlobUrls.delete(id);
+        }
+        resolve(true);
+      };
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getLocalFontBlobUrl(id) {
+    if (activeBlobUrls.has(id)) return activeBlobUrls.get(id);
+    try {
+      const db = await openDB();
+      const record = await new Promise((resolve, reject) => {
+        const tx = db.transaction(FONT_DB_STORE, 'readonly');
+        const req = tx.objectStore(FONT_DB_STORE).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      if (!record || !record.data) return null;
+      const blob = record.data instanceof Blob
+        ? record.data
+        : new host.Blob([record.data], { type: record.mime || 'font/ttf' });
+      const url = host.URL.createObjectURL(blob);
+      activeBlobUrls.set(id, url);
+      return url;
+    } catch {
+      return null;
+    }
+  }
+
+  async function deleteLocalFont(id) {
+    if (activeBlobUrls.has(id)) {
+      try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
+      activeBlobUrls.delete(id);
+    }
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(FONT_DB_STORE, 'readwrite');
+        tx.objectStore(FONT_DB_STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+  }
+
+  function parseFontSnippet(raw) {
+    const input = String(raw || '').trim();
+    let url = '';
+    let family = '';
+    let fontFaceCss = '';
+
+    const linkMatch = input.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i);
+    if (linkMatch) url = linkMatch[1].trim();
+
+    if (!url) {
+      const impMatch = input.match(/@import\s+(?:url\(['"]?([^"')]+)['"]?\)|['"]([^'"]+)['"]);?/i);
+      if (impMatch) url = (impMatch[1] || impMatch[2]).trim();
+    }
+    if (!url && /^https?:\/\/\S+$/i.test(input)) url = input;
+
+    const famMatch = input.match(/font-family\s*:\s*([^;}\r\n]+)/i);
+    if (famMatch) family = famMatch[1].split(',')[0].replace(/['"]/g, '').trim();
+
+    if (/@font-face/i.test(input)) {
+      const faces = input.match(/@font-face\s*\{[\s\S]*?\}/gi);
+      if (faces && faces.length) {
+        fontFaceCss = faces.join('\n\n');
+        if (!family) {
+          const sub = fontFaceCss.match(/font-family\s*:\s*([^;}\r\n]+)/i);
+          if (sub) family = sub[1].split(',')[0].replace(/['"]/g, '').trim();
+        }
+      }
+    }
+
+    if (!family && url) {
+      const gMatch = url.match(/[?&]family=([^&:+]+)/i);
+      if (gMatch) family = decodeURIComponent(gMatch[1]).replace(/\+/g, ' ').trim();
+    }
+
+    return { url, family, fontFaceCss };
+  }
+
+  function buildFontStack(familyVal) {
+    if (!familyVal || familyVal === 'inherit') return '';
+    const clean = String(familyVal).replace(/['"]/g, '').trim();
+    const isSerif = /mincho|serif|song|ming|kai|明朝|宋体|楷体/i.test(clean);
+    const fb = isSerif
+      ? '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif'
+      : '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+    return `"${clean}", ${fb}`;
+  }
+
+  function getFontOptions() {
+    const opts = [{ value: 'inherit', label: '系统默认', deletable: false }];
+    Object.values(BUILTIN_FONTS).forEach((f) => {
+      opts.push({ value: f.family, label: f.name, deletable: false });
+    });
+    const custom = store.get().customFonts || {};
+    Object.entries(custom).forEach(([key, data]) => {
+      if (!data || typeof data !== 'object') return;
+      opts.push({
+        value: data.family || key,
+        label: data.name || key,
+        key,
+        deletable: true,
+      });
+    });
+    return opts;
+  }
+
+  async function applyActiveFont() {
+    const prefs = store.get();
+    const activeFamily = prefs.visualMode === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+    const custom = prefs.customFonts || {};
+
+    let remoteUrl = '';
+    let inlineCss = '';
+
+    if (activeFamily && activeFamily !== 'inherit') {
+      if (BUILTIN_FONTS[activeFamily]) {
+        remoteUrl = BUILTIN_FONTS[activeFamily].url;
+      } else {
+        const entry = Object.entries(custom).find(([k, v]) => k === activeFamily || v?.family === activeFamily);
+        if (entry) {
+          const [key, data] = entry;
+          if (data.storage === 'idb') {
+            const blobUrl = await getLocalFontBlobUrl(key);
+            if (blobUrl) {
+              const ext = (data.ext || 'ttf').toLowerCase();
+              const fmt = ext === 'woff2' ? 'woff2' : (ext === 'woff' ? 'woff' : (ext === 'otf' ? 'opentype' : 'truetype'));
+              inlineCss = `@font-face {\n  font-family: "${data.family || key}";\n  src: url("${blobUrl}") format("${fmt}");\n  font-display: swap;\n}`;
+            }
+          } else if (data.url) {
+            remoteUrl = data.url;
+          } else if (data.css) {
+            inlineCss = data.css;
+          }
+        }
+      }
+    }
+
+    if (lifecycle.disposed) return;
+
+    let linkEl = doc.getElementById(LINK_FONT_ID);
+    if (remoteUrl) {
+      if (!linkEl) {
+        linkEl = doc.createElement('link');
+        linkEl.id = LINK_FONT_ID;
+        linkEl.rel = 'stylesheet';
+        (doc.head || doc.documentElement).appendChild(linkEl);
+      }
+      if (linkEl.getAttribute('href') !== remoteUrl) linkEl.href = remoteUrl;
+    } else if (linkEl) {
+      linkEl.remove();
+    }
+
+    trackStyle(STYLE_FONT_ID, inlineCss);
+  }
+
+  async function importFile(file, displayName) {
+    if (file.size > 50 * 1024 * 1024) throw new Error('字体文件不能超过 50MB');
+    const name = String(displayName || file.name.replace(/\.[^/.]+$/, '')).trim();
+    if (!name) throw new Error('请输入字体名称');
+    const ext = (file.name.split('.').pop() || 'ttf').toLowerCase();
+    const mimeMap = { ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
+    const buf = await file.arrayBuffer();
+    await saveLocalFont(name, buf, mimeMap[ext] || 'font/ttf');
+
+    const nextFonts = Object.assign({}, store.get().customFonts, {
+      [name]: { name, family: name, storage: 'idb', ext },
+    });
+    const isPure = store.get().visualMode === 'pure';
+    store.update(Object.assign(
+      { customFonts: nextFonts },
+      isPure ? { pureFontFamily: name } : { themeFontFamily: name }
+    ));
+    await applyActiveFont();
+    return name;
+  }
+
+  async function importSnippet(rawCode, displayName, familyName) {
+    const parsed = parseFontSnippet(rawCode);
+    const name = String(displayName || parsed.family || '').trim();
+    const family = String(familyName || parsed.family || name).replace(/['"]/g, '').trim();
+    if (!name || !family) throw new Error('请填写字体名称与字族');
+
+    const entry = {
+      name,
+      family,
+      url: parsed.url || undefined,
+      css: parsed.fontFaceCss || (parsed.url ? '' : String(rawCode).trim()),
+    };
+    const nextFonts = Object.assign({}, store.get().customFonts, { [name]: entry });
+    const isPure = store.get().visualMode === 'pure';
+    store.update(Object.assign(
+      { customFonts: nextFonts },
+      isPure ? { pureFontFamily: family } : { themeFontFamily: family }
+    ));
+    await applyActiveFont();
+    return name;
+  }
+
+  async function removeFont(familyVal) {
+    const custom = Object.assign({}, store.get().customFonts);
+    const found = Object.entries(custom).find(([k, v]) => k === familyVal || v?.family === familyVal);
+    if (!found) return false;
+    const [key, data] = found;
+    if (data?.storage === 'idb') await deleteLocalFont(key);
+    delete custom[key];
+    const patch = { customFonts: custom };
+    if (store.get().pureFontFamily === familyVal || store.get().pureFontFamily === key) patch.pureFontFamily = 'inherit';
+    if (store.get().themeFontFamily === familyVal || store.get().themeFontFamily === key) patch.themeFontFamily = 'inherit';
+    store.update(patch);
+    await applyActiveFont();
+    return true;
+  }
+
+  addCleanup(() => {
+    doc.getElementById(LINK_FONT_ID)?.remove();
+    activeBlobUrls.forEach((url) => {
+      try { host.URL.revokeObjectURL(url); } catch {}
+    });
+    activeBlobUrls.clear();
+  });
+
+  return {
+    getFontOptions,
+    buildFontStack,
+    parseFontSnippet,
+    applyActiveFont,
+    importFile,
+    importSnippet,
+    removeFont,
+  };
+})();
+
 // === src/core/antilag.js ===
 // Lightweight performance guard: iframe hibernation, blur cleanup, and lazy rendering
 
@@ -987,11 +1294,17 @@ body.str-reading #chat > [data-str-active="1"] .mes_text img {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
-body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text pre,
-body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text details[open],
-body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text .markdown-table {
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(details.str-rich-details, .str-status-card, pre, iframe) {
+  zoom: var(--str-status-scale, 1) !important;
   max-width: 100% !important;
-  max-height: calc(var(--str-vp-h, 72dvh) - 16px) !important;
+  box-sizing: border-box !important;
+}
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(details.str-rich-details, .str-status-card) :is(details.str-rich-details, .str-status-card, iframe) {
+  zoom: 1 !important;
+}
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(pre, details.str-rich-details[open], .str-status-card, .markdown-table) {
+  max-width: 100% !important;
+  max-height: calc((var(--str-vp-h, 72dvh) - 16px) / var(--str-status-scale, 1)) !important;
   overflow-y: auto !important;
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch !important;
@@ -1000,6 +1313,12 @@ body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text .
   break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
   box-sizing: border-box !important;
+}
+body.str-reading #chat > [data-str-active="1"] .mes_text .str-flow-break {
+  max-height: none !important;
+  overflow: visible !important;
+  break-inside: auto !important;
+  -webkit-column-break-inside: auto !important;
 }
 body.str-reading #chat > [data-str-active="1"] .mes_text pre {
   white-space: pre-wrap !important;
@@ -1070,13 +1389,26 @@ body.str-reading.str-mode-theme.str-theme-pad-x #chat > [data-str-active="1"] .m
 body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text {
   font-size: var(--str-t-font-size, 16px) !important;
   line-height: var(--str-t-line-height, 1.7) !important;
+  letter-spacing: var(--str-t-letter-spacing, 0px) !important;
+  font-weight: var(--str-t-font-weight, normal) !important;
   text-align: var(--str-t-align, left) !important;
 }
-body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text p {
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text :is(p, div, li, em, a) {
   font-size: inherit !important;
   line-height: inherit !important;
+  letter-spacing: inherit !important;
+  font-weight: var(--str-t-font-weight, normal) !important;
+}
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text :is(strong, b, strong *, b *) {
+  font-weight: bold !important;
+}
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text p {
   margin-bottom: var(--str-t-para-gap, 0.6em) !important;
   text-indent: var(--str-t-indent, 0em) !important;
+}
+body.str-reading.str-mode-theme.str-theme-font #chat > [data-str-active="1"] .mes_text,
+body.str-reading.str-mode-theme.str-theme-font #chat > [data-str-active="1"] .mes_text :is(p, span, div, li, em, strong, a, blockquote) {
+  font-family: var(--str-t-font-family) !important;
 }
 body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
   display: none !important;
@@ -1442,11 +1774,19 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes .mes_block > .me
   will-change: transform;
   font-size: var(--str-font-size, 17px) !important;
   line-height: var(--str-line-height, 1.85) !important;
-  letter-spacing: 0.02em !important;
+  letter-spacing: var(--str-letter-spacing, 0.4px) !important;
+  font-weight: var(--str-font-weight, normal) !important;
   text-align: var(--str-text-align, justify) !important;
   color: var(--str-ink, #322d26) !important;
   text-shadow: none !important;
   overflow-wrap: anywhere !important;
+}
+body.str-reading.str-mode-pure.str-pure-font :is(#chat, .str-chat-clone) .mes .mes_block > .mes_text,
+body.str-reading.str-mode-pure.str-pure-font :is(#chat, .str-chat-clone) .mes .mes_block > .mes_text :is(p, span, div, li, em, strong, a, blockquote) {
+  font-family: var(--str-pure-font-family) !important;
+}
+body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(strong, b, strong *, b *) {
+  font-weight: bold !important;
 }
 
 body.str-reading.str-mode-pure.str-scroll-mode #chat > [data-str-active="1"] .mes_block {
@@ -1702,6 +2042,497 @@ body.str-reading.str-mode-pure.str-turning #chat {
 `;
 }
 
+// === src/core/curl-gl.js ===
+// Readest (eBoox) 64-hinge WebGL 3D Page-Curl Engine + High-DPI Canvas2D Page Capture
+// Automatically falls back to 2D GPU fold on complex cards (iframes/tables/status cards) or missing WebGL.
+
+const curlGL = (() => {
+  const HINGES = 64;
+  const ANGLE = Math.PI / (HINGES + 1);
+  const VS_SRC = `
+attribute vec2 aPos;
+attribute vec3 aSurface;
+attribute float aShade;
+uniform mediump vec2 uPage;
+varying mediump vec2 vUv;
+varying mediump float vShade;
+varying mediump float vHeight;
+void main() {
+  vUv = aPos;
+  vShade = aShade;
+  vHeight = aSurface.z;
+  float depth = 2.0 * aSurface.z / (7.0 * uPage.x);
+  float q = 1.0 - depth;
+  vec2 clip = aSurface.xy / uPage * 2.0 - 1.0;
+  gl_Position = vec4(clip.x, -clip.y + depth, -depth, q);
+}`;
+  const FS_SRC = `
+precision mediump float;
+uniform sampler2D uTex;
+uniform vec3 uPaper;
+uniform mediump vec2 uPage;
+varying mediump vec2 vUv;
+varying mediump float vShade;
+varying mediump float vHeight;
+void main() {
+  vec4 c = texture2D(uTex, vUv);
+  if (!gl_FrontFacing) {
+    c.rgb = mix(c.rgb, uPaper, 0.62);
+  }
+  c.rgb *= (1.0 - vShade * 0.58);
+  if (vHeight > 10.0) {
+    vec2 edge = min(vUv, 1.0 - vUv) * uPage / 2.0;
+    float border = clamp(1.0 - min(edge.x, edge.y), 0.0, 1.0);
+    c.rgb = mix(c.rgb, uPaper * 0.92 + vec3(0.08), 0.35 * border);
+  }
+  gl_FragColor = vec4(c.rgb, 1.0);
+}`;
+
+  let glObj = null;
+  let snapA = null;
+  let snapB = null;
+
+  function buildMesh(width, height, progress, grabY) {
+    const p = Math.max(0, Math.min(1, progress));
+    const bend = 0.7 * width;
+    const slope = (0.2 - 2 * (grabY - 0.5)) * (1 - p);
+    const norm = Math.hypot(1, slope);
+    const nx = 1 / norm;
+    const ny = slope / norm;
+    const fold = width - (width + bend) * p;
+    const step = bend / HINGES / norm;
+    const vertices = [];
+    const dist = (pt) => (pt[0] - fold) * nx + (pt[1] - height / 2) * ny;
+
+    const clip = (poly, edge, above) => {
+      const res = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        const da = dist(a) - edge;
+        const db = dist(b) - edge;
+        const inA = above ? da >= 0 : da <= 0;
+        const inB = above ? db >= 0 : db <= 0;
+        if (inA) res.push(a);
+        if (inA !== inB) {
+          const t = da / (da - db);
+          res.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
+      }
+      return res;
+    };
+
+    const sinHalfA = Math.sin(ANGLE / 2);
+    const emitVert = (pt, deform) => {
+      const sx = pt[0];
+      const sy = pt[1];
+      let px = sx;
+      let py = sy;
+      let z = 0;
+      let shade = 0;
+      const s = dist(pt);
+      if (deform && p > 0 && s > 0) {
+        if (step < 1e-6) {
+          px -= 2 * s * nx;
+          py -= 2 * s * ny;
+        } else {
+          const turns = Math.min(HINGES, Math.floor(s / step + 1e-7));
+          const angle = turns * ANGLE;
+          const sum = (step * Math.sin(angle / 2)) / sinHalfA;
+          const rem = s - turns * step;
+          const halfDiff = (angle - ANGLE) / 2;
+          const bentX = sum * Math.cos(halfDiff) + rem * Math.cos(angle);
+          z = sum * Math.sin(halfDiff) + rem * Math.sin(angle);
+          px -= (s - bentX) * nx;
+          py -= (s - bentX) * ny;
+          const band = Math.min(HINGES, s / step);
+          shade = Math.max(0, 0.25 - Math.abs(0.25 - band / 128));
+        }
+      }
+      vertices.push(sx / width, sy / height, px, py, z, shade);
+    };
+
+    const emit = (poly, deform) => {
+      for (let i = 1; i + 1 < poly.length; i++) {
+        emitVert(poly[0], deform);
+        emitVert(poly[i], deform);
+        emitVert(poly[i + 1], deform);
+      }
+    };
+
+    const rect = [[0, 0], [width, 0], [width, height], [0, height]];
+    if (p === 0) emit(rect, false);
+    else if (p >= 1) return new Float32Array(0);
+    else if (step < 1e-6) emit(rect, true);
+    else {
+      emit(clip(rect, 0, false), true);
+      for (let band = 0; band < HINGES; band++) {
+        emit(clip(clip(rect, band * step, true), (band + 1) * step, false), true);
+      }
+      emit(clip(rect, HINGES * step, true), true);
+    }
+    return new Float32Array(vertices);
+  }
+
+  function hexToRgb01(hex) {
+    const h = normalizeHex(hex) || '#f3efe6';
+    return [
+      parseInt(h.slice(1, 3), 16) / 255,
+      parseInt(h.slice(3, 5), 16) / 255,
+      parseInt(h.slice(5, 7), 16) / 255,
+    ];
+  }
+
+  function dispose() {
+    if (!glObj) return;
+    const g = glObj;
+    glObj = null;
+    try { g.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+    g.layer.remove();
+    snapA = null;
+    snapB = null;
+  }
+
+  function ensureContext(sheldEl, w, h, dpr) {
+    const cw = Math.max(1, Math.round(w * dpr));
+    const ch = Math.max(1, Math.round(h * dpr));
+    if (glObj) {
+      if (glObj.gl.isContextLost()) {
+        dispose();
+      } else {
+        if (glObj.canvas.width !== cw || glObj.canvas.height !== ch) {
+          glObj.canvas.width = cw;
+          glObj.canvas.height = ch;
+          glObj.canvas.style.width = `${w}px`;
+          glObj.canvas.style.height = `${h}px`;
+          glObj.w = w;
+          glObj.h = h;
+          glObj.gl.viewport(0, 0, cw, ch);
+          glObj.gl.uniform2f(glObj.uPage, w, h);
+        }
+        if (!glObj.layer.isConnected) sheldEl.appendChild(glObj.layer);
+        return glObj;
+      }
+    }
+
+    const layer = doc.createElement('div');
+    layer.className = 'str-turn-layer str-gl-layer';
+    layer.style.display = 'none';
+    const canvas = doc.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    canvas.style.cssText = `position:absolute;inset:0;width:${w}px;height:${h}px;pointer-events:none;display:block;`;
+    layer.appendChild(canvas);
+    sheldEl.appendChild(layer);
+
+    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: false });
+    if (!gl) {
+      layer.remove();
+      return null;
+    }
+
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader');
+      return s;
+    };
+
+    let prog;
+    try {
+      prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS_SRC));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS_SRC));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
+    } catch {
+      layer.remove();
+      return null;
+    }
+
+    gl.useProgram(prog);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    [['aPos', 2, 0], ['aSurface', 3, 8], ['aShade', 1, 20]].forEach(([name, sz, off]) => {
+      const loc = gl.getAttribLocation(prog, name);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 24, off);
+    });
+
+    const mkTex = (unit) => {
+      const t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    const tex0 = mkTex(0);
+    const tex1 = mkTex(1);
+    gl.activeTexture(gl.TEXTURE0);
+    const uPage = gl.getUniformLocation(prog, 'uPage');
+    const uTex = gl.getUniformLocation(prog, 'uTex');
+    const uPaper = gl.getUniformLocation(prog, 'uPaper');
+    gl.uniform2f(uPage, w, h);
+    gl.viewport(0, 0, cw, ch);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.frontFace(gl.CW);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    glObj = { layer, canvas, gl, prog, vbo, tex0, tex1, uPage, uTex, uPaper, w, h };
+    return glObj;
+  }
+
+  function uploadTex(g, unit, srcCanvas) {
+    const gl = g.gl;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, unit === 0 ? g.tex0 : g.tex1);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcCanvas);
+  }
+
+  function draw(g, progress, grabY, returning) {
+    const gl = g.gl;
+    const w = g.w;
+    const h = g.h;
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.frontFace(gl.CW);
+    const drawArr = (verts, unit) => {
+      if (!verts.length) return;
+      gl.uniform1i(g.uTex, unit);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLES, 0, verts.length / 6);
+    };
+    const effP = Math.max(0, Math.min(1, progress)) * 0.86;
+    if (returning) {
+      drawArr(buildMesh(w, h, 0, 0.5), 0);
+      drawArr(buildMesh(w, h, 0.86 - effP, grabY), 1);
+    } else {
+      drawArr(buildMesh(w, h, effP, grabY), 0);
+    }
+  }
+
+  function getSnapCanvas(slot, w, h, dpr) {
+    let cvs = slot === 0 ? snapA : snapB;
+    if (!cvs) {
+      cvs = doc.createElement('canvas');
+      if (slot === 0) snapA = cvs;
+      else snapB = cvs;
+    }
+    const cw = Math.max(1, Math.round(w * dpr));
+    const ch = Math.max(1, Math.round(h * dpr));
+    if (cvs.width !== cw) cvs.width = cw;
+    if (cvs.height !== ch) cvs.height = ch;
+    return cvs;
+  }
+
+  function hasVisibleComplexCard(mesText, vr) {
+    const nodes = mesText.querySelectorAll('iframe, .str-status-card, details.str-rich-details[open], table, canvas');
+    for (let i = 0; i < nodes.length; i++) {
+      const r = nodes[i].getBoundingClientRect();
+      if (r.width > 2 && r.height > 2 && r.right > vr.left + 1 && r.left < vr.right - 1) return true;
+    }
+    return false;
+  }
+
+  function capturePage(slot, chatEl, mesEl, headerEl, footerEl, w, h, dpr) {
+    const vp = mesEl?.querySelector('.mes_block');
+    const mesText = mesEl?.querySelector('.mes_text');
+    if (!vp || !mesText || !chatEl) return null;
+    const cr = chatEl.getBoundingClientRect();
+    const vr = vp.getBoundingClientRect();
+    if (!cr.width || !cr.height || !vr.width || !vr.height) return null;
+    if (hasVisibleComplexCard(mesText, vr)) return null;
+
+    const cvs = getSnapCanvas(slot, w, h, dpr);
+    const ctx = cvs.getContext('2d', { alpha: false });
+    if (!ctx) return null;
+
+    const prefs = store.get();
+    const eff = store.getEffectivePureColors();
+    const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
+
+    ctx.save();
+    ctx.scale(cvs.width / w, cvs.height / h);
+
+    // 1. Paper / wallpaper background
+    ctx.fillStyle = wp?.palette?.mid || prefs.purePaper || '#f3efe6';
+    ctx.fillRect(0, 0, w, h);
+    if (wp?.url) {
+      try {
+        const bgImg = new host.Image();
+        bgImg.src = wp.url;
+        if (bgImg.complete && bgImg.naturalWidth > 0) {
+          const sc = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight);
+          const dw = bgImg.naturalWidth * sc;
+          const dh = bgImg.naturalHeight * sc;
+          ctx.drawImage(bgImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        }
+      } catch {}
+    }
+
+    const metricCache = new Map();
+    const getFontMetrics = (fontStr) => {
+      let m = metricCache.get(fontStr);
+      if (!m) {
+        ctx.font = fontStr;
+        const tm = ctx.measureText('国Hg');
+        const asc = tm.fontBoundingBoxAscent || tm.actualBoundingBoxAscent || 0;
+        const desc = tm.fontBoundingBoxDescent || tm.actualBoundingBoxDescent || 0;
+        m = { asc, desc, boxH: asc + desc };
+        metricCache.set(fontStr, m);
+      }
+      return m;
+    };
+    const baselineY = (topPx, boxH, fm) => (fm.boxH > 0 ? topPx + (boxH - fm.boxH) * 0.5 + fm.asc : topPx + boxH * 0.8);
+
+    ctx.textBaseline = 'alphabetic';
+    const drawElText = (el, fallbackAlpha) => {
+      if (!el || !el.textContent) return;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const cs = host.getComputedStyle(el);
+      const fontStr = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const fm = getFontMetrics(fontStr);
+      ctx.save();
+      const op = parseFloat(cs.opacity);
+      ctx.globalAlpha = Number.isFinite(op) ? op : fallbackAlpha;
+      ctx.fillStyle = cs.color || eff.ink;
+      ctx.font = fontStr;
+      ctx.fillText(el.textContent, r.left - cr.left, baselineY(r.top - cr.top, r.height, fm));
+      ctx.restore();
+    };
+
+    if (prefs.pureShowHeader && headerEl) {
+      drawElText(headerEl.querySelector('#str-heading'), 0.58);
+    }
+    if (prefs.pureShowFooter && footerEl) {
+      const spans = footerEl.querySelectorAll('span');
+      drawElText(spans[0], 0.56);
+      drawElText(spans[spans.length - 1], 0.56);
+    }
+
+    // Clip to text viewport
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(vr.left - cr.left - 2, vr.top - cr.top - 2, vr.width + 4, vr.height + 4);
+    ctx.clip();
+
+    // Visible images
+    const imgs = mesText.querySelectorAll('img');
+    for (let i = 0; i < imgs.length; i++) {
+      const im = imgs[i];
+      if (!im.complete || !im.naturalWidth) continue;
+      const r = im.getBoundingClientRect();
+      if (r.right < vr.left || r.left > vr.right || r.width <= 0 || r.height <= 0) continue;
+      try { ctx.drawImage(im, r.left - cr.left, r.top - cr.top, r.width, r.height); } catch {}
+    }
+
+    // Fast line binary-search text extraction
+    const range = doc.createRange();
+    const styleCache = new WeakMap();
+    const getStyle = (el) => {
+      let st = styleCache.get(el);
+      if (!st) {
+        const cs = host.getComputedStyle(el);
+        const fontStr = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const op = parseFloat(cs.opacity);
+        st = {
+          font: fontStr,
+          fm: getFontMetrics(fontStr),
+          color: cs.color || eff.ink,
+          opacity: Number.isFinite(op) ? op : 1,
+          letterSpacing: cs.letterSpacing || 'normal',
+        };
+        styleCache.set(el, st);
+      }
+      return st;
+    };
+    const charRect = (node, idx) => {
+      range.setStart(node, idx);
+      range.setEnd(node, idx + 1);
+      return range.getBoundingClientRect();
+    };
+    const supportsLS = 'letterSpacing' in ctx;
+
+    const walker = doc.createTreeWalker(mesText, 4);
+    let node;
+    while ((node = walker.nextNode())) {
+      const raw = node.nodeValue;
+      if (!raw || !raw.trim()) continue;
+      const parent = node.parentElement;
+      if (!parent || parent.tagName === 'STYLE' || parent.tagName === 'SCRIPT') continue;
+      range.selectNodeContents(node);
+      const br = range.getBoundingClientRect();
+      if (br.width <= 0 || br.height <= 0 || br.right < vr.left - 2 || br.left > vr.right + 2) continue;
+
+      const st = getStyle(parent);
+      ctx.font = st.font;
+      ctx.fillStyle = st.color;
+      ctx.globalAlpha = st.opacity;
+
+      const len = raw.length;
+      let i = 0;
+      while (i < len) {
+        const r0 = charRect(node, i);
+        if (r0.width === 0 && r0.height === 0) { i++; continue; }
+        let lo = i;
+        let hi = len - 1;
+        let lineEnd = i;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const rm = charRect(node, mid);
+          if (rm.width === 0 && rm.height === 0) { lo = mid + 1; continue; }
+          const sameCol = Math.abs(rm.left - r0.left) < vr.width + 8 && rm.left >= r0.left - 2;
+          const sameLine = Math.abs(rm.top - r0.top) < Math.max(4, r0.height * 0.45);
+          if (sameCol && sameLine) { lineEnd = mid; lo = mid + 1; }
+          else hi = mid - 1;
+        }
+        const rLast = lineEnd === i ? r0 : charRect(node, lineEnd);
+        if (rLast.right >= vr.left - 2 && r0.left <= vr.right + 2 && r0.bottom >= vr.top - 2 && r0.top <= vr.bottom + 2) {
+          const lineStr = raw.slice(i, lineEnd + 1);
+          const drawX = r0.left - cr.left;
+          const drawY = baselineY(r0.top - cr.top, r0.height, st.fm);
+          if (supportsLS) {
+            ctx.letterSpacing = st.letterSpacing;
+            if (lineStr.length > 1) {
+              const actualW = rLast.right - r0.left;
+              const measW = ctx.measureText(lineStr).width;
+              const diff = actualW - measW;
+              if (Math.abs(diff) > 0.5 && Math.abs(diff) < actualW * 0.45) {
+                const baseLs = parseFloat(st.letterSpacing) || 0;
+                ctx.letterSpacing = `${(baseLs + diff / (lineStr.length - 1)).toFixed(2)}px`;
+              }
+            }
+            ctx.fillText(lineStr, drawX, drawY);
+            ctx.letterSpacing = '0px';
+          } else {
+            ctx.fillText(lineStr, drawX, drawY);
+          }
+        }
+        i = lineEnd + 1;
+      }
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    ctx.restore();
+    return cvs;
+  }
+
+  addCleanup(dispose);
+
+  return { ensureContext, uploadTex, draw, capturePage, hexToRgb01, dispose };
+})();
+
 // === src/core/animator.js ===
 // Ultra-light Zero-VRAM-Idle GPU Page-Turn Animator
 // Keeps ONLY a detached JS memory clone of .mes_block (0 GPU VRAM when idle!).
@@ -1835,6 +2666,7 @@ const pageAnimator = (() => {
       applyTarget,
       rollback,
       interactive,
+      initialGrabY = 0.5,
       onDone,
     } = opts;
 
@@ -1907,10 +2739,120 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // === Pure Book Mode: minimal 1-layer GPU snapshot, removed immediately on finish ===
+    // === Pure Book Mode: Readest WebGL 3D curl (auto-falls back to 2D fold on complex cards) ===
     const w = sheldEl.clientWidth || host.innerWidth || 375;
     const h = sheldEl.clientHeight || host.innerHeight || 720;
 
+    if (mode === 'curl') {
+      const dpr = Math.max(1, Math.min(3, host.devicePixelRatio || 1));
+      const cap0 = curlGL.capturePage(0, chatEl, beforeMes, headerEl, footerEl, w, h, dpr);
+      const glObj = cap0 ? curlGL.ensureContext(sheldEl, w, h, dpr) : null;
+      if (glObj && cap0) {
+        curlGL.uploadTex(glObj, 0, cap0);
+        const prefs = store.get();
+        const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
+        const rgb = curlGL.hexToRgb01(wp?.palette?.mid || prefs.purePaper);
+        glObj.gl.uniform3f(glObj.uPaper, rgb[0], rgb[1], rgb[2]);
+
+        applyTarget();
+
+        let returning = false;
+        let okGL = true;
+        if (dir < 0) {
+          const targetMes = readerEngine.getActiveMessage();
+          const cap1 = curlGL.capturePage(1, chatEl, targetMes, headerEl, footerEl, w, h, dpr);
+          if (cap1) {
+            curlGL.uploadTex(glObj, 1, cap1);
+            returning = true;
+          } else {
+            okGL = false;
+          }
+        }
+
+        if (okGL) {
+          doc.body.classList.add('str-turning');
+          glObj.layer.style.display = 'block';
+          let grabY = Math.max(0.15, Math.min(0.85, initialGrabY));
+          let rafId = 0;
+          const easeSoft = (t) => 1 - Math.pow(1 - t, 2.5);
+          const easeTap = (t) => 0.45 * (0.5 - 0.5 * Math.cos(Math.PI * t)) + 0.55 * (1 - Math.pow(1 - t, 2.5));
+
+          const paintGL = (val, gy = grabY) => {
+            grabY = Math.max(0.15, Math.min(0.85, gy));
+            curlGL.draw(glObj, Math.max(0, Math.min(1, val)), grabY, returning);
+          };
+
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback,
+            onDone,
+            cancel: () => {
+              if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; }
+              glObj.layer.style.display = 'none';
+            },
+            dragTo: paintGL,
+            finish: null,
+          };
+
+          const cleanupGL = () => {
+            cur.cancel();
+            resetChatTransform(chatEl);
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          };
+
+          activeTurn = cur;
+          paintGL(0, grabY);
+
+          if (interactive) {
+            cur.finish = (from, commit, velocity = 0) => {
+              const startVal = Math.max(0, Math.min(1, from));
+              const endVal = commit ? 1 : 0;
+              const span = endVal - startVal;
+              if (Math.abs(span) < 0.002) {
+                if (!commit) cur.rollback?.();
+                cur.rollback = null;
+                cleanupGL();
+                return;
+              }
+              const trim = 1 - Math.min(0.24, Math.max(0, velocity - 0.35) * 0.12);
+              const dur = Math.max(220, Math.round((200 + 260 * Math.abs(span)) * trim));
+              let t0 = 0;
+              const step = (now) => {
+                if (!t0) t0 = now;
+                const t = Math.min(1, (now - t0) / dur);
+                paintGL(startVal + span * easeSoft(t), grabY);
+                if (t < 1) rafId = host.requestAnimationFrame(step);
+                else {
+                  if (!commit) cur.rollback?.();
+                  cur.rollback = null;
+                  cleanupGL();
+                }
+              };
+              rafId = host.requestAnimationFrame(step);
+            };
+          } else {
+            const dur = 420;
+            let t0 = 0;
+            const step = (now) => {
+              if (!t0) t0 = now;
+              const t = Math.min(1, (now - t0) / dur);
+              paintGL(easeTap(t), grabY);
+              if (t < 1) rafId = host.requestAnimationFrame(step);
+              else {
+                cur.rollback = null;
+                cleanupGL();
+              }
+            };
+            rafId = host.requestAnimationFrame(step);
+          }
+          return cur;
+        }
+      }
+    }
+
+    // === Pure Book Mode: minimal 1-layer GPU snapshot, removed immediately on finish ===
     const layer = doc.createElement('div');
     layer.className = 'str-turn-layer';
     const leaf = doc.createElement('div');
@@ -2107,7 +3049,41 @@ const readerEngine = (() => {
 
   const wordCountCache = new WeakMap();
   const scrollBoundSet = new WeakSet();
+  const wrappedSigCache = new WeakMap();
   const changeListeners = new Set();
+
+  function classifyMessageBlocks(mes) {
+    const mt = getMesText(mes);
+    if (!mt) return;
+    const sig = `${mt.childElementCount}:${mt.textContent?.length || 0}`;
+    if (wrappedSigCache.get(mes) === sig) return;
+    wrappedSigCache.set(mes, sig);
+
+    mt.querySelectorAll('details').forEach((det) => {
+      det.classList.toggle('str-rich-details', Boolean(det.querySelector('iframe, table, svg, canvas, style, img, input, button')));
+    });
+
+    for (const child of mt.children) {
+      if (!child || ['P', 'DETAILS', 'STYLE', 'SCRIPT', 'HR', 'BR', 'IFRAME', 'PRE'].includes(child.tagName)) continue;
+      const pCount = child.querySelectorAll('p').length;
+      const textLen = (child.textContent || '').replace(/\s+/g, '').length;
+      if ((pCount >= 2 && textLen > 160) || textLen > 260) {
+        child.classList.remove('str-status-card');
+        continue;
+      }
+      const isCard = Boolean(child.querySelector('input[type="checkbox"], input[type="radio"], button, [onclick]'))
+        || (Boolean(child.querySelector('table, svg, canvas, iframe')) && pCount <= 1);
+      child.classList.toggle('str-status-card', isCard);
+    }
+
+    mt.querySelectorAll('div, section, article, blockquote').forEach((el) => {
+      if (el.classList.contains('str-flow-break') || el.classList.contains('str-status-card') || el.closest('details')) return;
+      if (el.querySelector('iframe, table, svg, canvas, style, input, button, details')) return;
+      if (el.querySelector('p') && el.offsetHeight > 140) {
+        el.classList.add('str-flow-break');
+      }
+    });
+  }
 
   let headerEl = null;
   let headingEl = null;
@@ -2383,8 +3359,13 @@ const readerEngine = (() => {
     body.classList.toggle('str-mode-theme', isEnabled && !pure);
     body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
     body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
+    const pureFontStack = fontManager.buildFontStack(prefs.pureFontFamily);
+    const themeFontStack = fontManager.buildFontStack(prefs.themeFontFamily);
+
     body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-theme-typo', isEnabled && !pure && Boolean(prefs.themeCustomTypo));
+    body.classList.toggle('str-theme-font', isEnabled && !pure && Boolean(themeFontStack));
+    body.classList.toggle('str-pure-font', isEnabled && pure && Boolean(pureFontStack));
     body.classList.toggle('str-theme-pad-x', isEnabled && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
     body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
@@ -2404,20 +3385,31 @@ const readerEngine = (() => {
     s.setProperty('--str-font-size', `${prefs.pureFontSize}px`);
     s.setProperty('--str-line-height', String(prefs.pureLineHeight));
     s.setProperty('--str-para-gap', `${prefs.pureParaGap}em`);
+    s.setProperty('--str-letter-spacing', `${prefs.pureLetterSpacing}px`);
+    s.setProperty('--str-font-weight', prefs.pureFontWeight || 'normal');
     s.setProperty('--str-text-indent', prefs.pureIndent ? '2em' : '0em');
     s.setProperty('--str-text-align', prefs.pureAlign);
     s.setProperty('--str-pad-x', `${prefs.purePadX}px`);
     s.setProperty('--str-pad-y', `${prefs.purePadY}px`);
+    s.setProperty('--str-status-scale', String(prefs.statusScale));
+    if (pureFontStack) s.setProperty('--str-pure-font-family', pureFontStack);
+    else s.removeProperty('--str-pure-font-family');
     // Theme-mode independent typography & safe padding vars
     s.setProperty('--str-t-font-size', `${prefs.themeFontSize}px`);
     s.setProperty('--str-t-line-height', String(prefs.themeLineHeight));
     s.setProperty('--str-t-para-gap', `${prefs.themeParaGap}em`);
+    s.setProperty('--str-t-letter-spacing', `${prefs.themeLetterSpacing}px`);
+    s.setProperty('--str-t-font-weight', prefs.themeFontWeight || 'normal');
     s.setProperty('--str-t-indent', prefs.themeIndent ? '2em' : '0em');
     s.setProperty('--str-t-align', prefs.themeAlign);
     s.setProperty('--str-t-pad-top', `${prefs.themePadTop}px`);
     s.setProperty('--str-t-pad-bot', `${prefs.themePadBottom}px`);
     s.setProperty('--str-t-pad-l', `${prefs.themePadLeft}px`);
     s.setProperty('--str-t-pad-r', `${prefs.themePadRight}px`);
+    if (themeFontStack) s.setProperty('--str-t-font-family', themeFontStack);
+    else s.removeProperty('--str-t-font-family');
+
+    fontManager.applyActiveFont().catch(() => {});
 
     const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
     if (wp && wp.url) s.setProperty('--str-bg-img', `url("${wp.url}")`);
@@ -2563,6 +3555,7 @@ const readerEngine = (() => {
 
     antilag.wakeMessage(activeMes);
     activeMes.setAttribute('data-str-active', '1');
+    classifyMessageBlocks(activeMes);
     layout();
 
     if (getActiveFlipMode() === 'scroll') {
@@ -2762,7 +3755,7 @@ const readerEngine = (() => {
     }
   }
 
-  function turn(dir, interactive = false) {
+  function turn(dir, interactive = false, initialGrabY = 0.5) {
     if (!isEnabled || !chatEl) return null;
     if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
     if (isTopOpen() || isBotOpen()) {
@@ -2853,6 +3846,7 @@ const readerEngine = (() => {
       applyTarget,
       rollback,
       interactive,
+      initialGrabY,
       onDone: () => {
         saveCurrentProgress();
         if (pendingSync) {
@@ -2981,7 +3975,7 @@ const readerEngine = (() => {
     let el = target;
     while (el && el !== chatEl) {
       if (el.classList?.contains('mes_text') || el.classList?.contains('mes_block')) break;
-      if (el.matches?.('pre, details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
+      if (el.matches?.('pre, details[open], .str-status-card, .str-rich-details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
         const oy = host.getComputedStyle(el).overflowY;
         if (oy === 'auto' || oy === 'scroll') return true;
       }
@@ -3035,6 +4029,8 @@ const readerEngine = (() => {
       const dy = e.clientY - drag.y;
       const primary = drag.vertical ? dy : dx;
       const cross = drag.vertical ? dx : dy;
+      const hSpan = Math.max(200, chatEl.clientHeight || host.innerHeight || 600);
+      drag.grabY = Math.max(0.15, Math.min(0.85, 0.5 + dy / hSpan));
 
       if (!drag.dir) {
         if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
@@ -3046,7 +4042,7 @@ const readerEngine = (() => {
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
         try { chatEl.setPointerCapture(e.pointerId); } catch {}
         if (getActiveFlipMode() !== 'none') {
-          const handle = turn(drag.dir, true);
+          const handle = turn(drag.dir, true, drag.grabY);
           if (!handle || !handle.dragTo) {
             drag = null;
             return;
@@ -3065,7 +4061,7 @@ const readerEngine = (() => {
       }
       drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
       if (drag.turnHandle) {
-        drag.turnHandle.dragTo?.(drag.val);
+        drag.turnHandle.dragTo?.(drag.val, drag.grabY);
       }
     });
 
@@ -4076,7 +5072,8 @@ function buildUiCss() {
   cursor: pointer;
 }
 
-.str-text-input {
+.str-text-input,
+.str-select {
   width: 100% !important;
   padding: 7px 10px !important;
   border-radius: 10px !important;
@@ -4086,6 +5083,60 @@ function buildUiCss() {
   font-size: 12px !important;
   outline: none !important;
   box-shadow: none !important;
+}
+.str-select {
+  width: auto !important;
+  min-width: 112px;
+  max-width: 170px;
+  padding: 5px 8px !important;
+}
+.str-font-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.str-font-bar .str-select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+.str-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-fg2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  flex-shrink: 0;
+  padding: 0;
+}
+.str-mini-btn.is-danger {
+  color: var(--str-ui-danger);
+}
+.str-textarea {
+  width: 100% !important;
+  min-height: 84px;
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--str-ui-border) !important;
+  background: var(--str-ui-subtle) !important;
+  color: var(--str-ui-fg) !important;
+  font-size: 12px !important;
+  font-family: ui-monospace, Menlo, monospace !important;
+  resize: vertical;
+  outline: none !important;
+}
+.str-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .str-ghost-btn {
@@ -4187,7 +5238,7 @@ const readerModals = (() => {
     }, 180);
     const fn = resolveCurrent;
     resolveCurrent = null;
-    if (fn) fn(Boolean(result));
+    if (fn) fn(result);
   }
 
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
@@ -4205,6 +5256,52 @@ const readerModals = (() => {
     `;
     el.querySelector('[data-act="cancel"]')?.addEventListener('click', () => close(false));
     el.querySelector('[data-act="ok"]')?.addEventListener('click', () => close(true));
+
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+
+    return new Promise((resolve) => {
+      resolveCurrent = resolve;
+    });
+  }
+
+  function openFontImport() {
+    const el = ensureRoot();
+    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
+    el.innerHTML = `
+      <div class="str-modal-card" role="dialog" aria-modal="true">
+        <div class="str-modal-title">导入网络字体</div>
+        <div class="str-field-stack">
+          <textarea class="str-textarea" data-fi-code placeholder="粘贴字体链接或 CSS 代码"></textarea>
+          <input type="text" class="str-text-input" data-fi-name placeholder="显示名称">
+          <input type="text" class="str-text-input" data-fi-fam placeholder="字体族名">
+        </div>
+        <div class="str-modal-actions">
+          <button type="button" class="str-modal-btn" data-act="cancel">取消</button>
+          <button type="button" class="str-modal-btn is-primary" data-act="ok">导入</button>
+        </div>
+      </div>
+    `;
+    const codeInp = el.querySelector('[data-fi-code]');
+    const nameInp = el.querySelector('[data-fi-name]');
+    const famInp = el.querySelector('[data-fi-fam]');
+    codeInp?.addEventListener('input', () => {
+      const parsed = fontManager.parseFontSnippet(codeInp.value);
+      if (parsed.family) {
+        if (!famInp.value) famInp.value = parsed.family;
+        if (!nameInp.value) nameInp.value = parsed.family;
+      }
+    });
+    el.querySelector('[data-act="cancel"]')?.addEventListener('click', () => close(null));
+    el.querySelector('[data-act="ok"]')?.addEventListener('click', () => {
+      const raw = codeInp.value.trim();
+      if (!raw) {
+        notify('warning', '请粘贴字体链接或代码');
+        return;
+      }
+      close({ raw, name: nameInp.value.trim(), family: famInp.value.trim() });
+    });
 
     el.classList.add('is-visible');
     void el.offsetWidth;
@@ -4236,7 +5333,7 @@ const readerModals = (() => {
     root = null;
   });
 
-  return { openConfirm, isOpen };
+  return { openConfirm, openFontImport, isOpen };
 })();
 
 // === src/ui/panel.js ===
@@ -4307,16 +5404,33 @@ const readerPanel = (() => {
           <!-- Tab 2A: 排版（保留美化模式专属独立排版与避刘海留白） -->
           <div class="str-pane" data-pane="typo">
             <div class="str-card">
+              <div class="str-sec-label" style="margin:0;">正文字体</div>
+              <div class="str-font-bar">
+                <select class="str-select" data-font-select="theme"></select>
+                <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
+                <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
+                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+            <div class="str-card">
               <div class="str-row"><span>顶部留白</span><div class="str-stepper"><button type="button" data-step="themePadTop" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadTop"></span><button type="button" data-step="themePadTop" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>底部留白</span><div class="str-stepper"><button type="button" data-step="themePadBottom" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadBottom"></span><button type="button" data-step="themePadBottom" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>左边距</span><div class="str-stepper"><button type="button" data-step="themePadLeft" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadLeft"></span><button type="button" data-step="themePadLeft" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>右边距</span><div class="str-stepper"><button type="button" data-step="themePadRight" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadRight"></span><button type="button" data-step="themePadRight" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>状态缩放</span><div class="str-stepper"><button type="button" data-step="statusScale" data-d="-0.05"><i class="fa-solid fa-minus"></i></button><span data-val="statusScale"></span><button type="button" data-step="statusScale" data-d="0.05"><i class="fa-solid fa-plus"></i></button></div></div>
             </div>
             <div class="str-card">
               <label class="str-row"><span>覆盖排版</span><input type="checkbox" class="str-switch" data-bool="themeCustomTypo"></label>
               <div class="str-row" data-theme-typo-item><span>字号</span><div class="str-stepper"><button type="button" data-step="themeFontSize" data-d="-1"><i class="fa-solid fa-minus"></i></button><span data-val="themeFontSize"></span><button type="button" data-step="themeFontSize" data-d="1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row" data-theme-typo-item><span>行高</span><div class="str-stepper"><button type="button" data-step="themeLineHeight" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="themeLineHeight"></span><button type="button" data-step="themeLineHeight" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row" data-theme-typo-item><span>段距</span><div class="str-stepper"><button type="button" data-step="themeParaGap" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="themeParaGap"></span><button type="button" data-step="themeParaGap" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row" data-theme-typo-item><span>字间距</span><div class="str-stepper"><button type="button" data-step="themeLetterSpacing" data-d="-0.2"><i class="fa-solid fa-minus"></i></button><span data-val="themeLetterSpacing"></span><button type="button" data-step="themeLetterSpacing" data-d="0.2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row" data-theme-typo-item>
+                <span>字重</span>
+                <div class="str-inline-seg">
+                  ${FONT_WEIGHTS.map((w) => `<button type="button" data-tweight="${w.id}">${w.label}</button>`).join('')}
+                </div>
+              </div>
               <div class="str-row" data-theme-typo-item>
                 <span>对齐方式</span>
                 <div class="str-inline-seg">
@@ -4347,11 +5461,29 @@ const readerPanel = (() => {
               <input type="file" data-bg-file accept="image/png,image/jpeg,image/webp,image/avif" style="display:none;">
             </div>
             <div class="str-card">
+              <div class="str-sec-label" style="margin:0;">正文字体</div>
+              <div class="str-font-bar">
+                <select class="str-select" data-font-select="pure"></select>
+                <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
+                <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
+                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
+              </div>
+              <input type="file" data-font-file accept=".ttf,.otf,.woff,.woff2" style="display:none;">
+            </div>
+            <div class="str-card">
               <div class="str-row"><span>字号</span><div class="str-stepper"><button type="button" data-step="pureFontSize" data-d="-1"><i class="fa-solid fa-minus"></i></button><span data-val="pureFontSize"></span><button type="button" data-step="pureFontSize" data-d="1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>行高</span><div class="str-stepper"><button type="button" data-step="pureLineHeight" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureLineHeight"></span><button type="button" data-step="pureLineHeight" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>段距</span><div class="str-stepper"><button type="button" data-step="pureParaGap" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="pureParaGap"></span><button type="button" data-step="pureParaGap" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>字间距</span><div class="str-stepper"><button type="button" data-step="pureLetterSpacing" data-d="-0.2"><i class="fa-solid fa-minus"></i></button><span data-val="pureLetterSpacing"></span><button type="button" data-step="pureLetterSpacing" data-d="0.2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row">
+                <span>字重</span>
+                <div class="str-inline-seg">
+                  ${FONT_WEIGHTS.map((w) => `<button type="button" data-pweight="${w.id}">${w.label}</button>`).join('')}
+                </div>
+              </div>
               <div class="str-row"><span>左右留白</span><div class="str-stepper"><button type="button" data-step="purePadX" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadX"></span><button type="button" data-step="purePadX" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>上下留白</span><div class="str-stepper"><button type="button" data-step="purePadY" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="purePadY"></span><button type="button" data-step="purePadY" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>状态缩放</span><div class="str-stepper"><button type="button" data-step="statusScale" data-d="-0.05"><i class="fa-solid fa-minus"></i></button><span data-val="statusScale"></span><button type="button" data-step="statusScale" data-d="0.05"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row">
                 <span>对齐方式</span>
                 <div class="str-inline-seg">
@@ -4499,8 +5631,22 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-talign]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.talign === prefs.themeAlign);
     });
+    root.querySelectorAll('[data-pweight]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.pweight === prefs.pureFontWeight);
+    });
+    root.querySelectorAll('[data-tweight]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.tweight === prefs.themeFontWeight);
+    });
     root.querySelectorAll('[data-bstyle]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
+    });
+
+    const fontOpts = fontManager.getFontOptions();
+    root.querySelectorAll('[data-font-select]').forEach((sel) => {
+      const targetVal = sel.dataset.fontSelect === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+      const html = fontOpts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+      if (sel.innerHTML !== html) sel.innerHTML = html;
+      sel.value = targetVal || 'inherit';
     });
 
     root.querySelectorAll('[data-bool]').forEach((cb) => {
@@ -4559,15 +5705,18 @@ const readerPanel = (() => {
       pureFontSize: `${prefs.pureFontSize}px`,
       pureLineHeight: Number(prefs.pureLineHeight).toFixed(1),
       pureParaGap: `${Number(prefs.pureParaGap).toFixed(1)}em`,
+      pureLetterSpacing: `${Number(prefs.pureLetterSpacing).toFixed(1)}px`,
       purePadX: `${prefs.purePadX}px`,
       purePadY: `${prefs.purePadY}px`,
       themeFontSize: `${prefs.themeFontSize}px`,
       themeLineHeight: Number(prefs.themeLineHeight).toFixed(1),
       themeParaGap: `${Number(prefs.themeParaGap).toFixed(1)}em`,
+      themeLetterSpacing: `${Number(prefs.themeLetterSpacing).toFixed(1)}px`,
       themePadTop: `${prefs.themePadTop}px`,
       themePadBottom: `${prefs.themePadBottom}px`,
       themePadLeft: `${prefs.themePadLeft}px`,
       themePadRight: `${prefs.themePadRight}px`,
+      statusScale: `${Math.round(Number(prefs.statusScale) * 100)}%`,
     };
     root.querySelectorAll('[data-val]').forEach((el) => {
       el.textContent = valMap[el.dataset.val] || '';
@@ -4635,6 +5784,18 @@ const readerPanel = (() => {
         return;
       }
 
+      const pwBtn = e.target.closest('[data-pweight]');
+      if (pwBtn) {
+        store.update({ pureFontWeight: pwBtn.dataset.pweight });
+        return;
+      }
+
+      const twBtn = e.target.closest('[data-tweight]');
+      if (twBtn) {
+        store.update({ themeFontWeight: twBtn.dataset.tweight });
+        return;
+      }
+
       const bsBtn = e.target.closest('[data-bstyle]');
       if (bsBtn) {
         store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
@@ -4666,7 +5827,7 @@ const readerPanel = (() => {
         const key = stepBtn.dataset.step;
         const delta = Number(stepBtn.dataset.d);
         const cur = Number(store.get()[key]) || 0;
-        const next = Math.round((cur + delta) * 10) / 10;
+        const next = Math.round((cur + delta) * 100) / 100;
         store.update({ [key]: next });
         return;
       }
@@ -4684,6 +5845,35 @@ const readerPanel = (() => {
         store.update({ enabled: !store.get().enabled });
       } else if (act === 'reload') {
         hotReload.checkAndReload({ manual: true });
+      } else if (act === 'font-file') {
+        root.querySelector('[data-font-file]')?.click();
+      } else if (act === 'font-url') {
+        const res = await readerModals.openFontImport();
+        if (res && res.raw) {
+          try {
+            const name = await fontManager.importSnippet(res.raw, res.name, res.family);
+            notify('success', `已导入字体 ${name}`);
+          } catch (err) {
+            notify('error', err?.message || '字体导入失败');
+          }
+        }
+      } else if (act === 'font-del') {
+        const prefs = store.get();
+        const curFam = prefs.visualMode === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+        if (!curFam || curFam === 'inherit' || BUILTIN_FONTS[curFam]) {
+          notify('warning', '默认与内置字体不可删除');
+          return;
+        }
+        const ok = await readerModals.openConfirm({
+          title: '删除字体',
+          message: `确定删除自定义字体 ${curFam} 吗？`,
+          confirmText: '删除',
+          danger: true,
+        });
+        if (ok) {
+          await fontManager.removeFont(curFam);
+          notify('success', '已删除字体');
+        }
       } else if (act === 'reset-theme-typo') {
         store.update({
           themeCustomTypo: DEFAULT_PREFS.themeCustomTypo,
@@ -4729,6 +5919,23 @@ const readerPanel = (() => {
 
     root.addEventListener('change', async (e) => {
       const target = e.target;
+      if (target.matches('[data-font-select]')) {
+        const isPure = target.dataset.fontSelect === 'pure';
+        store.update(isPure ? { pureFontFamily: target.value } : { themeFontFamily: target.value });
+        return;
+      }
+      if (target.matches('[data-font-file]')) {
+        const file = target.files?.[0];
+        target.value = '';
+        if (!file) return;
+        try {
+          const name = await fontManager.importFile(file);
+          notify('success', `已导入字体 ${name}`);
+        } catch (err) {
+          notify('error', err?.message || '字体导入失败');
+        }
+        return;
+      }
       if (target.matches('[data-bool]')) {
         store.update({ [target.dataset.bool]: target.checked });
         return;

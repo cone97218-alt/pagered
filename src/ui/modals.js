@@ -28,7 +28,7 @@ const readerModals = (() => {
     }, 180);
     const fn = resolveCurrent;
     resolveCurrent = null;
-    if (fn) fn(Boolean(result));
+    if (fn) fn(result);
   }
 
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
@@ -46,6 +46,52 @@ const readerModals = (() => {
     `;
     el.querySelector('[data-act="cancel"]')?.addEventListener('click', () => close(false));
     el.querySelector('[data-act="ok"]')?.addEventListener('click', () => close(true));
+
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+
+    return new Promise((resolve) => {
+      resolveCurrent = resolve;
+    });
+  }
+
+  function openFontImport() {
+    const el = ensureRoot();
+    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
+    el.innerHTML = `
+      <div class="str-modal-card" role="dialog" aria-modal="true">
+        <div class="str-modal-title">导入网络字体</div>
+        <div class="str-field-stack">
+          <textarea class="str-textarea" data-fi-code placeholder="粘贴字体链接或 CSS 代码"></textarea>
+          <input type="text" class="str-text-input" data-fi-name placeholder="显示名称">
+          <input type="text" class="str-text-input" data-fi-fam placeholder="字体族名">
+        </div>
+        <div class="str-modal-actions">
+          <button type="button" class="str-modal-btn" data-act="cancel">取消</button>
+          <button type="button" class="str-modal-btn is-primary" data-act="ok">导入</button>
+        </div>
+      </div>
+    `;
+    const codeInp = el.querySelector('[data-fi-code]');
+    const nameInp = el.querySelector('[data-fi-name]');
+    const famInp = el.querySelector('[data-fi-fam]');
+    codeInp?.addEventListener('input', () => {
+      const parsed = fontManager.parseFontSnippet(codeInp.value);
+      if (parsed.family) {
+        if (!famInp.value) famInp.value = parsed.family;
+        if (!nameInp.value) nameInp.value = parsed.family;
+      }
+    });
+    el.querySelector('[data-act="cancel"]')?.addEventListener('click', () => close(null));
+    el.querySelector('[data-act="ok"]')?.addEventListener('click', () => {
+      const raw = codeInp.value.trim();
+      if (!raw) {
+        notify('warning', '请粘贴字体链接或代码');
+        return;
+      }
+      close({ raw, name: nameInp.value.trim(), family: famInp.value.trim() });
+    });
 
     el.classList.add('is-visible');
     void el.offsetWidth;
@@ -77,5 +123,5 @@ const readerModals = (() => {
     root = null;
   });
 
-  return { openConfirm, isOpen };
+  return { openConfirm, openFontImport, isOpen };
 })();

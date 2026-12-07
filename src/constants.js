@@ -73,6 +73,24 @@ const TOOL_CALL_MODES = [
   { id: 'normal', label: '正常显示' },
 ];
 
+const FONT_DB_NAME = 'st_pagered_fonts';
+const FONT_DB_STORE = 'fonts';
+const STYLE_FONT_ID = 'str-font-style';
+const LINK_FONT_ID = 'str-font-link';
+
+const BUILTIN_FONTS = {
+  'Huiwen-mincho': { name: '汇文明朝', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
+  'Noto Serif CJK': { name: '思源宋体', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
+};
+
+const FONT_WEIGHTS = [
+  { id: '300', label: '细体' },
+  { id: 'normal', label: '常规' },
+  { id: '500', label: '中等' },
+  { id: '600', label: '半粗' },
+  { id: 'bold', label: '粗体' },
+];
+
 const BADGE_STYLES = [
   { id: 'pill', label: '胶囊' },
   { id: 'minimal', label: '极简' },
@@ -94,6 +112,9 @@ const DEFAULT_PREFS = {
   themeFontSize: 16,
   themeLineHeight: 1.7,
   themeParaGap: 0.6,
+  themeLetterSpacing: 0,
+  themeFontWeight: 'normal',
+  themeFontFamily: 'inherit',
   themeIndent: false,
   themeAlign: 'left',
   themePadTop: 44,
@@ -107,6 +128,8 @@ const DEFAULT_PREFS = {
   pureShowHeader: true,
   pureShowFooter: true,
   // Shared reading behavior
+  statusScale: 1,
+  customFonts: {},
   autoRestorePos: true,
   autoFollowNew: true,
   toolCallMode: 'skip',
@@ -127,6 +150,9 @@ const DEFAULT_PREFS = {
   pureFontSize: 17,
   pureLineHeight: 1.85,
   pureParaGap: 0.9,
+  pureLetterSpacing: 0.4,
+  pureFontWeight: 'normal',
+  pureFontFamily: 'inherit',
   pureIndent: false,
   pureAlign: 'justify',
   purePadX: 22,

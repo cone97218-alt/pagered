@@ -49,11 +49,17 @@ body.str-reading #chat > [data-str-active="1"] .mes_text img {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
-body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text pre,
-body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text details[open],
-body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text .markdown-table {
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(details.str-rich-details, .str-status-card, pre, iframe) {
+  zoom: var(--str-status-scale, 1) !important;
   max-width: 100% !important;
-  max-height: calc(var(--str-vp-h, 72dvh) - 16px) !important;
+  box-sizing: border-box !important;
+}
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(details.str-rich-details, .str-status-card) :is(details.str-rich-details, .str-status-card, iframe) {
+  zoom: 1 !important;
+}
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(pre, details.str-rich-details[open], .str-status-card, .markdown-table) {
+  max-width: 100% !important;
+  max-height: calc((var(--str-vp-h, 72dvh) - 16px) / var(--str-status-scale, 1)) !important;
   overflow-y: auto !important;
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch !important;
@@ -62,6 +68,12 @@ body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text .
   break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
   box-sizing: border-box !important;
+}
+body.str-reading #chat > [data-str-active="1"] .mes_text .str-flow-break {
+  max-height: none !important;
+  overflow: visible !important;
+  break-inside: auto !important;
+  -webkit-column-break-inside: auto !important;
 }
 body.str-reading #chat > [data-str-active="1"] .mes_text pre {
   white-space: pre-wrap !important;
@@ -132,13 +144,26 @@ body.str-reading.str-mode-theme.str-theme-pad-x #chat > [data-str-active="1"] .m
 body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text {
   font-size: var(--str-t-font-size, 16px) !important;
   line-height: var(--str-t-line-height, 1.7) !important;
+  letter-spacing: var(--str-t-letter-spacing, 0px) !important;
+  font-weight: var(--str-t-font-weight, normal) !important;
   text-align: var(--str-t-align, left) !important;
 }
-body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text p {
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text :is(p, div, li, em, a) {
   font-size: inherit !important;
   line-height: inherit !important;
+  letter-spacing: inherit !important;
+  font-weight: var(--str-t-font-weight, normal) !important;
+}
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text :is(strong, b, strong *, b *) {
+  font-weight: bold !important;
+}
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text p {
   margin-bottom: var(--str-t-para-gap, 0.6em) !important;
   text-indent: var(--str-t-indent, 0em) !important;
+}
+body.str-reading.str-mode-theme.str-theme-font #chat > [data-str-active="1"] .mes_text,
+body.str-reading.str-mode-theme.str-theme-font #chat > [data-str-active="1"] .mes_text :is(p, span, div, li, em, strong, a, blockquote) {
+  font-family: var(--str-t-font-family) !important;
 }
 body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
   display: none !important;
@@ -504,11 +529,19 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes .mes_block > .me
   will-change: transform;
   font-size: var(--str-font-size, 17px) !important;
   line-height: var(--str-line-height, 1.85) !important;
-  letter-spacing: 0.02em !important;
+  letter-spacing: var(--str-letter-spacing, 0.4px) !important;
+  font-weight: var(--str-font-weight, normal) !important;
   text-align: var(--str-text-align, justify) !important;
   color: var(--str-ink, #322d26) !important;
   text-shadow: none !important;
   overflow-wrap: anywhere !important;
+}
+body.str-reading.str-mode-pure.str-pure-font :is(#chat, .str-chat-clone) .mes .mes_block > .mes_text,
+body.str-reading.str-mode-pure.str-pure-font :is(#chat, .str-chat-clone) .mes .mes_block > .mes_text :is(p, span, div, li, em, strong, a, blockquote) {
+  font-family: var(--str-pure-font-family) !important;
+}
+body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(strong, b, strong *, b *) {
+  font-weight: bold !important;
 }
 
 body.str-reading.str-mode-pure.str-scroll-mode #chat > [data-str-active="1"] .mes_block {
