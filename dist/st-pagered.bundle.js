@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 952a026b | 2026-12-07T18:39:43.383Z
+// ST-PageRed Bundle | build 12e4dea6 | 2026-12-07T18:49:18.080Z
 (function () {
   'use strict';
-  const BUILD_HASH = '952a026b';
+  const BUILD_HASH = '12e4dea6';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -5776,7 +5776,8 @@ function buildUiCss() {
 /* Custom Themed Font Picker Modal */
 .str-fp-card {
   width: min(440px, 94vw);
-  max-height: 78dvh;
+  height: min(620px, 80dvh);
+  max-height: 82dvh;
   background: var(--str-ui-bg);
   color: var(--str-ui-fg);
   border: 1px solid var(--str-ui-border);
@@ -5798,6 +5799,7 @@ function buildUiCss() {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-shrink: 0;
 }
 .str-fp-title-wrap {
   display: inline-flex;
@@ -5822,12 +5824,13 @@ function buildUiCss() {
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  height: 34px;
+  height: 36px;
   border-radius: 10px;
   background: var(--str-ui-subtle);
   border: 1px solid var(--str-ui-border);
   color: var(--str-ui-muted);
   font-size: 12px;
+  flex-shrink: 0;
 }
 .str-fp-search input {
   flex: 1;
@@ -5867,20 +5870,25 @@ function buildUiCss() {
   color: var(--str-ui-accent-fg);
   font-weight: 600;
 }
-.str-fp-grid {
-  flex: 1 1 auto;
-  min-height: 160px;
+.str-fp-scroll {
+  display: block;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  align-content: start;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding: 2px 1px;
 }
-.str-fp-grid::-webkit-scrollbar {
+.str-fp-scroll::-webkit-scrollbar {
   display: none;
+}
+.str-fp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 8px;
+  align-content: start;
 }
 .str-fp-item {
   position: relative;
@@ -5889,9 +5897,11 @@ function buildUiCss() {
   justify-content: space-between;
   gap: 6px;
   min-width: 0;
+  min-height: 58px;
+  height: auto;
   max-width: 100%;
   overflow: hidden;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border-radius: 12px;
   border: 1px solid var(--str-ui-border);
   background: var(--str-ui-card);
@@ -6157,7 +6167,9 @@ const readerModals = (() => {
         <div class="str-fp-cats" data-fp-cats>
           ${FONT_CATEGORIES.map((c) => `<button type="button" class="str-fp-cat ${c.id === 'all' ? 'is-active' : ''}" data-fp-cat="${c.id}">${c.label}</button>`).join('')}
         </div>
-        <div class="str-fp-grid" data-fp-grid></div>
+        <div class="str-fp-scroll">
+          <div class="str-fp-grid" data-fp-grid></div>
+        </div>
         <div class="str-fp-foot">
           <button type="button" class="str-fp-foot-btn" data-fp-act="file"><i class="fa-solid fa-file-import"></i><span>本地字体</span></button>
           <button type="button" class="str-fp-foot-btn" data-fp-act="url"><i class="fa-solid fa-code"></i><span>网络字体</span></button>

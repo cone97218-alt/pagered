@@ -153,7 +153,9 @@ const readerModals = (() => {
         <div class="str-fp-cats" data-fp-cats>
           ${FONT_CATEGORIES.map((c) => `<button type="button" class="str-fp-cat ${c.id === 'all' ? 'is-active' : ''}" data-fp-cat="${c.id}">${c.label}</button>`).join('')}
         </div>
-        <div class="str-fp-grid" data-fp-grid></div>
+        <div class="str-fp-scroll">
+          <div class="str-fp-grid" data-fp-grid></div>
+        </div>
         <div class="str-fp-foot">
           <button type="button" class="str-fp-foot-btn" data-fp-act="file"><i class="fa-solid fa-file-import"></i><span>本地字体</span></button>
           <button type="button" class="str-fp-foot-btn" data-fp-act="url"><i class="fa-solid fa-code"></i><span>网络字体</span></button>
