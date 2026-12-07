@@ -794,8 +794,9 @@ const readerEngine = (() => {
       if (sameChapter) {
         page = Math.max(0, Math.min(page + dir, totalPages - 1));
         if (vp) vp.scrollLeft = Math.round(page * getColumnStep());
-        updateIndicators();
-        emitChange('page');
+        // Ultra-lean indicator update during turn start (avoid heavy work on frame 1)
+        const rightTxt = `${page + 1} / ${totalPages}`;
+        if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
       } else if (nextChap) {
         selectMessage(nextChap, dir < 0);
       }
@@ -826,7 +827,9 @@ const readerEngine = (() => {
       interactive,
       initialGrabY,
       onDone: () => {
+        updateIndicators();
         saveCurrentProgress();
+        emitChange('page');
         if (pendingSync) {
           pendingSync = false;
           scheduleLayout();
@@ -937,7 +940,8 @@ const readerEngine = (() => {
     emitChange('toggle');
   }
 
-  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-header,#str-footer,#str-badge';
+  // Do NOT block #str-header so tapping the header title/blank area smoothly reveals #top-bar!
+  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-footer,#str-badge';
 
   function isInteractiveTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
@@ -1038,8 +1042,12 @@ const readerEngine = (() => {
         drag.lastTime = now;
       }
       drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
-      if (drag.turnHandle) {
-        drag.turnHandle.dragTo?.(drag.val, drag.grabY);
+      if (drag.turnHandle && !drag.raf) {
+        drag.raf = host.requestAnimationFrame(() => {
+          if (!drag) return;
+          drag.raf = 0;
+          drag.turnHandle?.dragTo?.(drag.val, drag.grabY);
+        });
       }
     });
 

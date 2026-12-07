@@ -526,7 +526,6 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes .mes_block > .me
   column-gap: ${COL_GAP}px !important;
   column-fill: auto !important;
   overflow: visible !important;
-  will-change: transform;
   font-size: var(--str-font-size, 17px) !important;
   line-height: var(--str-line-height, 1.85) !important;
   letter-spacing: var(--str-letter-spacing, 0.4px) !important;
@@ -788,11 +787,13 @@ body.str-reading.str-mode-pure.str-turning #chat {
   background: linear-gradient(to right, rgba(18,14,10,0.24) 0%, rgba(18,14,10,0.09) 36%, rgba(18,14,10,0.02) 70%, transparent 100%);
   will-change: opacity;
 }
+body.str-reading.str-turning #chat .mes_text *,
 .str-turn-layer .mes_text * {
-  animation: none !important;
+  animation-play-state: paused !important;
   transition: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  filter: none !important;
 }
 `;
 }

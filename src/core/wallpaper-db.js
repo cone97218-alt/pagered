@@ -98,6 +98,7 @@ const wallpaperDB = (() => {
     const palette = extractPalette(img);
     let finalBlob = item.blob;
     let renderUrl = rawUrl;
+    let imgEl = img;
     const nw = img.naturalWidth || 0;
     const nh = img.naturalHeight || 0;
     const maxDim = 1280;
@@ -111,6 +112,7 @@ const wallpaperDB = (() => {
         const c2d = cvs.getContext('2d');
         if (c2d) {
           c2d.drawImage(img, 0, 0, cvs.width, cvs.height);
+          imgEl = cvs;
           const blob = await new Promise((res) => cvs.toBlob(res, 'image/webp', 0.9));
           if (blob && blob.size < item.blob.size) {
             finalBlob = blob;
@@ -127,6 +129,7 @@ const wallpaperDB = (() => {
       name: item.name || '壁纸',
       blob: finalBlob,
       url: renderUrl,
+      imgEl,
       palette,
     };
   }

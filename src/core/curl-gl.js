@@ -318,20 +318,18 @@ void main() {
     ctx.save();
     ctx.scale(cvs.width / w, cvs.height / h);
 
-    // 1. Paper / wallpaper background
+    // 1. Paper / wallpaper background (use cached decoded imgEl for 0.1ms blit)
     ctx.fillStyle = wp?.palette?.mid || prefs.purePaper || '#f3efe6';
     ctx.fillRect(0, 0, w, h);
-    if (wp?.url) {
-      try {
-        const bgImg = new host.Image();
-        bgImg.src = wp.url;
-        if (bgImg.complete && bgImg.naturalWidth > 0) {
-          const sc = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight);
-          const dw = bgImg.naturalWidth * sc;
-          const dh = bgImg.naturalHeight * sc;
-          ctx.drawImage(bgImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        }
-      } catch {}
+    if (wp?.imgEl) {
+      const bw = wp.imgEl.naturalWidth || wp.imgEl.width || 0;
+      const bh = wp.imgEl.naturalHeight || wp.imgEl.height || 0;
+      if (bw > 0 && bh > 0) {
+        const sc = Math.max(w / bw, h / bh);
+        const dw = bw * sc;
+        const dh = bh * sc;
+        try { ctx.drawImage(wp.imgEl, (w - dw) / 2, (h - dh) / 2, dw, dh); } catch {}
+      }
     }
 
     const metricCache = new Map();

@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 19936098 | 2026-12-07T08:53:55.169Z
+// ST-PageRed Bundle | build 16293ae6 | 2026-12-07T09:02:44.561Z
 (function () {
   'use strict';
-  const BUILD_HASH = '19936098';
+  const BUILD_HASH = '16293ae6';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -698,6 +698,7 @@ const wallpaperDB = (() => {
     const palette = extractPalette(img);
     let finalBlob = item.blob;
     let renderUrl = rawUrl;
+    let imgEl = img;
     const nw = img.naturalWidth || 0;
     const nh = img.naturalHeight || 0;
     const maxDim = 1280;
@@ -711,6 +712,7 @@ const wallpaperDB = (() => {
         const c2d = cvs.getContext('2d');
         if (c2d) {
           c2d.drawImage(img, 0, 0, cvs.width, cvs.height);
+          imgEl = cvs;
           const blob = await new Promise((res) => cvs.toBlob(res, 'image/webp', 0.9));
           if (blob && blob.size < item.blob.size) {
             finalBlob = blob;
@@ -727,6 +729,7 @@ const wallpaperDB = (() => {
       name: item.name || '壁纸',
       blob: finalBlob,
       url: renderUrl,
+      imgEl,
       palette,
     };
   }
@@ -1771,7 +1774,6 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes .mes_block > .me
   column-gap: ${COL_GAP}px !important;
   column-fill: auto !important;
   overflow: visible !important;
-  will-change: transform;
   font-size: var(--str-font-size, 17px) !important;
   line-height: var(--str-line-height, 1.85) !important;
   letter-spacing: var(--str-letter-spacing, 0.4px) !important;
@@ -2033,11 +2035,13 @@ body.str-reading.str-mode-pure.str-turning #chat {
   background: linear-gradient(to right, rgba(18,14,10,0.24) 0%, rgba(18,14,10,0.09) 36%, rgba(18,14,10,0.02) 70%, transparent 100%);
   will-change: opacity;
 }
+body.str-reading.str-turning #chat .mes_text *,
 .str-turn-layer .mes_text * {
-  animation: none !important;
+  animation-play-state: paused !important;
   transition: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  filter: none !important;
 }
 `;
 }
@@ -2363,20 +2367,18 @@ void main() {
     ctx.save();
     ctx.scale(cvs.width / w, cvs.height / h);
 
-    // 1. Paper / wallpaper background
+    // 1. Paper / wallpaper background (use cached decoded imgEl for 0.1ms blit)
     ctx.fillStyle = wp?.palette?.mid || prefs.purePaper || '#f3efe6';
     ctx.fillRect(0, 0, w, h);
-    if (wp?.url) {
-      try {
-        const bgImg = new host.Image();
-        bgImg.src = wp.url;
-        if (bgImg.complete && bgImg.naturalWidth > 0) {
-          const sc = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight);
-          const dw = bgImg.naturalWidth * sc;
-          const dh = bgImg.naturalHeight * sc;
-          ctx.drawImage(bgImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        }
-      } catch {}
+    if (wp?.imgEl) {
+      const bw = wp.imgEl.naturalWidth || wp.imgEl.width || 0;
+      const bh = wp.imgEl.naturalHeight || wp.imgEl.height || 0;
+      if (bw > 0 && bh > 0) {
+        const sc = Math.max(w / bw, h / bh);
+        const dw = bw * sc;
+        const dh = bh * sc;
+        try { ctx.drawImage(wp.imgEl, (w - dw) / 2, (h - dh) / 2, dw, dh); } catch {}
+      }
     }
 
     const metricCache = new Map();
@@ -3816,8 +3818,9 @@ const readerEngine = (() => {
       if (sameChapter) {
         page = Math.max(0, Math.min(page + dir, totalPages - 1));
         if (vp) vp.scrollLeft = Math.round(page * getColumnStep());
-        updateIndicators();
-        emitChange('page');
+        // Ultra-lean indicator update during turn start (avoid heavy work on frame 1)
+        const rightTxt = `${page + 1} / ${totalPages}`;
+        if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
       } else if (nextChap) {
         selectMessage(nextChap, dir < 0);
       }
@@ -3848,7 +3851,9 @@ const readerEngine = (() => {
       interactive,
       initialGrabY,
       onDone: () => {
+        updateIndicators();
         saveCurrentProgress();
+        emitChange('page');
         if (pendingSync) {
           pendingSync = false;
           scheduleLayout();
@@ -3959,7 +3964,8 @@ const readerEngine = (() => {
     emitChange('toggle');
   }
 
-  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-header,#str-footer,#str-badge';
+  // Do NOT block #str-header so tapping the header title/blank area smoothly reveals #top-bar!
+  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-footer,#str-badge';
 
   function isInteractiveTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
@@ -4060,8 +4066,12 @@ const readerEngine = (() => {
         drag.lastTime = now;
       }
       drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
-      if (drag.turnHandle) {
-        drag.turnHandle.dragTo?.(drag.val, drag.grabY);
+      if (drag.turnHandle && !drag.raf) {
+        drag.raf = host.requestAnimationFrame(() => {
+          if (!drag) return;
+          drag.raf = 0;
+          drag.turnHandle?.dragTo?.(drag.val, drag.grabY);
+        });
       }
     });
 
