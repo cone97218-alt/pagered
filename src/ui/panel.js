@@ -77,6 +77,7 @@ const readerPanel = (() => {
               <label class="str-row" data-swipe-bars-row><span>上下划栏</span><input type="checkbox" class="str-switch" data-bool="swipeBarsEnabled"></label>
               <label class="str-row" data-theme-only><span>隐藏顶栏</span><input type="checkbox" class="str-switch" data-bool="themeHideTop"></label>
               <label class="str-row" data-theme-only><span>隐藏底栏</span><input type="checkbox" class="str-switch" data-bool="themeHideBot"></label>
+              <label class="str-row" data-clean-decor-row><span>去顶装饰</span><input type="checkbox" class="str-switch" data-mode-bool="cleanDecor"></label>
               <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
               <div class="str-row" data-badge-style-row>
                 <span>角标样式</span>
@@ -334,6 +335,7 @@ const readerPanel = (() => {
       const k = cb.dataset.modeBool;
       if (k === 'swipe') cb.checked = Boolean(isPure ? prefs.pureSwipeEnabled : prefs.themeSwipeEnabled);
       else if (k === 'tap') cb.checked = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
+      else if (k === 'cleanDecor') cb.checked = Boolean(isPure ? prefs.pureCleanDecor : prefs.themeCleanDecor);
     });
 
     const typoTabBtn = root.querySelector('[data-tab="typo"]');
@@ -366,6 +368,10 @@ const readerPanel = (() => {
     if (swipeBarsRow) {
       const hasHidden = isPure || Boolean(prefs.themeHideTop || prefs.themeHideBot);
       swipeBarsRow.style.display = (hasHidden && curFlip !== 'vertical' && curFlip !== 'scroll') ? 'flex' : 'none';
+    }
+    const cleanDecorRow = root.querySelector('[data-clean-decor-row]');
+    if (cleanDecorRow) {
+      cleanDecorRow.style.display = (isPure || prefs.themeHideTop) ? 'flex' : 'none';
     }
     root.querySelectorAll('[data-pure-only]').forEach((row) => {
       row.style.display = isPure ? 'flex' : 'none';
@@ -603,6 +609,8 @@ const readerPanel = (() => {
           store.update(isPure ? { pureSwipeEnabled: target.checked } : { themeSwipeEnabled: target.checked });
         } else if (k === 'tap') {
           store.update(isPure ? { pureTapFlipEnabled: target.checked } : { themeTapFlipEnabled: target.checked });
+        } else if (k === 'cleanDecor') {
+          store.update(isPure ? { pureCleanDecor: target.checked } : { themeCleanDecor: target.checked });
         }
         return;
       }

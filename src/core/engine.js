@@ -243,6 +243,7 @@ const readerEngine = (() => {
     body.classList.toggle('str-mode-theme', active && !pure);
     body.classList.toggle('str-hide-top', hideTop);
     body.classList.toggle('str-hide-bot', hideBot);
+    body.classList.toggle('str-clean-decor', active && (pure ? Boolean(prefs.pureCleanDecor) : Boolean(prefs.themeCleanDecor)));
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
@@ -967,7 +968,7 @@ const readerEngine = (() => {
     readerChrome.unmount();
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
-      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot',
+      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot', 'str-clean-decor',
       'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'

@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build afd102c7 | 2026-12-07T18:18:24.946Z
+// ST-PageRed Bundle | build 59b0a3a3 | 2026-12-07T18:20:52.090Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'afd102c7';
+  const BUILD_HASH = '59b0a3a3';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -142,6 +142,7 @@ const DEFAULT_PREFS = {
   themeTapFlipEnabled: true,
   themeHideTop: false,
   themeHideBot: false,
+  themeCleanDecor: false,
   themeShowBadge: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   themeCustomTypo: false,
@@ -163,6 +164,7 @@ const DEFAULT_PREFS = {
   pureTapFlipEnabled: true,
   pureShowHeader: true,
   pureShowFooter: true,
+  pureCleanDecor: true,
   // Shared reading behavior
   statusScale: 1,
   customFonts: {},
@@ -1586,10 +1588,10 @@ body.str-reading.str-mode-pure #sheld {
   padding: 0 !important;
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
 }
-body.str-reading.str-mode-pure #sheld::before,
-body.str-reading.str-mode-pure #sheld::after,
-body.str-reading.str-mode-pure #chat::before,
-body.str-reading.str-mode-pure #chat::after {
+body.str-reading.str-mode-pure.str-clean-decor #sheld::before,
+body.str-reading.str-mode-pure.str-clean-decor #sheld::after,
+body.str-reading.str-mode-pure.str-clean-decor #chat::before,
+body.str-reading.str-mode-pure.str-clean-decor #chat::after {
   display: none !important;
 }
 
@@ -1848,15 +1850,18 @@ body.str-reading.str-hide-top:not(.str-top-open) #top-bar {
   padding: 0 !important;
   margin: 0 !important;
   background: transparent !important;
-  background-image: none !important;
   border: none !important;
-  box-shadow: none !important;
   overflow: visible !important;
   pointer-events: none !important;
   z-index: 9380 !important;
 }
 body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder {
   height: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-bar,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-settings-holder {
   min-height: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -1864,13 +1869,11 @@ body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder {
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
-  overflow: visible !important;
-  pointer-events: none !important;
 }
-body.str-reading.str-hide-top:not(.str-top-open) #top-bar::before,
-body.str-reading.str-hide-top:not(.str-top-open) #top-bar::after,
-body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder::before,
-body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder::after {
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-bar::before,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-bar::after,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-settings-holder::before,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-settings-holder::after {
   display: none !important;
 }
 body.str-reading.str-hide-top:not(.str-top-open) #top-bar .drawer-toggle,
@@ -3981,6 +3984,7 @@ const readerEngine = (() => {
     body.classList.toggle('str-mode-theme', active && !pure);
     body.classList.toggle('str-hide-top', hideTop);
     body.classList.toggle('str-hide-bot', hideBot);
+    body.classList.toggle('str-clean-decor', active && (pure ? Boolean(prefs.pureCleanDecor) : Boolean(prefs.themeCleanDecor)));
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
@@ -4705,7 +4709,7 @@ const readerEngine = (() => {
     readerChrome.unmount();
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
-      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot',
+      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot', 'str-clean-decor',
       'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
@@ -5858,6 +5862,7 @@ const readerPanel = (() => {
               <label class="str-row" data-swipe-bars-row><span>上下划栏</span><input type="checkbox" class="str-switch" data-bool="swipeBarsEnabled"></label>
               <label class="str-row" data-theme-only><span>隐藏顶栏</span><input type="checkbox" class="str-switch" data-bool="themeHideTop"></label>
               <label class="str-row" data-theme-only><span>隐藏底栏</span><input type="checkbox" class="str-switch" data-bool="themeHideBot"></label>
+              <label class="str-row" data-clean-decor-row><span>去顶装饰</span><input type="checkbox" class="str-switch" data-mode-bool="cleanDecor"></label>
               <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
               <div class="str-row" data-badge-style-row>
                 <span>角标样式</span>
@@ -6115,6 +6120,7 @@ const readerPanel = (() => {
       const k = cb.dataset.modeBool;
       if (k === 'swipe') cb.checked = Boolean(isPure ? prefs.pureSwipeEnabled : prefs.themeSwipeEnabled);
       else if (k === 'tap') cb.checked = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
+      else if (k === 'cleanDecor') cb.checked = Boolean(isPure ? prefs.pureCleanDecor : prefs.themeCleanDecor);
     });
 
     const typoTabBtn = root.querySelector('[data-tab="typo"]');
@@ -6147,6 +6153,10 @@ const readerPanel = (() => {
     if (swipeBarsRow) {
       const hasHidden = isPure || Boolean(prefs.themeHideTop || prefs.themeHideBot);
       swipeBarsRow.style.display = (hasHidden && curFlip !== 'vertical' && curFlip !== 'scroll') ? 'flex' : 'none';
+    }
+    const cleanDecorRow = root.querySelector('[data-clean-decor-row]');
+    if (cleanDecorRow) {
+      cleanDecorRow.style.display = (isPure || prefs.themeHideTop) ? 'flex' : 'none';
     }
     root.querySelectorAll('[data-pure-only]').forEach((row) => {
       row.style.display = isPure ? 'flex' : 'none';
@@ -6384,6 +6394,8 @@ const readerPanel = (() => {
           store.update(isPure ? { pureSwipeEnabled: target.checked } : { themeSwipeEnabled: target.checked });
         } else if (k === 'tap') {
           store.update(isPure ? { pureTapFlipEnabled: target.checked } : { themeTapFlipEnabled: target.checked });
+        } else if (k === 'cleanDecor') {
+          store.update(isPure ? { pureCleanDecor: target.checked } : { themeCleanDecor: target.checked });
         }
         return;
       }

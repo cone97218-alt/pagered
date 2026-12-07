@@ -333,10 +333,10 @@ body.str-reading.str-mode-pure #sheld {
   padding: 0 !important;
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
 }
-body.str-reading.str-mode-pure #sheld::before,
-body.str-reading.str-mode-pure #sheld::after,
-body.str-reading.str-mode-pure #chat::before,
-body.str-reading.str-mode-pure #chat::after {
+body.str-reading.str-mode-pure.str-clean-decor #sheld::before,
+body.str-reading.str-mode-pure.str-clean-decor #sheld::after,
+body.str-reading.str-mode-pure.str-clean-decor #chat::before,
+body.str-reading.str-mode-pure.str-clean-decor #chat::after {
   display: none !important;
 }
 
@@ -595,15 +595,18 @@ body.str-reading.str-hide-top:not(.str-top-open) #top-bar {
   padding: 0 !important;
   margin: 0 !important;
   background: transparent !important;
-  background-image: none !important;
   border: none !important;
-  box-shadow: none !important;
   overflow: visible !important;
   pointer-events: none !important;
   z-index: 9380 !important;
 }
 body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder {
   height: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-bar,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-settings-holder {
   min-height: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -611,13 +614,11 @@ body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder {
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
-  overflow: visible !important;
-  pointer-events: none !important;
 }
-body.str-reading.str-hide-top:not(.str-top-open) #top-bar::before,
-body.str-reading.str-hide-top:not(.str-top-open) #top-bar::after,
-body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder::before,
-body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder::after {
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-bar::before,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-bar::after,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-settings-holder::before,
+body.str-reading.str-hide-top.str-clean-decor:not(.str-top-open) #top-settings-holder::after {
   display: none !important;
 }
 body.str-reading.str-hide-top:not(.str-top-open) #top-bar .drawer-toggle,

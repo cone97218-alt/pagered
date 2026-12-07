@@ -136,6 +136,7 @@ const DEFAULT_PREFS = {
   themeTapFlipEnabled: true,
   themeHideTop: false,
   themeHideBot: false,
+  themeCleanDecor: false,
   themeShowBadge: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   themeCustomTypo: false,
@@ -157,6 +158,7 @@ const DEFAULT_PREFS = {
   pureTapFlipEnabled: true,
   pureShowHeader: true,
   pureShowFooter: true,
+  pureCleanDecor: true,
   // Shared reading behavior
   statusScale: 1,
   customFonts: {},
