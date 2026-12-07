@@ -304,6 +304,8 @@ const readerEngine = (() => {
     body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
     body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
     body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
+    body.classList.toggle('str-theme-typo', isEnabled && !pure && Boolean(prefs.themeCustomTypo));
+    body.classList.toggle('str-theme-pad-x', isEnabled && !pure && Number(prefs.themePadX) > 0);
     body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
     body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
     body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
@@ -326,6 +328,15 @@ const readerEngine = (() => {
     s.setProperty('--str-text-align', prefs.pureAlign);
     s.setProperty('--str-pad-x', `${prefs.purePadX}px`);
     s.setProperty('--str-pad-y', `${prefs.purePadY}px`);
+    // Theme-mode independent typography & safe padding vars
+    s.setProperty('--str-t-font-size', `${prefs.themeFontSize}px`);
+    s.setProperty('--str-t-line-height', String(prefs.themeLineHeight));
+    s.setProperty('--str-t-para-gap', `${prefs.themeParaGap}em`);
+    s.setProperty('--str-t-indent', prefs.themeIndent ? '2em' : '0em');
+    s.setProperty('--str-t-align', prefs.themeAlign);
+    s.setProperty('--str-t-pad-top', `${prefs.themePadTop}px`);
+    s.setProperty('--str-t-pad-bot', `${prefs.themePadBottom}px`);
+    s.setProperty('--str-t-pad-x', `${prefs.themePadX}px`);
 
     const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
     if (wp && wp.url) s.setProperty('--str-bg-img', `url("${wp.url}")`);
@@ -973,16 +984,7 @@ const readerEngine = (() => {
       }
       drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
       if (drag.turnHandle) {
-        if (!drag.paintedOnce) {
-          drag.paintedOnce = true;
-          drag.turnHandle.dragTo?.(drag.val);
-        } else if (!drag.raf) {
-          drag.raf = host.requestAnimationFrame(() => {
-            if (!drag) return;
-            drag.raf = 0;
-            drag.turnHandle?.dragTo?.(drag.val);
-          });
-        }
+        drag.turnHandle.dragTo?.(drag.val);
       }
     });
 
@@ -1246,13 +1248,16 @@ const readerEngine = (() => {
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-fullscreen-shell',
-      'str-scroll-mode', 'str-show-badge', 'str-tc-compact',
+      'str-scroll-mode', 'str-show-badge', 'str-theme-typo', 'str-theme-pad-x',
+      'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );
     [
       '--str-paper', '--str-ink', '--str-quote', '--str-top-bg', '--str-mid-bg', '--str-bot-bg',
       '--str-top-ink', '--str-bot-ink', '--str-font-size', '--str-line-height', '--str-para-gap',
       '--str-text-indent', '--str-text-align', '--str-pad-x', '--str-pad-y', '--str-bg-img',
+      '--str-t-font-size', '--str-t-line-height', '--str-t-para-gap', '--str-t-indent',
+      '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot', '--str-t-pad-x',
     ].forEach((k) => doc.body.style.removeProperty(k));
     ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   });

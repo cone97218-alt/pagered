@@ -90,6 +90,15 @@ const DEFAULT_PREFS = {
   themeFullscreen: false,
   themeShowBadge: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
+  themeCustomTypo: false,
+  themeFontSize: 16,
+  themeLineHeight: 1.7,
+  themeParaGap: 0.6,
+  themeIndent: false,
+  themeAlign: 'left',
+  themePadTop: 44,
+  themePadBottom: 16,
+  themePadX: 0,
   // Pure Book Mode independent settings
   pureFlipMode: 'curl',
   pureSwipeEnabled: true,

@@ -20,6 +20,7 @@ const readerPanel = (() => {
         </div>
         <div class="str-tabs">
           <button type="button" class="str-tab is-active" data-tab="read">阅读</button>
+          <button type="button" class="str-tab" data-tab="typo">排版</button>
           <button type="button" class="str-tab" data-tab="page">书页</button>
           <button type="button" class="str-tab" data-tab="perf">性能</button>
         </div>
@@ -60,7 +61,30 @@ const readerPanel = (() => {
             </div>
           </div>
 
-          <!-- Tab 2: 书页（纯净模式专属视觉与排版） -->
+          <!-- Tab 2A: 排版（保留美化模式专属独立排版与避刘海留白） -->
+          <div class="str-pane" data-pane="typo">
+            <div class="str-card">
+              <div class="str-row"><span>顶部留白</span><div class="str-stepper"><button type="button" data-step="themePadTop" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadTop"></span><button type="button" data-step="themePadTop" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>底部留白</span><div class="str-stepper"><button type="button" data-step="themePadBottom" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadBottom"></span><button type="button" data-step="themePadBottom" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>左右留白</span><div class="str-stepper"><button type="button" data-step="themePadX" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadX"></span><button type="button" data-step="themePadX" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+            </div>
+            <div class="str-card">
+              <label class="str-row"><span>覆盖排版</span><input type="checkbox" class="str-switch" data-bool="themeCustomTypo"></label>
+              <div class="str-row" data-theme-typo-item><span>字号</span><div class="str-stepper"><button type="button" data-step="themeFontSize" data-d="-1"><i class="fa-solid fa-minus"></i></button><span data-val="themeFontSize"></span><button type="button" data-step="themeFontSize" data-d="1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row" data-theme-typo-item><span>行高</span><div class="str-stepper"><button type="button" data-step="themeLineHeight" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="themeLineHeight"></span><button type="button" data-step="themeLineHeight" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row" data-theme-typo-item><span>段距</span><div class="str-stepper"><button type="button" data-step="themeParaGap" data-d="-0.1"><i class="fa-solid fa-minus"></i></button><span data-val="themeParaGap"></span><button type="button" data-step="themeParaGap" data-d="0.1"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row" data-theme-typo-item>
+                <span>对齐方式</span>
+                <div class="str-inline-seg">
+                  ${ALIGN_MODES.map((a) => `<button type="button" data-talign="${a.id}">${a.label}</button>`).join('')}
+                </div>
+              </div>
+              <label class="str-row" data-theme-typo-item><span>首行缩进</span><input type="checkbox" class="str-switch" data-bool="themeIndent"></label>
+            </div>
+            <button type="button" class="str-ghost-btn" data-act="reset-theme-typo">恢复排版</button>
+          </div>
+
+          <!-- Tab 2B: 书页（纯净模式专属视觉与排版） -->
           <div class="str-pane" data-pane="page">
             <div>
               <div class="str-sec-label">护眼书纸</div>
@@ -224,6 +248,9 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-align]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
     });
+    root.querySelectorAll('[data-talign]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.talign === prefs.themeAlign);
+    });
     root.querySelectorAll('[data-bstyle]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
     });
@@ -237,15 +264,19 @@ const readerPanel = (() => {
       else if (k === 'tap') cb.checked = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
     });
 
+    const typoTabBtn = root.querySelector('[data-tab="typo"]');
     const pageTabBtn = root.querySelector('[data-tab="page"]');
-    if (pageTabBtn) {
-      pageTabBtn.style.display = isPure ? '' : 'none';
-    }
-    if (!isPure && activeTab === 'page') {
+    if (typoTabBtn) typoTabBtn.style.display = !isPure ? '' : 'none';
+    if (pageTabBtn) pageTabBtn.style.display = isPure ? '' : 'none';
+    if ((!isPure && activeTab === 'page') || (isPure && activeTab === 'typo')) {
       activeTab = 'read';
       root.querySelectorAll('.str-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === activeTab));
       root.querySelectorAll('.str-pane').forEach((p) => p.classList.toggle('is-active', p.dataset.pane === activeTab));
     }
+
+    root.querySelectorAll('[data-theme-typo-item]').forEach((row) => {
+      row.style.display = prefs.themeCustomTypo ? 'flex' : 'none';
+    });
 
     root.querySelectorAll('[data-theme-only]').forEach((row) => {
       row.style.display = !isPure ? 'flex' : 'none';
@@ -282,6 +313,12 @@ const readerPanel = (() => {
       pureParaGap: `${Number(prefs.pureParaGap).toFixed(1)}em`,
       purePadX: `${prefs.purePadX}px`,
       purePadY: `${prefs.purePadY}px`,
+      themeFontSize: `${prefs.themeFontSize}px`,
+      themeLineHeight: Number(prefs.themeLineHeight).toFixed(1),
+      themeParaGap: `${Number(prefs.themeParaGap).toFixed(1)}em`,
+      themePadTop: `${prefs.themePadTop}px`,
+      themePadBottom: `${prefs.themePadBottom}px`,
+      themePadX: `${prefs.themePadX}px`,
     };
     root.querySelectorAll('[data-val]').forEach((el) => {
       el.textContent = valMap[el.dataset.val] || '';
@@ -343,6 +380,12 @@ const readerPanel = (() => {
         return;
       }
 
+      const taBtn = e.target.closest('[data-talign]');
+      if (taBtn) {
+        store.update({ themeAlign: taBtn.dataset.talign });
+        return;
+      }
+
       const bsBtn = e.target.closest('[data-bstyle]');
       if (bsBtn) {
         store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
@@ -389,6 +432,19 @@ const readerPanel = (() => {
         store.update({ enabled: !store.get().enabled });
       } else if (act === 'reload') {
         hotReload.checkAndReload({ manual: true });
+      } else if (act === 'reset-theme-typo') {
+        store.update({
+          themeCustomTypo: DEFAULT_PREFS.themeCustomTypo,
+          themeFontSize: DEFAULT_PREFS.themeFontSize,
+          themeLineHeight: DEFAULT_PREFS.themeLineHeight,
+          themeParaGap: DEFAULT_PREFS.themeParaGap,
+          themeIndent: DEFAULT_PREFS.themeIndent,
+          themeAlign: DEFAULT_PREFS.themeAlign,
+          themePadTop: DEFAULT_PREFS.themePadTop,
+          themePadBottom: DEFAULT_PREFS.themePadBottom,
+          themePadX: DEFAULT_PREFS.themePadX,
+        });
+        notify('success', '已恢复默认排版');
       } else if (act === 'reset-pure') {
         store.update({
           purePaper: DEFAULT_PREFS.purePaper,

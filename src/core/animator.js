@@ -82,7 +82,8 @@ const pageAnimator = (() => {
 
     const layer = doc.createElement('div');
     layer.className = 'str-turn-layer';
-    layer.style.display = 'none';
+    layer.style.visibility = 'hidden';
+    layer.style.opacity = '0';
 
     const mask = doc.createElement('div');
     mask.className = 'str-curl-mask';
@@ -95,10 +96,10 @@ const pageAnimator = (() => {
     mask.appendChild(leaf);
     layer.appendChild(mask);
 
-    // Pre-build curl flap nodes once so curl flips do zero DOM creation
+    // Pre-build curl flap nodes once (kept in visibility:hidden so Blink never rebuilds render tree)
     const flapOuter = doc.createElement('div');
     flapOuter.className = 'str-curl-flap-outer';
-    flapOuter.style.display = 'none';
+    flapOuter.style.visibility = 'hidden';
     const flapInner = doc.createElement('div');
     flapInner.className = 'str-curl-flap-inner';
     const backPaper = doc.createElement('div');
@@ -122,7 +123,7 @@ const pageAnimator = (() => {
 
     const fold = doc.createElement('div');
     fold.className = 'str-curl-fold';
-    fold.style.display = 'none';
+    fold.style.visibility = 'hidden';
     fold.innerHTML = '<div class="str-curl-back-shadow"></div><div class="str-curl-shadow"></div>';
     layer.appendChild(fold);
 
@@ -194,13 +195,14 @@ const pageAnimator = (() => {
 
   function resetPoolTransforms(p) {
     if (!p) return;
-    p.layer.style.display = 'none';
+    p.layer.style.visibility = 'hidden';
+    p.layer.style.opacity = '0';
     p.layer.classList.remove('is-under');
     p.mask.style.transform = 'translate3d(0,0,0)';
     p.leaf.style.transform = 'translate3d(0,0,0)';
     p.leaf.classList.remove('is-cover-shadow');
-    p.flapOuter.style.display = 'none';
-    p.fold.style.display = 'none';
+    p.flapOuter.style.visibility = 'hidden';
+    p.fold.style.visibility = 'hidden';
   }
 
   function resetChatTransform(chatEl) {
@@ -362,28 +364,27 @@ const pageAnimator = (() => {
           return cur;
         }
 
-        const dur = 145;
-        let t0 = 0;
+        // Tap flip in theme mode (same chapter): native C++ compositor smooth scroll (zero JS RAF overhead)
+        let doneTimer = null;
         const cur = {
           poolRef: null,
           chatEl,
           rollback: null,
           onDone,
-          cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
+          cancel: () => { if (doneTimer) { host.clearTimeout(doneTimer); doneTimer = null; } },
         };
         activeTurn = cur;
-        const step = (now) => {
-          if (!t0) t0 = now;
-          const t = Math.min(1, (now - t0) / dur);
-          chatEl.scrollLeft = Math.round(startX + (targetX - startX) * easeOut(t));
-          if (t < 1) rafId = host.requestAnimationFrame(step);
-          else {
-            applyTarget();
-            if (activeTurn === cur) activeTurn = null;
-            onDone?.();
-          }
-        };
-        rafId = host.requestAnimationFrame(step);
+        try {
+          chatEl.scrollTo({ left: targetX, behavior: 'smooth' });
+        } catch {
+          chatEl.scrollLeft = targetX;
+        }
+        doneTimer = host.setTimeout(() => {
+          doneTimer = null;
+          applyTarget();
+          if (activeTurn === cur) activeTurn = null;
+          onDone?.();
+        }, 210);
         return cur;
       }
 
@@ -405,7 +406,65 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // Pure Book Mode: Zero-clone pooled GPU turn
+    // Pure Book Mode: fast-path for same-chapter 'slide' (direct GPU translate3d on .mes_text, ZERO snapshot layer!)
+    if (mode === 'slide' && sameChapter && beforeMes) {
+      const mt = beforeMes.querySelector('.mes_text');
+      const mb = beforeMes.querySelector('.mes_block');
+      const stepPx = beforeColW + COL_GAP;
+      if (mt && mb && stepPx > 40) {
+        let timer = null;
+        let rafId = 0;
+        const cleanupDirect = () => {
+          if (timer) { host.clearTimeout(timer); timer = null; }
+          if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; }
+          mt.style.removeProperty('transition');
+          mt.style.removeProperty('transform');
+          doc.body.classList.remove('str-turning');
+        };
+        doc.body.classList.add('str-turning');
+
+        if (interactive) {
+          const cur = {
+            poolRef: null,
+            chatEl,
+            rollback: null,
+            onDone,
+            cancel: cleanupDirect,
+            dragTo: (v) => {
+              const c = Math.max(0, Math.min(1, v));
+              mt.style.transform = `translate3d(${Math.round(-dir * c * stepPx)}px, 0, 0)`;
+            },
+            finish: (_from, commit) => {
+              mt.style.transition = 'transform 165ms cubic-bezier(0.22, 1, 0.36, 1)';
+              mt.style.transform = commit ? `translate3d(${-dir * stepPx}px, 0, 0)` : 'translate3d(0, 0, 0)';
+              timer = host.setTimeout(() => {
+                cleanupDirect();
+                if (commit) applyTarget();
+                if (activeTurn === cur) activeTurn = null;
+                onDone?.();
+              }, 170);
+            },
+          };
+          activeTurn = cur;
+          return cur;
+        }
+
+        // Tap slide: pure CSS GPU compositor transition
+        const cur = { poolRef: null, chatEl, rollback: null, onDone, cancel: cleanupDirect };
+        activeTurn = cur;
+        mt.style.transition = 'transform 175ms cubic-bezier(0.22, 1, 0.36, 1)';
+        mt.style.transform = `translate3d(${-dir * stepPx}px, 0, 0)`;
+        timer = host.setTimeout(() => {
+          cleanupDirect();
+          applyTarget();
+          if (activeTurn === cur) activeTurn = null;
+          onDone?.();
+        }, 180);
+        return cur;
+      }
+    }
+
+    // Pure Book Mode: Zero-clone pooled GPU turn (curl / cover / vertical / cross-chapter slide)
     const p = ensurePurePool(sheldEl, headerEl, footerEl, beforeMes, mode === 'curl');
     if (!p) {
       applyTarget();
@@ -416,9 +475,8 @@ const pageAnimator = (() => {
     syncPoolFrame(p, headerEl, footerEl, beforeColW, beforeScrollLeft);
     applyTarget();
 
-    const rect = sheldEl.getBoundingClientRect();
-    const w = rect.width || host.innerWidth || 375;
-    const h = rect.height || host.innerHeight || 720;
+    const w = sheldEl.clientWidth || host.innerWidth || 375;
+    const h = sheldEl.clientHeight || host.innerHeight || 720;
     const isVert = mode === 'vertical';
     const dist = isVert ? h : w;
     const mv = (px) => (isVert ? `translate3d(0,${Math.round(px)}px,0)` : `translate3d(${Math.round(px)}px,0,0)`);
@@ -428,9 +486,10 @@ const pageAnimator = (() => {
     p.leaf.classList.remove('is-cover-shadow');
     p.mask.style.transform = 'translate3d(0,0,0)';
     p.leaf.style.transform = 'translate3d(0,0,0)';
-    p.flapOuter.style.display = mode === 'curl' ? 'block' : 'none';
-    p.fold.style.display = mode === 'curl' ? 'block' : 'none';
-    p.layer.style.display = 'block';
+    p.flapOuter.style.visibility = mode === 'curl' ? 'visible' : 'hidden';
+    p.fold.style.visibility = mode === 'curl' ? 'visible' : 'hidden';
+    p.layer.style.visibility = 'visible';
+    p.layer.style.opacity = '1';
 
     let paint;
     if (mode === 'curl') {

@@ -98,8 +98,6 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   column-fill: auto !important;
   scroll-behavior: auto !important;
   scrollbar-width: none !important;
-  padding-top: max(12px, var(--str-sat, 0px)) !important;
-  padding-bottom: max(12px, var(--str-sab, 0px)) !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
   border-left: none !important;
@@ -107,12 +105,32 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   box-sizing: border-box !important;
   touch-action: none !important;
 }
-body.str-reading.str-mode-theme.str-fullscreen-shell:not(.str-scroll-mode) #chat {
-  padding-top: max(32px, calc(var(--str-sat, 0px) + 14px)) !important;
-  padding-bottom: max(16px, calc(var(--str-sab, 0px) + 12px)) !important;
+/* Fullscreen Theme Mode: hard top barrier on #sheld so nothing (even negative margins) can enter the phone notch! */
+body.str-reading.str-mode-theme.str-fullscreen-shell #sheld {
+  padding-top: max(var(--str-t-pad-top, 44px), var(--str-sat, 0px)) !important;
+  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
+  box-sizing: border-box !important;
 }
 body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
   padding-bottom: calc(34px + var(--str-sab, 0px)) !important;
+}
+
+/* Optional independent typography & horizontal padding in Theme Mode */
+body.str-reading.str-mode-theme.str-theme-pad-x #chat > [data-str-active="1"] .mes_text {
+  padding-left: var(--str-t-pad-x, 0px) !important;
+  padding-right: var(--str-t-pad-x, 0px) !important;
+  box-sizing: border-box !important;
+}
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text {
+  font-size: var(--str-t-font-size, 16px) !important;
+  line-height: var(--str-t-line-height, 1.7) !important;
+  text-align: var(--str-t-align, left) !important;
+}
+body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text p {
+  font-size: inherit !important;
+  line-height: inherit !important;
+  margin-bottom: var(--str-t-para-gap, 0.6em) !important;
+  text-indent: var(--str-t-indent, 0em) !important;
 }
 body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
   display: none !important;
@@ -470,6 +488,7 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes .mes_block > .me
   column-gap: ${COL_GAP}px !important;
   column-fill: auto !important;
   overflow: visible !important;
+  will-change: transform;
   font-size: var(--str-font-size, 17px) !important;
   line-height: var(--str-line-height, 1.85) !important;
   letter-spacing: 0.02em !important;
