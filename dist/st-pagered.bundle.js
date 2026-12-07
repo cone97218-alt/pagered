@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build c5fb3140 | 2026-12-07T16:08:28.440Z
+// ST-PageRed Bundle | build edb62bfb | 2026-12-07T16:20:57.975Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'c5fb3140';
+  const BUILD_HASH = 'edb62bfb';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1377,12 +1377,13 @@ body.str-reading.str-mode-theme.str-hide-top #sheld {
   padding-top: max(var(--str-t-pad-top, 44px), var(--str-sat, 0px)) !important;
   box-sizing: border-box !important;
 }
-body.str-reading.str-mode-theme.str-hide-top.str-hide-bot #sheld {
-  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
-}
 body.str-reading.str-mode-theme.str-hide-top #chat {
   flex: 1 1 0% !important;
   min-height: 0 !important;
+}
+/* Keep #chat visually full-bleed to the bottom edge while text clears home-indicator safe area inside #chat */
+body.str-reading.str-mode-theme.str-hide-bot #chat {
+  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
 }
 /* Theme Mode with native top bar visible: apply top/bottom padding directly on #chat */
 body.str-reading.str-mode-theme:not(.str-hide-top) #chat {

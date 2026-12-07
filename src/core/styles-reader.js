@@ -124,12 +124,13 @@ body.str-reading.str-mode-theme.str-hide-top #sheld {
   padding-top: max(var(--str-t-pad-top, 44px), var(--str-sat, 0px)) !important;
   box-sizing: border-box !important;
 }
-body.str-reading.str-mode-theme.str-hide-top.str-hide-bot #sheld {
-  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
-}
 body.str-reading.str-mode-theme.str-hide-top #chat {
   flex: 1 1 0% !important;
   min-height: 0 !important;
+}
+/* Keep #chat visually full-bleed to the bottom edge while text clears home-indicator safe area inside #chat */
+body.str-reading.str-mode-theme.str-hide-bot #chat {
+  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
 }
 /* Theme Mode with native top bar visible: apply top/bottom padding directly on #chat */
 body.str-reading.str-mode-theme:not(.str-hide-top) #chat {
