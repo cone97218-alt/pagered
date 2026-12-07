@@ -1,42 +1,22 @@
-// Lightweight performance guard: iframe hibernation, blur cleanup, and lazy rendering
+// Lightweight performance guard: iframe hibernation and optional blur cleanup
 
 const antilag = (() => {
   let sweepTimer = null;
   let lazyWakeObs = null;
 
   function buildAntiLagCss(prefs) {
-    let css = '';
-    if (prefs.cleanBlur) {
-      css += `
+    if (!prefs.cleanBlur) return '';
+    return `
+body.str-reading #sheld,
 body.str-reading #chat,
 body.str-reading #chat .mes[data-str-active="1"],
 body.str-reading #chat .mes[data-str-active="1"] .mes_block,
-body.str-reading #chat .mes[data-str-active="1"] .mes_text {
+body.str-reading #chat .mes[data-str-active="1"] .mes_text,
+body.str-reading #chat .mes[data-str-active="1"] .mes_text * {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-body.str-reading.str-turning #chat .mes_text *,
-body.str-reading.str-turning .str-turn-layer .mes_text * {
-  animation-play-state: paused !important;
-  transition: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  filter: none !important;
-}
 `;
-    }
-    if (prefs.lazyRender) {
-      css += `
-body:not(.str-reading) #chat > .mes {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 260px;
-}
-body:not(.str-reading) #chat > .mes:nth-last-child(-n+5) {
-  content-visibility: visible !important;
-}
-`;
-    }
-    return css;
   }
 
   function apply() {

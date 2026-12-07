@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build b007742d | 2026-12-07T09:23:05.002Z
+// ST-PageRed Bundle | build 81d35aec | 2026-12-07T09:38:11.057Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'b007742d';
+  const BUILD_HASH = '81d35aec';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -157,11 +157,9 @@ const DEFAULT_PREFS = {
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,
-  panelTheme: 'auto',
   // Anti-lag independent switches
   hibernateIframes: true,
   cleanBlur: false,
-  lazyRender: true,
   // Pure book mode visual settings
   purePaper: '#f3efe6',
   pureInk: '#322d26',
@@ -330,31 +328,6 @@ function getChatKey() {
   return 'default';
 }
 
-function detectHostDark() {
-  try {
-    const temp = doc.createElement('div');
-    temp.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;color:var(--SmartThemeBodyColor,#ffffff);';
-    doc.body.appendChild(temp);
-    const rgb = host.getComputedStyle(temp).color;
-    temp.remove();
-    const m = rgb && rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (m) {
-      const lum = (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3])) / 255;
-      return lum > 0.55;
-    }
-  } catch {}
-  try {
-    return Boolean(host.matchMedia && host.matchMedia('(prefers-color-scheme: dark)').matches);
-  } catch {
-    return true;
-  }
-}
-
-function resolveUiMode(panelTheme) {
-  if (panelTheme === 'light' || panelTheme === 'dark') return panelTheme;
-  return detectHostDark() ? 'dark' : 'light';
-}
-
 // === src/store.js ===
 // Persistent preferences & per-chat reading positions (IndexedDB primary + localStorage sync)
 
@@ -362,7 +335,14 @@ const store = (() => {
   let dbPromise = null;
   let state = Object.assign({}, DEFAULT_PREFS);
   let positions = {};
+  let hasLocalMutation = false;
   const listeners = new Set();
+
+  function clampNum(val, min, max, fallback) {
+    if (val === null || val === undefined || val === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  }
 
   function openKV() {
     if (dbPromise) return dbPromise;
@@ -425,29 +405,28 @@ const store = (() => {
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
-    if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
     out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;
     out.pureQuote = normalizeHex(out.pureQuote) || DEFAULT_PREFS.pureQuote;
-    out.pureFontSize = Math.min(32, Math.max(12, Number(out.pureFontSize) || 17));
-    out.pureLineHeight = Math.min(2.6, Math.max(1.2, Number(out.pureLineHeight) || 1.85));
-    out.pureParaGap = Math.min(2.4, Math.max(0, Number(out.pureParaGap) ?? 0.9));
-    out.pureLetterSpacing = Math.min(6, Math.max(-1, Number(out.pureLetterSpacing) || 0));
+    out.pureFontSize = clampNum(out.pureFontSize, 12, 32, DEFAULT_PREFS.pureFontSize);
+    out.pureLineHeight = clampNum(out.pureLineHeight, 1.2, 2.6, DEFAULT_PREFS.pureLineHeight);
+    out.pureParaGap = clampNum(out.pureParaGap, 0, 2.4, DEFAULT_PREFS.pureParaGap);
+    out.pureLetterSpacing = clampNum(out.pureLetterSpacing, -1, 6, DEFAULT_PREFS.pureLetterSpacing);
     if (!FONT_WEIGHTS.some((w) => w.id === out.pureFontWeight)) out.pureFontWeight = 'normal';
-    out.purePadX = Math.min(64, Math.max(8, Number(out.purePadX) || 22));
-    out.purePadY = Math.min(64, Math.max(0, Number(out.purePadY) ?? 12));
+    out.purePadX = clampNum(out.purePadX, 8, 64, DEFAULT_PREFS.purePadX);
+    out.purePadY = clampNum(out.purePadY, 0, 64, DEFAULT_PREFS.purePadY);
 
-    out.themeFontSize = Math.min(32, Math.max(12, Number(out.themeFontSize) || 16));
-    out.themeLineHeight = Math.min(2.6, Math.max(1.2, Number(out.themeLineHeight) || 1.7));
-    out.themeParaGap = Math.min(2.4, Math.max(0, Number(out.themeParaGap) ?? 0.6));
-    out.themeLetterSpacing = Math.min(6, Math.max(-1, Number(out.themeLetterSpacing) || 0));
+    out.themeFontSize = clampNum(out.themeFontSize, 12, 32, DEFAULT_PREFS.themeFontSize);
+    out.themeLineHeight = clampNum(out.themeLineHeight, 1.2, 2.6, DEFAULT_PREFS.themeLineHeight);
+    out.themeParaGap = clampNum(out.themeParaGap, 0, 2.4, DEFAULT_PREFS.themeParaGap);
+    out.themeLetterSpacing = clampNum(out.themeLetterSpacing, -1, 6, DEFAULT_PREFS.themeLetterSpacing);
     if (!FONT_WEIGHTS.some((w) => w.id === out.themeFontWeight)) out.themeFontWeight = 'normal';
-    out.themePadTop = Math.min(120, Math.max(0, Number(out.themePadTop) ?? 44));
-    out.themePadBottom = Math.min(120, Math.max(0, Number(out.themePadBottom) ?? 16));
-    out.themePadLeft = Math.min(48, Math.max(-24, Number(out.themePadLeft) || 0));
-    out.themePadRight = Math.min(48, Math.max(-24, Number(out.themePadRight) || 0));
-    out.statusScale = Math.min(1, Math.max(0.35, Number(out.statusScale) || 1));
+    out.themePadTop = clampNum(out.themePadTop, 0, 120, DEFAULT_PREFS.themePadTop);
+    out.themePadBottom = clampNum(out.themePadBottom, 0, 120, DEFAULT_PREFS.themePadBottom);
+    out.themePadLeft = clampNum(out.themePadLeft, -24, 48, DEFAULT_PREFS.themePadLeft);
+    out.themePadRight = clampNum(out.themePadRight, -24, 48, DEFAULT_PREFS.themePadRight);
+    out.statusScale = clampNum(out.statusScale, 0.35, 1, DEFAULT_PREFS.statusScale);
     if (!out.customFonts || typeof out.customFonts !== 'object' || Array.isArray(out.customFonts)) {
       out.customFonts = {};
     }
@@ -507,7 +486,7 @@ const store = (() => {
     ]);
     if (lifecycle.disposed) return;
     let changed = false;
-    if (savedPrefs && typeof savedPrefs === 'object') {
+    if (!hasLocalMutation && savedPrefs && typeof savedPrefs === 'object') {
       const next = sanitizePrefs(savedPrefs);
       if (JSON.stringify(next) !== JSON.stringify(state)) {
         state = next;
@@ -543,6 +522,7 @@ const store = (() => {
       }
     }
     if (!changedKeys.length) return;
+    hasLocalMutation = true;
     state = sanitizePrefs(state);
     persistPrefs();
     emit(changedKeys);
@@ -825,6 +805,8 @@ const wallpaperDB = (() => {
 
 const fontManager = (() => {
   let dbPromise = null;
+  let applySeq = 0;
+  let lastAppliedSig = null;
   const activeBlobUrls = new Map();
 
   function openDB() {
@@ -991,6 +973,7 @@ html body #str-badge {
   }
 
   async function applyActiveFont() {
+    const seq = ++applySeq;
     const prefs = store.get();
     const isPure = prefs.visualMode === 'pure';
     const activeFamily = isPure ? prefs.pureFontFamily : prefs.themeFontFamily;
@@ -1023,7 +1006,13 @@ html body #str-badge {
       }
     }
 
-    if (lifecycle.disposed) return;
+    if (lifecycle.disposed || seq !== applySeq) return;
+
+    const sig = `${remoteUrl}\0${inlineCss}\0${fontStack}`;
+    if (sig === lastAppliedSig && (!fontStack || doc.getElementById(STYLE_FONT_ID))) {
+      return;
+    }
+    lastAppliedSig = sig;
 
     let linkEl = doc.getElementById(LINK_FONT_ID);
     if (remoteUrl) {
@@ -1125,45 +1114,25 @@ html body #str-badge {
 })();
 
 // === src/core/antilag.js ===
-// Lightweight performance guard: iframe hibernation, blur cleanup, and lazy rendering
+// Lightweight performance guard: iframe hibernation and optional blur cleanup
 
 const antilag = (() => {
   let sweepTimer = null;
   let lazyWakeObs = null;
 
   function buildAntiLagCss(prefs) {
-    let css = '';
-    if (prefs.cleanBlur) {
-      css += `
+    if (!prefs.cleanBlur) return '';
+    return `
+body.str-reading #sheld,
 body.str-reading #chat,
 body.str-reading #chat .mes[data-str-active="1"],
 body.str-reading #chat .mes[data-str-active="1"] .mes_block,
-body.str-reading #chat .mes[data-str-active="1"] .mes_text {
+body.str-reading #chat .mes[data-str-active="1"] .mes_text,
+body.str-reading #chat .mes[data-str-active="1"] .mes_text * {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-body.str-reading.str-turning #chat .mes_text *,
-body.str-reading.str-turning .str-turn-layer .mes_text * {
-  animation-play-state: paused !important;
-  transition: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  filter: none !important;
-}
 `;
-    }
-    if (prefs.lazyRender) {
-      css += `
-body:not(.str-reading) #chat > .mes {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 260px;
-}
-body:not(.str-reading) #chat > .mes:nth-last-child(-n+5) {
-  content-visibility: visible !important;
-}
-`;
-    }
-    return css;
   }
 
   function apply() {
@@ -1371,12 +1340,6 @@ body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :
   break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
   box-sizing: border-box !important;
-}
-body.str-reading #chat > [data-str-active="1"] .mes_text .str-flow-break {
-  max-height: none !important;
-  overflow: visible !important;
-  break-inside: auto !important;
-  -webkit-column-break-inside: auto !important;
 }
 body.str-reading #chat > [data-str-active="1"] .mes_text pre {
   white-space: pre-wrap !important;
@@ -1658,8 +1621,7 @@ body.str-reading.str-mode-pure .str-chat-clone {
 body.str-reading.str-mode-pure.str-scroll-mode #chat {
   touch-action: pan-y !important;
 }
-body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone,
-body.str-reading.str-mode-pure .str-curl-back-content > .str-chat-clone {
+body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone {
   background: transparent !important;
   background-image: none !important;
 }
@@ -2033,17 +1995,6 @@ body.str-reading.str-mode-pure.str-turning #chat {
   position: absolute;
   inset: 0;
   background-color: color-mix(in srgb, var(--str-mid-bg, var(--str-paper, #f3efe6)) 95%, var(--str-ink, #322d26) 5%);
-}
-.str-curl-back-content {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 0;
-  opacity: 0.30;
-  pointer-events: none;
-  will-change: transform;
-  contain: layout style paint;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
 }
 .str-curl-back-sheen {
   position: absolute;
@@ -2591,7 +2542,7 @@ void main() {
 
 const pageAnimator = (() => {
   let activeTurn = null;
-  let memCache = null; // { source, frontBlock, backBlock }
+  let memCache = null; // { source, frontBlock }
 
   function stripIds(el) {
     if (el.hasAttribute && el.hasAttribute('id')) el.removeAttribute('id');
@@ -2602,7 +2553,7 @@ const pageAnimator = (() => {
     memCache = null;
   }
 
-  function getCachedBlock(mesEl, slot = 'front') {
+  function getCachedBlock(mesEl) {
     const srcBlock = mesEl?.querySelector('.mes_block');
     if (!srcBlock) return null;
     if (!memCache || memCache.source !== mesEl) {
@@ -2610,21 +2561,17 @@ const pageAnimator = (() => {
       c.querySelectorAll('script, iframe, video, audio, object, embed, .mes_reasoning_details, .mes_reasoning_header, .mes_reasoning_content').forEach((n) => n.remove());
       stripIds(c);
       c.scrollLeft = 0;
-      memCache = { source: mesEl, frontBlock: c, backBlock: null };
-    }
-    if (slot === 'back') {
-      if (!memCache.backBlock) memCache.backBlock = memCache.frontBlock.cloneNode(true);
-      return memCache.backBlock;
+      memCache = { source: mesEl, frontBlock: c };
     }
     return memCache.frontBlock;
   }
 
-  function prewarm(_sheldEl, _headerEl, _footerEl, mesEl) {
+  function prewarm(mesEl) {
     if (!mesEl) return;
-    getCachedBlock(mesEl, 'front');
+    getCachedBlock(mesEl);
   }
 
-  function buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, slot = 'front') {
+  function buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll) {
     const cloneChat = doc.createElement('div');
     cloneChat.className = 'str-chat-clone';
 
@@ -2642,7 +2589,7 @@ const pageAnimator = (() => {
 
     const mClone = doc.createElement('div');
     mClone.className = mesEl.className;
-    const cBlock = getCachedBlock(mesEl, slot);
+    const cBlock = getCachedBlock(mesEl);
     if (cBlock) {
       const colStr = `${colW}px`;
       if (cBlock.style.getPropertyValue('--str-vp-w') !== colStr) cBlock.style.setProperty('--str-vp-w', colStr);
@@ -3025,7 +2972,7 @@ const pageAnimator = (() => {
     layer.className = 'str-turn-layer';
     const leaf = doc.createElement('div');
     leaf.className = 'str-turn-leaf';
-    leaf.appendChild(buildChatClone(headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft, 'front'));
+    leaf.appendChild(buildChatClone(headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft));
     layer.appendChild(leaf);
     sheldEl.appendChild(layer);
 
@@ -3187,119 +3134,10 @@ const pageAnimator = (() => {
   return { start, finishImmediate, cancel, isTurning, invalidateCache, prewarm };
 })();
 
-// === src/core/engine.js ===
-// Single-Chapter Focus Pagination Engine
-// Theme Mode: #chat multi-column viewport (gap 0, exact 100% width)
-// Pure Mode:  .mes_block scroll viewport + .mes_text multi-column (gap COL_GAP)
+// === src/core/chrome.js ===
+// Reader Chrome: Pure Mode header/footer and Theme Mode page badge
 
-const readerEngine = (() => {
-  let chatEl = null;
-  let sheldEl = null;
-  let activeMes = null;
-  let activeIndex = 0;
-  let page = 0;
-  let totalPages = 1;
-  let colW = 300;
-  let isEnabled = false;
-  let layoutRaf = 0;
-  let pendingSync = false;
-  let pendingFollowAfterId = null;
-  let pendingFollowUntil = 0;
-  let lastBarCloseAt = 0;
-  let lockedSheldH = 0;
-  let unlockTimer = null;
-  let vpRaf = 0;
-  let wasKbOpen = false;
-  let origThemeColor = null;
-  let chatObserver = null;
-  let formResizeObserver = null;
-  let unbindST = null;
-  let isScrollTopLocked = false;
-  let lastChatKey = null;
-  let isRestoring = false;
-  let restoreSettleTimer = null;
-
-  function lockChatScrollTop(lock) {
-    if (!chatEl) return;
-    if (lock) {
-      if (isScrollTopLocked) return;
-      try {
-        const proto = host.Element?.prototype || Element.prototype;
-        const descTop = Object.getOwnPropertyDescriptor(proto, 'scrollTop');
-        const descHeight = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
-        if (!descTop) return;
-        Object.defineProperty(chatEl, 'scrollTop', {
-          get() { return 0; },
-          set(val) {
-            if (doc.body.classList.contains('str-reading') && !doc.body.classList.contains('str-scroll-mode')) {
-              if (descTop.get.call(chatEl) !== 0) descTop.set.call(chatEl, 0);
-              return;
-            }
-            descTop.set.call(chatEl, val);
-          },
-          configurable: true,
-        });
-        if (descHeight) {
-          Object.defineProperty(chatEl, 'scrollHeight', {
-            get() {
-              if (doc.body.classList.contains('str-reading') && !doc.body.classList.contains('str-scroll-mode')) {
-                return chatEl.clientHeight || 0;
-              }
-              return descHeight.get.call(chatEl);
-            },
-            configurable: true,
-          });
-        }
-        isScrollTopLocked = true;
-        if (descTop.get.call(chatEl) !== 0) descTop.set.call(chatEl, 0);
-      } catch {}
-    } else if (isScrollTopLocked) {
-      try {
-        delete chatEl.scrollTop;
-        delete chatEl.scrollHeight;
-      } catch {}
-      isScrollTopLocked = false;
-    }
-  }
-
-  const wordCountCache = new WeakMap();
-  const scrollBoundSet = new WeakSet();
-  const wrappedSigCache = new WeakMap();
-  const changeListeners = new Set();
-
-  function classifyMessageBlocks(mes) {
-    const mt = getMesText(mes);
-    if (!mt) return;
-    const sig = `${mt.childElementCount}:${mt.textContent?.length || 0}`;
-    if (wrappedSigCache.get(mes) === sig) return;
-    wrappedSigCache.set(mes, sig);
-
-    mt.querySelectorAll('details').forEach((det) => {
-      det.classList.toggle('str-rich-details', Boolean(det.querySelector('iframe, table, svg, canvas, style, img, input, button')));
-    });
-
-    for (const child of mt.children) {
-      if (!child || ['P', 'DETAILS', 'STYLE', 'SCRIPT', 'HR', 'BR', 'IFRAME', 'PRE'].includes(child.tagName)) continue;
-      const pCount = child.querySelectorAll('p').length;
-      const textLen = (child.textContent || '').replace(/\s+/g, '').length;
-      if ((pCount >= 2 && textLen > 160) || textLen > 260) {
-        child.classList.remove('str-status-card');
-        continue;
-      }
-      const isCard = Boolean(child.querySelector('input[type="checkbox"], input[type="radio"], button, [onclick]'))
-        || (Boolean(child.querySelector('table, svg, canvas, iframe')) && pCount <= 1);
-      child.classList.toggle('str-status-card', isCard);
-    }
-
-    mt.querySelectorAll('div, section, article, blockquote').forEach((el) => {
-      if (el.classList.contains('str-flow-break') || el.classList.contains('str-status-card') || el.closest('details')) return;
-      if (el.querySelector('iframe, table, svg, canvas, style, input, button, details')) return;
-      if (el.querySelector('p') && el.offsetHeight > 140) {
-        el.classList.add('str-flow-break');
-      }
-    });
-  }
-
+const readerChrome = (() => {
   let headerEl = null;
   let headingEl = null;
   let headCatalogBtn = null;
@@ -3312,112 +3150,7 @@ const readerEngine = (() => {
   let scrollNextBtn = null;
   let badgeEl = null;
 
-  function emitChange(reason) {
-    const info = getStatus();
-    changeListeners.forEach((fn) => {
-      try { fn(info, reason); } catch {}
-    });
-  }
-
-  function onChange(fn) {
-    changeListeners.add(fn);
-    return () => changeListeners.delete(fn);
-  }
-
-  function isPureMode() {
-    return store.get().visualMode === 'pure';
-  }
-
-  function getActiveFlipMode() {
-    const p = store.get();
-    return p.visualMode === 'pure' ? p.pureFlipMode : p.themeFlipMode;
-  }
-
-  function isActiveSwipeEnabled() {
-    const p = store.get();
-    return p.visualMode === 'pure' ? Boolean(p.pureSwipeEnabled) : Boolean(p.themeSwipeEnabled);
-  }
-
-  function isActiveTapFlipEnabled() {
-    const p = store.get();
-    return p.visualMode === 'pure' ? Boolean(p.pureTapFlipEnabled) : Boolean(p.themeTapFlipEnabled);
-  }
-
-  function isToolCallMessage(mes) {
-    if (!mes) return false;
-    return mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes');
-  }
-
-  function getAllMessages() {
-    if (!chatEl) return [];
-    return Array.from(chatEl.querySelectorAll(':scope > .mes[mesid]'));
-  }
-
-  function hasChatMessages() {
-    if (!chatEl) return false;
-    // Never activate reading mode on SillyTavern's landing/welcome page
-    if (chatEl.querySelector('.welcomePanel, #welcomePanel, .welcome_panel')) return false;
-    return Boolean(chatEl.querySelector(':scope > .mes[mesid]'));
-  }
-
-  function isReadingActive() {
-    return isEnabled && hasChatMessages();
-  }
-
-  function suspendToWelcome() {
-    pageAnimator.cancel();
-    pendingSync = false;
-    lockSheldHeight(false);
-    clearBottomInline();
-    doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
-    unmountChrome();
-    if (chatEl) {
-      chatEl.style.removeProperty('--str-col-w');
-      chatEl.scrollLeft = 0;
-      chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
-    }
-    activeMes = null;
-    applyAppearance();
-  }
-
-  function getNavigableMessages() {
-    const list = getAllMessages();
-    if (store.get().toolCallMode === 'skip') {
-      const filtered = list.filter((m) => !isToolCallMessage(m));
-      if (filtered.length) return filtered;
-    }
-    return list;
-  }
-
-  function getMesBlock(mes = activeMes) {
-    return mes ? mes.querySelector('.mes_block') : null;
-  }
-
-  function getMesText(mes = activeMes) {
-    return mes ? mes.querySelector('.mes_text') : null;
-  }
-
-  function getWordCount(mes) {
-    const t = getMesText(mes);
-    if (!t) return 0;
-    const raw = t.textContent || '';
-    const cached = wordCountCache.get(mes);
-    if (cached && cached.rawLen === raw.length) return cached.count;
-    const count = raw.replace(/\s+/g, '').length;
-    wordCountCache.set(mes, { rawLen: raw.length, count });
-    return count;
-  }
-
-  function getScrollViewport(mes = activeMes) {
-    if (isPureMode()) return getMesBlock(mes);
-    return chatEl;
-  }
-
-  function getColumnStep() {
-    return isPureMode() ? (colW + COL_GAP) : colW;
-  }
-
-  function ensureChrome() {
+  function ensure() {
     if (!headerEl) {
       headerEl = doc.createElement('div');
       headerEl.id = 'str-header';
@@ -3459,15 +3192,15 @@ const readerEngine = (() => {
       scrollNextBtn = doc.createElement('button');
       scrollNextBtn.type = 'button';
       scrollNextBtn.textContent = '下一章';
-      scrollPrevBtn.addEventListener('click', (e) => { e.stopPropagation(); turn(-1); });
-      scrollNextBtn.addEventListener('click', (e) => { e.stopPropagation(); turn(1); });
+      scrollPrevBtn.addEventListener('click', (e) => { e.stopPropagation(); readerEngine.turn(-1); });
+      scrollNextBtn.addEventListener('click', (e) => { e.stopPropagation(); readerEngine.turn(1); });
       scrollNavEl.append(scrollPrevBtn, scrollNextBtn);
       footRightEl = doc.createElement('span');
       footerEl.append(footLeftEl, scrollNavEl, footRightEl);
       footerEl.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
         e.stopPropagation();
-        if (isFullscreenShell()) setBotBar(!isBotOpen());
+        fullscreenShell.toggleBotBar();
       });
     }
 
@@ -3481,10 +3214,10 @@ const readerEngine = (() => {
     }
   }
 
-  function mountChrome() {
+  function mount(chatEl, isPure) {
     if (!chatEl) return;
-    ensureChrome();
-    if (isPureMode()) {
+    ensure();
+    if (isPure) {
       if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
       if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
       if (badgeEl.isConnected) badgeEl.remove();
@@ -3495,14 +3228,19 @@ const readerEngine = (() => {
     }
   }
 
-  function unmountChrome() {
+  function unmount() {
     headerEl?.remove();
     footerEl?.remove();
     badgeEl?.remove();
   }
 
-  function updateIndicators() {
-    const prefs = store.get();
+  function setQuickPageText(txt) {
+    if (footRightEl && footRightEl.textContent !== txt) {
+      footRightEl.textContent = txt;
+    }
+  }
+
+  function update({ activeMes, isScroll, page, totalPages, words, scrollPct, canPrevChap, canNextChap, badgeStyle }) {
     if (!activeMes) {
       if (headingEl) headingEl.textContent = '翻页阅读';
       if (footLeftEl) footLeftEl.textContent = '';
@@ -3519,37 +3257,610 @@ const readerEngine = (() => {
     const title = `#${mesId} ${chName}`.trim();
     if (headingEl && headingEl.textContent !== title) headingEl.textContent = title;
 
-    const words = getWordCount(activeMes);
     const leftTxt = words ? `${words.toLocaleString()} 字` : '';
     if (footLeftEl && footLeftEl.textContent !== leftTxt) footLeftEl.textContent = leftTxt;
 
     let rightTxt = '';
-    if (getActiveFlipMode() === 'scroll') {
-      const vp = getScrollViewport(activeMes);
-      const maxSc = vp ? Math.max(0, vp.scrollHeight - vp.clientHeight) : 0;
-      const pct = maxSc > 2 ? Math.min(100, Math.max(0, Math.round((vp.scrollTop / maxSc) * 100))) : 100;
-      rightTxt = `${pct}%`;
-      const navList = getNavigableMessages();
-      const idx = navList.indexOf(activeMes);
-      if (scrollPrevBtn) scrollPrevBtn.disabled = idx <= 0;
-      if (scrollNextBtn) scrollNextBtn.disabled = idx < 0 || idx >= navList.length - 1;
+    if (isScroll) {
+      rightTxt = `${scrollPct}%`;
+      if (scrollPrevBtn) scrollPrevBtn.disabled = !canPrevChap;
+      if (scrollNextBtn) scrollNextBtn.disabled = !canNextChap;
     } else {
       rightTxt = `${page + 1} / ${totalPages}`;
     }
 
     if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
     if (badgeEl) {
-      const bStyle = prefs.themeBadgeStyle || 'pill';
+      const bStyle = badgeStyle || 'pill';
       if (badgeEl.getAttribute('data-badge-style') !== bStyle) {
         badgeEl.setAttribute('data-badge-style', bStyle);
       }
       const badgeTxt = bStyle === 'minimal' ? rightTxt : `${mesId} · ${rightTxt}`;
       if (badgeEl.textContent !== badgeTxt) badgeEl.textContent = badgeTxt;
-      const pct = getActiveFlipMode() === 'scroll'
-        ? rightTxt
-        : `${Math.round(((page + 1) / Math.max(1, totalPages)) * 100)}%`;
+      const pct = isScroll ? rightTxt : `${Math.round(((page + 1) / Math.max(1, totalPages)) * 100)}%`;
       badgeEl.style.setProperty('--str-progress', pct);
     }
+  }
+
+  function getElements() {
+    return { headerEl, footerEl, badgeEl };
+  }
+
+  function isChromeNode(node) {
+    if (!node) return false;
+    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node));
+  }
+
+  addCleanup(unmount);
+
+  return { mount, unmount, update, setQuickPageText, getElements, isChromeNode };
+})();
+
+// === src/core/fullscreen-shell.js ===
+// Fullscreen Shell: Top/Bottom bar reveal, sheld height lock & visualViewport keyboard sync
+
+const fullscreenShell = (() => {
+  let sheldEl = null;
+  let onRelayout = null;
+  let lockedSheldH = 0;
+  let unlockTimer = null;
+  let vpRaf = 0;
+  let wasKbOpen = false;
+  let lastBarCloseAt = 0;
+  let formResizeObserver = null;
+
+  const isFullscreen = () => doc.body.classList.contains('str-fullscreen-shell');
+  const isTopOpen = () => doc.body.classList.contains('str-top-open');
+  const isBotOpen = () => doc.body.classList.contains('str-bot-open');
+  const isLocked = () => Boolean(lockedSheldH);
+  const isRecentlyClosed = (ms = 350) => (Date.now() - lastBarCloseAt) < ms;
+  const hasOpenDrawer = () => Boolean(
+    doc.querySelector('#top-settings-holder .drawer-content.openDrawer, #rightNavHolder .drawer-content.openDrawer')
+  );
+
+  function lockSheldHeight(lock) {
+    if (unlockTimer) {
+      host.clearTimeout(unlockTimer);
+      unlockTimer = null;
+    }
+    if (!sheldEl || !isFullscreen()) return;
+    if (lock) {
+      const h = lockedSheldH || sheldEl.clientHeight || host.innerHeight;
+      if (h > 200) {
+        lockedSheldH = h;
+        sheldEl.style.setProperty('height', `${h}px`, 'important');
+        sheldEl.style.setProperty('bottom', 'auto', 'important');
+      }
+    } else {
+      sheldEl.style.removeProperty('height');
+      sheldEl.style.removeProperty('bottom');
+      lockedSheldH = 0;
+    }
+  }
+
+  function clearBottomInline() {
+    const form = doc.getElementById('form_sheld');
+    if (!form) return;
+    form.style.removeProperty('top');
+    form.style.removeProperty('bottom');
+  }
+
+  function syncBottomPos() {
+    if (!isFullscreen() || !isBotOpen()) return;
+    const form = doc.getElementById('form_sheld');
+    if (!form) return;
+    const vv = host.visualViewport;
+    const viewTop = vv ? (vv.offsetTop || 0) : 0;
+    const viewH = vv ? vv.height : (host.innerHeight || doc.documentElement.clientHeight || 0);
+    const formH = form.getBoundingClientRect().height || 52;
+    const targetTop = Math.max(viewTop + 48, Math.round(viewTop + viewH - formH));
+    form.style.setProperty('bottom', 'auto', 'important');
+    form.style.setProperty('top', `${targetTop}px`, 'important');
+  }
+
+  function setTopBar(open) {
+    if (!isFullscreen()) return;
+    const show = Boolean(open);
+    const was = isTopOpen();
+    doc.body.classList.toggle('str-top-open', show);
+    if (show) setBotBar(false);
+    else if (was) lastBarCloseAt = Date.now();
+  }
+
+  function setBotBar(open) {
+    if (!isFullscreen()) return;
+    const show = Boolean(open);
+    const was = isBotOpen();
+    doc.body.classList.toggle('str-bot-open', show);
+    if (show) {
+      doc.body.classList.remove('str-top-open');
+      lockSheldHeight(true);
+      syncBottomPos();
+      host.setTimeout(syncBottomPos, 60);
+    } else {
+      if (was) lastBarCloseAt = Date.now();
+      clearBottomInline();
+      const form = doc.getElementById('form_sheld');
+      if (form && form.contains(doc.activeElement)) {
+        try { doc.activeElement.blur(); } catch {}
+      }
+      if (unlockTimer) host.clearTimeout(unlockTimer);
+      unlockTimer = host.setTimeout(() => {
+        unlockTimer = null;
+        if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
+          lockSheldHeight(false);
+          onRelayout?.();
+        }
+      }, 200);
+    }
+  }
+
+  function toggleBotBar() {
+    if (isFullscreen()) setBotBar(!isBotOpen());
+  }
+
+  function closeBars() {
+    lastBarCloseAt = Date.now();
+    if (!hasOpenDrawer()) setTopBar(false);
+    setBotBar(false);
+  }
+
+  function updateViewport() {
+    vpRaf = 0;
+    if (!isFullscreen()) return;
+    const vv = host.visualViewport;
+    const ih = host.innerHeight || doc.documentElement.clientHeight || 0;
+    const kbOpen = Boolean(vv && ih - vv.height > 100);
+    doc.body.classList.toggle('str-kb-open', kbOpen);
+    doc.documentElement.style.setProperty('--str-vh', kbOpen ? `${Math.round(vv.height)}px` : '100dvh');
+    doc.documentElement.style.setProperty('--str-vtop', kbOpen ? `${Math.max(0, Math.round(vv.offsetTop || 0))}px` : '0px');
+    syncBottomPos();
+    if (wasKbOpen && !kbOpen && !isBotOpen()) {
+      if (unlockTimer) host.clearTimeout(unlockTimer);
+      unlockTimer = host.setTimeout(() => {
+        unlockTimer = null;
+        if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
+          lockSheldHeight(false);
+          onRelayout?.();
+        }
+      }, 180);
+    }
+    wasKbOpen = kbOpen;
+  }
+
+  function scheduleViewport() {
+    if (!vpRaf && isFullscreen()) {
+      vpRaf = host.requestAnimationFrame(updateViewport);
+    }
+  }
+
+  function reset() {
+    lockSheldHeight(false);
+    clearBottomInline();
+    doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
+  }
+
+  function init(sheld, relayoutCb) {
+    sheldEl = sheld;
+    onRelayout = relayoutCb;
+
+    const formEl = doc.getElementById('form_sheld');
+    if (formEl && typeof host.ResizeObserver === 'function') {
+      formResizeObserver = new host.ResizeObserver(() => {
+        if (isBotOpen()) syncBottomPos();
+      });
+      formResizeObserver.observe(formEl);
+    }
+
+    if (host.visualViewport) {
+      onHost(host.visualViewport, 'resize', scheduleViewport, { passive: true });
+      onHost(host.visualViewport, 'scroll', scheduleViewport, { passive: true });
+    }
+  }
+
+  addCleanup(() => {
+    if (vpRaf) { host.cancelAnimationFrame(vpRaf); vpRaf = 0; }
+    if (unlockTimer) { host.clearTimeout(unlockTimer); unlockTimer = null; }
+    if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
+    reset();
+    ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
+  });
+
+  return {
+    init,
+    isFullscreen,
+    isTopOpen,
+    isBotOpen,
+    isLocked,
+    isRecentlyClosed,
+    hasOpenDrawer,
+    setTopBar,
+    setBotBar,
+    toggleBotBar,
+    closeBars,
+    syncBottomPos,
+    scheduleViewport,
+    reset,
+  };
+})();
+
+// === src/core/gestures.js ===
+// Gesture, Tap-Zone, Keyboard & Send-Follow Input Controller
+
+const readerGestures = (() => {
+  // Do NOT block #str-header so tapping the header title/blank area smoothly reveals #top-bar!
+  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-footer,#str-badge';
+
+  function isInteractiveTarget(target) {
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest(BASE_INTERACTIVE)) return true;
+    const custom = (store.get().whitelistSelector || '').trim();
+    if (custom) {
+      try { if (target.closest(custom)) return true; } catch {}
+    }
+    return false;
+  }
+
+  function isInsideScrollableSubcard(chatEl, target) {
+    let el = target;
+    while (el && el !== chatEl) {
+      if (el.classList?.contains('mes_text') || el.classList?.contains('mes_block')) break;
+      if (el.matches?.('pre, details[open], .str-status-card, .str-rich-details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
+        const oy = host.getComputedStyle(el).overflowY;
+        if (oy === 'auto' || oy === 'scroll') return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  function bind(chatEl, api) {
+    let drag = null;
+    let suppressTapUntil = 0;
+
+    // Never stopPropagation on touchstart/touchend/touchmove so external long-press menus on document receive events!
+    onHost(chatEl, 'touchmove', (e) => {
+      if (!api.isReadingActive()) return;
+      if (api.getActiveFlipMode() === 'scroll' || isInsideScrollableSubcard(chatEl, e.target)) return;
+      if (drag && drag.dir && e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    onHost(chatEl, 'pointerdown', (e) => {
+      if (!api.isReadingActive() || !api.isActiveSwipeEnabled()) return;
+      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (api.getActiveFlipMode() === 'scroll') return;
+      if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.isRecentlyClosed(350)) return;
+      if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(chatEl, e.target)) return;
+
+      const rect = chatEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const vertical = api.getActiveFlipMode() === 'vertical';
+      const now = host.performance.now();
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        startTime: now,
+        lastPos: vertical ? e.clientY : e.clientX,
+        lastTime: now,
+        velocity: 0,
+        span: vertical
+          ? Math.max(200, rect.height * 0.7)
+          : (!api.isPureMode() && api.getActiveFlipMode() === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
+        vertical,
+        val: 0,
+        dir: 0,
+        turnHandle: null,
+        raf: 0,
+      };
+    });
+
+    onHost(chatEl, 'pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      const primary = drag.vertical ? dy : dx;
+      const cross = drag.vertical ? dx : dy;
+      const hSpan = Math.max(200, chatEl.clientHeight || host.innerHeight || 600);
+      drag.grabY = Math.max(0.15, Math.min(0.85, 0.5 + dy / hSpan));
+
+      if (!drag.dir) {
+        if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
+          drag = null;
+          return;
+        }
+        if (Math.abs(primary) < 10) return;
+        drag.dir = primary < 0 ? 1 : -1;
+        try { host.getSelection?.()?.removeAllRanges(); } catch {}
+        try { chatEl.setPointerCapture(e.pointerId); } catch {}
+        if (api.getActiveFlipMode() !== 'none') {
+          const handle = api.turn(drag.dir, true, drag.grabY);
+          if (!handle || !handle.dragTo) {
+            drag = null;
+            return;
+          }
+          drag.turnHandle = handle;
+        }
+      }
+
+      const curPos = drag.vertical ? e.clientY : e.clientX;
+      const now = host.performance.now();
+      const dt = now - drag.lastTime;
+      if (dt > 2) {
+        drag.velocity = drag.velocity * 0.3 + (-(curPos - drag.lastPos) * drag.dir / dt) * 0.7;
+        drag.lastPos = curPos;
+        drag.lastTime = now;
+      }
+      drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
+      if (drag.turnHandle && !drag.raf) {
+        drag.raf = host.requestAnimationFrame(() => {
+          if (!drag) return;
+          drag.raf = 0;
+          drag.turnHandle?.dragTo?.(drag.val, drag.grabY);
+        });
+      }
+    });
+
+    const endDrag = (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      if (drag.raf) { host.cancelAnimationFrame(drag.raf); drag.raf = 0; }
+      const now = host.performance.now();
+      const totalDt = Math.max(1, now - drag.startTime);
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      const primary = drag.vertical ? dy : dx;
+
+      if (drag.dir) {
+        suppressTapUntil = now + 240;
+        const avgV = (-primary * drag.dir) / totalDt;
+        const peakV = Math.max(drag.velocity, avgV);
+        const commit = e.type === 'pointerup' && (drag.val >= 0.14 || (peakV >= 0.22 && Math.abs(primary) >= 14));
+        if (api.getActiveFlipMode() === 'none') {
+          if (commit) api.turn(drag.dir, false);
+        } else {
+          drag.turnHandle?.finish?.(drag.val, commit, peakV);
+        }
+      } else if (totalDt >= 340) {
+        // Long-press release: suppress accidental tap-flip so external long-press menu stays open
+        suppressTapUntil = now + 350;
+      }
+      drag = null;
+    };
+
+    onHost(chatEl, 'pointerup', endDrag);
+    onHost(chatEl, 'pointercancel', endDrag);
+
+    onHost(chatEl, 'click', (e) => {
+      if (!api.isReadingActive() || host.performance.now() < suppressTapUntil) return;
+      if (isInteractiveTarget(e.target)) return;
+      try { if (host.getSelection?.()?.toString()) return; } catch {}
+
+      if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) {
+        fullscreenShell.closeBars();
+        return;
+      }
+      if (fullscreenShell.isRecentlyClosed(350)) return;
+
+      const rect = chatEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const py = e.clientY - rect.top;
+      const rx = (e.clientX - rect.left) / rect.width;
+      const ry = py / rect.height;
+
+      if (fullscreenShell.isFullscreen()) {
+        if (py <= 72) { fullscreenShell.setTopBar(true); return; }
+        if (py >= rect.height - 110) { fullscreenShell.setBotBar(true); return; }
+      }
+
+      const curFlip = api.getActiveFlipMode();
+      if (curFlip === 'scroll') {
+        if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) api.openCenterAction();
+        return;
+      }
+
+      if (!api.isActiveTapFlipEnabled()) {
+        if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) api.openCenterAction();
+        return;
+      }
+
+      if (curFlip === 'vertical') {
+        if (ry < 0.34) api.turn(-1);
+        else if (ry > 0.66) api.turn(1);
+        else api.openCenterAction();
+      } else {
+        if (rx < 0.32) api.turn(-1);
+        else if (rx > 0.68) api.turn(1);
+        else api.openCenterAction();
+      }
+    });
+
+    onHost(doc, 'click', (e) => {
+      if (!api.isEnabled() || !store.get().autoFollowNew) return;
+      if (e.target?.closest?.('#send_but') && doc.getElementById('send_textarea')?.value?.trim()) {
+        api.markPendingFollow();
+        fullscreenShell.setBotBar(false);
+      }
+    }, true);
+
+    onHost(doc, 'keydown', (e) => {
+      if (!api.isReadingActive() || readerPanel.isOpen() || readerModals.isOpen()) return;
+      if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],dialog,.popup')) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === 'Escape') {
+        if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) fullscreenShell.closeBars();
+        return;
+      }
+      if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.hasOpenDrawer()) return;
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); api.turn(-1); }
+      else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); api.turn(1); }
+    });
+
+    onHost(host, 'resize', () => {
+      fullscreenShell.scheduleViewport();
+      if (api.isEnabled() && !fullscreenShell.isBotOpen() && !fullscreenShell.isLocked()) {
+        pageAnimator.cancel();
+        api.scheduleLayout();
+      }
+    }, { passive: true });
+  }
+
+  return { bind };
+})();
+
+// === src/core/engine.js ===
+// Single-Chapter Focus Pagination Core Engine
+// Theme Mode: #chat multi-column viewport (gap 0, exact 100% width)
+// Pure Mode:  .mes_block scroll viewport + .mes_text multi-column (gap COL_GAP)
+
+const readerEngine = (() => {
+  let chatEl = null;
+  let sheldEl = null;
+  let activeMes = null;
+  let activeIndex = 0;
+  let page = 0;
+  let totalPages = 1;
+  let colW = 300;
+  let isEnabled = false;
+  let layoutRaf = 0;
+  let pendingSync = false;
+  let pendingFollowAfterId = null;
+  let pendingFollowUntil = 0;
+  let origThemeColor = null;
+  let chatObserver = null;
+  let unbindST = null;
+  let lastChatKey = null;
+  let isRestoring = false;
+  let restoreSettleTimer = null;
+
+  const wordCountCache = new WeakMap();
+  const scrollBoundSet = new WeakSet();
+  const wrappedSigCache = new WeakMap();
+  const changeListeners = new Set();
+
+  // Zero-reflow deterministic card tagging (no offsetHeight reads)
+  function classifyMessageBlocks(mes) {
+    const mt = getMesText(mes);
+    if (!mt) return;
+    const sig = `${mt.childElementCount}:${mt.textContent?.length || 0}`;
+    if (wrappedSigCache.get(mes) === sig) return;
+    wrappedSigCache.set(mes, sig);
+
+    mt.querySelectorAll('details').forEach((det) => {
+      det.classList.toggle('str-rich-details', Boolean(det.querySelector('iframe, table, svg, canvas, style, img, input, button')));
+    });
+
+    for (const child of mt.children) {
+      if (!child || ['P', 'DETAILS', 'STYLE', 'SCRIPT', 'HR', 'BR', 'IFRAME', 'PRE'].includes(child.tagName)) continue;
+      const pCount = child.querySelectorAll('p').length;
+      const textLen = (child.textContent || '').replace(/\s+/g, '').length;
+      if ((pCount >= 2 && textLen > 160) || textLen > 260) {
+        child.classList.remove('str-status-card');
+        continue;
+      }
+      const isCard = Boolean(child.querySelector('input[type="checkbox"], input[type="radio"], button, [onclick]'))
+        || (Boolean(child.querySelector('table, svg, canvas, iframe')) && pCount <= 1);
+      child.classList.toggle('str-status-card', isCard);
+    }
+  }
+
+  function clearClassifiedBlocks() {
+    if (!chatEl) return;
+    chatEl.querySelectorAll('.str-status-card, .str-rich-details').forEach((el) => {
+      el.classList.remove('str-status-card', 'str-rich-details');
+    });
+  }
+
+  function emitChange(reason) {
+    const info = getStatus();
+    changeListeners.forEach((fn) => {
+      try { fn(info, reason); } catch {}
+    });
+  }
+
+  function onChange(fn) {
+    changeListeners.add(fn);
+    return () => changeListeners.delete(fn);
+  }
+
+  const isPureMode = () => store.get().visualMode === 'pure';
+  const getActiveFlipMode = () => {
+    const p = store.get();
+    return p.visualMode === 'pure' ? p.pureFlipMode : p.themeFlipMode;
+  };
+  const isActiveSwipeEnabled = () => {
+    const p = store.get();
+    return p.visualMode === 'pure' ? Boolean(p.pureSwipeEnabled) : Boolean(p.themeSwipeEnabled);
+  };
+  const isActiveTapFlipEnabled = () => {
+    const p = store.get();
+    return p.visualMode === 'pure' ? Boolean(p.pureTapFlipEnabled) : Boolean(p.themeTapFlipEnabled);
+  };
+  const isToolCallMessage = (mes) => Boolean(mes && (mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes')));
+
+  function getAllMessages() {
+    if (!chatEl) return [];
+    return Array.from(chatEl.querySelectorAll(':scope > .mes[mesid]'));
+  }
+
+  function hasChatMessages() {
+    if (!chatEl) return false;
+    if (chatEl.querySelector('.welcomePanel, #welcomePanel, .welcome_panel')) return false;
+    return Boolean(chatEl.querySelector(':scope > .mes[mesid]'));
+  }
+
+  const isReadingActive = () => isEnabled && hasChatMessages();
+
+  function getNavigableMessages() {
+    const list = getAllMessages();
+    if (store.get().toolCallMode === 'skip') {
+      const filtered = list.filter((m) => !isToolCallMessage(m));
+      if (filtered.length) return filtered;
+    }
+    return list;
+  }
+
+  const getMesBlock = (mes = activeMes) => (mes ? mes.querySelector('.mes_block') : null);
+  const getMesText = (mes = activeMes) => (mes ? mes.querySelector('.mes_text') : null);
+  const getScrollViewport = (mes = activeMes) => (isPureMode() ? getMesBlock(mes) : chatEl);
+  const getColumnStep = () => (isPureMode() ? (colW + COL_GAP) : colW);
+
+  function getWordCount(mes) {
+    const t = getMesText(mes);
+    if (!t) return 0;
+    const raw = t.textContent || '';
+    const cached = wordCountCache.get(mes);
+    if (cached && cached.rawLen === raw.length) return cached.count;
+    const count = raw.replace(/\s+/g, '').length;
+    wordCountCache.set(mes, { rawLen: raw.length, count });
+    return count;
+  }
+
+  function updateIndicators() {
+    const prefs = store.get();
+    const isScroll = getActiveFlipMode() === 'scroll';
+    let scrollPct = 100;
+    let canPrevChap = false;
+    let canNextChap = false;
+    if (activeMes && isScroll) {
+      const vp = getScrollViewport(activeMes);
+      const maxSc = vp ? Math.max(0, vp.scrollHeight - vp.clientHeight) : 0;
+      scrollPct = maxSc > 2 ? Math.min(100, Math.max(0, Math.round((vp.scrollTop / maxSc) * 100))) : 100;
+      const navList = getNavigableMessages();
+      const idx = navList.indexOf(activeMes);
+      canPrevChap = idx > 0;
+      canNextChap = idx >= 0 && idx < navList.length - 1;
+    }
+    readerChrome.update({
+      activeMes,
+      isScroll,
+      page,
+      totalPages,
+      words: activeMes ? getWordCount(activeMes) : 0,
+      scrollPct,
+      canPrevChap,
+      canNextChap,
+      badgeStyle: prefs.themeBadgeStyle,
+    });
   }
 
   function getActivePalette() {
@@ -3586,22 +3897,52 @@ const readerEngine = (() => {
     }
   }
 
+  function clearActiveAttr(mes) {
+    if (!mes) return;
+    mes.removeAttribute('data-str-active');
+    mes.classList.remove('str-is-toolcall');
+    const mb = getMesBlock(mes);
+    const mt = getMesText(mes);
+    if (mb) {
+      mb.style.removeProperty('--str-vp-w');
+      mb.style.removeProperty('--str-vp-h');
+      mb.scrollLeft = 0;
+    }
+    if (mt) mt.style.removeProperty('--str-col-w');
+  }
+
+  function suspendToWelcome() {
+    pageAnimator.cancel();
+    pendingSync = false;
+    fullscreenShell.reset();
+    readerChrome.unmount();
+    if (chatEl) {
+      chatEl.style.removeProperty('--str-col-w');
+      chatEl.style.removeProperty('--str-vp-h');
+      chatEl.scrollLeft = 0;
+      chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
+    }
+    activeMes = null;
+    applyAppearance();
+  }
+
   function applyAppearance() {
     const prefs = store.get();
     const body = doc.body;
     const html = doc.documentElement;
     const pure = prefs.visualMode === 'pure';
     const active = isReadingActive();
-    const isFullscreenShell = active && (pure || Boolean(prefs.themeFullscreen));
+    const isFullscreen = active && (pure || Boolean(prefs.themeFullscreen));
 
     pageAnimator.invalidateCache();
 
-    html.classList.toggle('str-lock', isFullscreenShell);
+    html.classList.toggle('str-lock', isFullscreen);
     body.classList.toggle('str-reading', active);
     body.classList.toggle('str-mode-pure', active && pure);
     body.classList.toggle('str-mode-theme', active && !pure);
-    body.classList.toggle('str-fullscreen-shell', isFullscreenShell);
+    body.classList.toggle('str-fullscreen-shell', isFullscreen);
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
+
     const pureFontStack = fontManager.buildFontStack(prefs.pureFontFamily);
     const themeFontStack = fontManager.buildFontStack(prefs.themeFontFamily);
 
@@ -3637,7 +3978,7 @@ const readerEngine = (() => {
     s.setProperty('--str-status-scale', String(prefs.statusScale));
     if (pureFontStack) s.setProperty('--str-pure-font-family', pureFontStack);
     else s.removeProperty('--str-pure-font-family');
-    // Theme-mode independent typography & safe padding vars
+
     s.setProperty('--str-t-font-size', `${prefs.themeFontSize}px`);
     s.setProperty('--str-t-line-height', String(prefs.themeLineHeight));
     s.setProperty('--str-t-para-gap', `${prefs.themeParaGap}em`);
@@ -3659,12 +4000,10 @@ const readerEngine = (() => {
     else s.removeProperty('--str-bg-img');
 
     syncStatusBarColor(active && pure);
-    lockChatScrollTop(active && !pure && getActiveFlipMode() !== 'scroll');
     antilag.apply();
 
     if (active) {
-      mountChrome();
-      // Reset stale inline props when switching between theme & pure mode
+      readerChrome.mount(chatEl, pure);
       if (chatEl) {
         chatEl.scrollLeft = 0;
         if (pure) chatEl.style.removeProperty('--str-col-w');
@@ -3677,15 +4016,14 @@ const readerEngine = (() => {
       }
       layout();
     } else {
-      unmountChrome();
+      readerChrome.unmount();
     }
     emitChange('appearance');
   }
 
   function layout() {
     if (!isReadingActive() || !chatEl) return;
-    const prefs = store.get();
-    const pure = prefs.visualMode === 'pure';
+    const pure = isPureMode();
     const isScroll = getActiveFlipMode() === 'scroll';
 
     if (activeMes) {
@@ -3727,7 +4065,6 @@ const readerEngine = (() => {
           }
         }
       } else {
-        // Theme-Preserving Mode: use exact fractional getBoundingClientRect().width so page * colW never accumulates sub-pixel left drift!
         const exactW = chatEl.getBoundingClientRect().width || chatEl.clientWidth || 300;
         const chatH = Math.floor(chatEl.clientHeight || 0);
         if (chatH > 120) chatEl.style.setProperty('--str-vp-h', `${chatH}px`);
@@ -3757,7 +4094,7 @@ const readerEngine = (() => {
     }
 
     updateIndicators();
-    syncBottomPos();
+    fullscreenShell.syncBottomPos();
   }
 
   function scheduleLayout() {
@@ -3781,16 +4118,6 @@ const readerEngine = (() => {
       ratio,
       scrollTop: isScroll && vp ? vp.scrollTop : 0,
     });
-  }
-
-  function clearActiveAttr(mes) {
-    if (!mes) return;
-    mes.removeAttribute('data-str-active');
-    mes.classList.remove('str-is-toolcall');
-    const mb = getMesBlock(mes);
-    const mt = getMesText(mes);
-    if (mb) { mb.style.removeProperty('--str-vp-w'); mb.scrollLeft = 0; }
-    if (mt) mt.style.removeProperty('--str-col-w');
   }
 
   function selectMessage(mesEl, goLast = false, initialPage = null) {
@@ -3829,14 +4156,66 @@ const readerEngine = (() => {
     antilag.scheduleSweep(600);
     if (isPureMode() && getActiveFlipMode() !== 'none' && getActiveFlipMode() !== 'scroll') {
       const targetForWarm = activeMes;
-      const needBack = getActiveFlipMode() === 'curl';
       host.setTimeout(() => {
         if (!lifecycle.disposed && activeMes === targetForWarm) {
-          pageAnimator.prewarm(sheldEl, headerEl, footerEl, targetForWarm, needBack);
+          pageAnimator.prewarm(targetForWarm);
         }
       }, 90);
     }
     emitChange('chapter');
+  }
+
+  function restoreOrPickInitialMessage() {
+    const list = getNavigableMessages();
+    if (!list.length) return;
+    const chatKey = getChatKey();
+    lastChatKey = chatKey;
+    const prefs = store.get();
+    if (restoreSettleTimer) {
+      host.clearTimeout(restoreSettleTimer);
+      restoreSettleTimer = null;
+    }
+
+    isRestoring = true;
+    let restoredSaved = null;
+    try {
+      if (prefs.autoRestorePos) {
+        const saved = store.getPosition(chatKey);
+        if (saved && saved.mesId != null) {
+          const found = list.find((m) => m.getAttribute('mesid') === String(saved.mesId));
+          if (found) {
+            restoredSaved = saved;
+            selectMessage(found, false, Number(saved.page) || 0);
+            if (getActiveFlipMode() === 'scroll') {
+              const vp = getScrollViewport(found);
+              if (vp && saved.scrollTop > 0) vp.scrollTop = saved.scrollTop;
+            }
+          }
+        }
+      }
+      if (!restoredSaved) {
+        selectMessage(list[list.length - 1], false, 0);
+      }
+    } finally {
+      restoreSettleTimer = host.setTimeout(() => {
+        restoreSettleTimer = null;
+        if (!lifecycle.disposed && isReadingActive() && restoredSaved && activeMes?.getAttribute('mesid') === String(restoredSaved.mesId)) {
+          if (getActiveFlipMode() === 'scroll') {
+            const vp = getScrollViewport(activeMes);
+            if (vp && restoredSaved.scrollTop > 0 && vp.scrollTop === 0) {
+              vp.scrollTop = restoredSaved.scrollTop;
+            }
+          } else {
+            const wantPage = Number(restoredSaved.page) || 0;
+            if (wantPage > 0 && page !== Math.min(wantPage, totalPages - 1)) {
+              page = Math.min(wantPage, Math.max(0, totalPages - 1));
+              layout();
+            }
+          }
+        }
+        isRestoring = false;
+      }, 220);
+    }
   }
 
   function syncActiveFromDom() {
@@ -3853,7 +4232,7 @@ const readerEngine = (() => {
       antilag.scheduleSweep(600);
       return;
     }
-    mountChrome();
+    readerChrome.mount(chatEl, isPureMode());
     const list = getNavigableMessages();
     if (!list.length) {
       suspendToWelcome();
@@ -3892,173 +4271,6 @@ const readerEngine = (() => {
     }
   }
 
-  function restoreOrPickInitialMessage() {
-    const list = getNavigableMessages();
-    if (!list.length) return;
-    const chatKey = getChatKey();
-    lastChatKey = chatKey;
-    const prefs = store.get();
-    if (restoreSettleTimer) {
-      host.clearTimeout(restoreSettleTimer);
-      restoreSettleTimer = null;
-    }
-
-    isRestoring = true;
-    let restoredSaved = null;
-    try {
-      if (prefs.autoRestorePos) {
-        const saved = store.getPosition(chatKey);
-        if (saved && saved.mesId != null) {
-          const found = list.find((m) => m.getAttribute('mesid') === String(saved.mesId));
-          if (found) {
-            restoredSaved = saved;
-            selectMessage(found, false, Number(saved.page) || 0);
-            if (getActiveFlipMode() === 'scroll') {
-              const vp = getScrollViewport(found);
-              if (vp && saved.scrollTop > 0) vp.scrollTop = saved.scrollTop;
-            }
-          }
-        }
-      }
-      if (!restoredSaved) {
-        selectMessage(list[list.length - 1], false, 0);
-      }
-    } finally {
-      // Hold isRestoring briefly while fonts/images settle so an early 1-page frame never overwrites saved page
-      restoreSettleTimer = host.setTimeout(() => {
-        restoreSettleTimer = null;
-        if (!lifecycle.disposed && isReadingActive() && restoredSaved && activeMes?.getAttribute('mesid') === String(restoredSaved.mesId)) {
-          if (getActiveFlipMode() === 'scroll') {
-            const vp = getScrollViewport(activeMes);
-            if (vp && restoredSaved.scrollTop > 0 && vp.scrollTop === 0) {
-              vp.scrollTop = restoredSaved.scrollTop;
-            }
-          } else {
-            const wantPage = Number(restoredSaved.page) || 0;
-            if (wantPage > 0 && page !== Math.min(wantPage, totalPages - 1)) {
-              page = Math.min(wantPage, Math.max(0, totalPages - 1));
-              layout();
-            }
-          }
-        }
-        isRestoring = false;
-      }, 220);
-    }
-  }
-
-  // Fullscreen top/bottom bar & visualViewport keyboard handling
-  const isFullscreenShell = () => doc.body.classList.contains('str-fullscreen-shell');
-  const isTopOpen = () => doc.body.classList.contains('str-top-open');
-  const isBotOpen = () => doc.body.classList.contains('str-bot-open');
-  const hasOpenDrawer = () => Boolean(doc.querySelector('#top-settings-holder .drawer-content.openDrawer, #rightNavHolder .drawer-content.openDrawer'));
-
-  function lockSheldHeight(lock) {
-    if (unlockTimer) { host.clearTimeout(unlockTimer); unlockTimer = null; }
-    if (!sheldEl || !isFullscreenShell()) return;
-    if (lock) {
-      const h = lockedSheldH || sheldEl.clientHeight || host.innerHeight;
-      if (h > 200) {
-        lockedSheldH = h;
-        sheldEl.style.setProperty('height', `${h}px`, 'important');
-        sheldEl.style.setProperty('bottom', 'auto', 'important');
-      }
-    } else {
-      sheldEl.style.removeProperty('height');
-      sheldEl.style.removeProperty('bottom');
-      lockedSheldH = 0;
-    }
-  }
-
-  function clearBottomInline() {
-    const form = doc.getElementById('form_sheld');
-    if (!form) return;
-    form.style.removeProperty('top');
-    form.style.removeProperty('bottom');
-  }
-
-  function syncBottomPos() {
-    if (!isFullscreenShell() || !isBotOpen()) return;
-    const form = doc.getElementById('form_sheld');
-    if (!form) return;
-    const vv = host.visualViewport;
-    const viewTop = vv ? (vv.offsetTop || 0) : 0;
-    const viewH = vv ? vv.height : (host.innerHeight || doc.documentElement.clientHeight || 0);
-    const formH = form.getBoundingClientRect().height || 52;
-    const targetTop = Math.max(viewTop + 48, Math.round(viewTop + viewH - formH));
-    form.style.setProperty('bottom', 'auto', 'important');
-    form.style.setProperty('top', `${targetTop}px`, 'important');
-  }
-
-  function setTopBar(open) {
-    if (!isFullscreenShell()) return;
-    const show = Boolean(open);
-    const was = isTopOpen();
-    doc.body.classList.toggle('str-top-open', show);
-    if (show) setBotBar(false);
-    else if (was) lastBarCloseAt = Date.now();
-  }
-
-  function setBotBar(open) {
-    if (!isFullscreenShell()) return;
-    const show = Boolean(open);
-    const was = isBotOpen();
-    doc.body.classList.toggle('str-bot-open', show);
-    if (show) {
-      doc.body.classList.remove('str-top-open');
-      lockSheldHeight(true);
-      syncBottomPos();
-      host.setTimeout(syncBottomPos, 60);
-    } else {
-      if (was) lastBarCloseAt = Date.now();
-      clearBottomInline();
-      const form = doc.getElementById('form_sheld');
-      if (form && form.contains(doc.activeElement)) {
-        try { doc.activeElement.blur(); } catch {}
-      }
-      if (unlockTimer) host.clearTimeout(unlockTimer);
-      unlockTimer = host.setTimeout(() => {
-        if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
-          lockSheldHeight(false);
-          if (isEnabled) layout();
-        }
-      }, 200);
-    }
-  }
-
-  function closeBars() {
-    lastBarCloseAt = Date.now();
-    if (!hasOpenDrawer()) setTopBar(false);
-    setBotBar(false);
-  }
-
-  function updateViewport() {
-    vpRaf = 0;
-    if (!isEnabled || !isFullscreenShell()) return;
-    const vv = host.visualViewport;
-    const ih = host.innerHeight || doc.documentElement.clientHeight || 0;
-    const kbOpen = Boolean(vv && ih - vv.height > 100);
-    doc.body.classList.toggle('str-kb-open', kbOpen);
-    doc.documentElement.style.setProperty('--str-vh', kbOpen ? `${Math.round(vv.height)}px` : '100dvh');
-    doc.documentElement.style.setProperty('--str-vtop', kbOpen ? `${Math.max(0, Math.round(vv.offsetTop || 0))}px` : '0px');
-    syncBottomPos();
-    if (wasKbOpen && !kbOpen && !isBotOpen()) {
-      if (unlockTimer) host.clearTimeout(unlockTimer);
-      unlockTimer = host.setTimeout(() => {
-        if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
-          lockSheldHeight(false);
-          if (isEnabled) layout();
-        }
-      }, 180);
-    }
-    wasKbOpen = kbOpen;
-  }
-
-  function scheduleViewport() {
-    if (!vpRaf && isEnabled && isFullscreenShell()) {
-      vpRaf = host.requestAnimationFrame(updateViewport);
-    }
-  }
-
   function openCenterAction() {
     if (store.get().centerTapAction === 'catalog' && typeof host.STCatalog?.open === 'function') {
       try {
@@ -4069,6 +4281,12 @@ const readerEngine = (() => {
     readerPanel.open();
   }
 
+  function markPendingFollow() {
+    const list = getNavigableMessages();
+    pendingFollowAfterId = list.reduce((mx, m) => Math.max(mx, Number(m.getAttribute('mesid')) || -1), -1);
+    pendingFollowUntil = Date.now() + 25000;
+  }
+
   function turn(dir, interactive = false, initialGrabY = 0.5) {
     if (!isReadingActive() || !chatEl) return null;
     if (isRestoring) {
@@ -4076,8 +4294,8 @@ const readerEngine = (() => {
       if (restoreSettleTimer) { host.clearTimeout(restoreSettleTimer); restoreSettleTimer = null; }
     }
     if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
-    if (isTopOpen() || isBotOpen()) {
-      closeBars();
+    if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) {
+      fullscreenShell.closeBars();
       return null;
     }
 
@@ -4129,14 +4347,13 @@ const readerEngine = (() => {
 
     const origMes = activeMes;
     const origPage = page;
+    const { headerEl, footerEl } = readerChrome.getElements();
 
     const applyTarget = () => {
       if (sameChapter) {
         page = Math.max(0, Math.min(page + dir, totalPages - 1));
         if (vp) vp.scrollLeft = Math.round(page * getColumnStep());
-        // Ultra-lean indicator update during turn start (avoid heavy work on frame 1)
-        const rightTxt = `${page + 1} / ${totalPages}`;
-        if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
+        readerChrome.setQuickPageText(`${page + 1} / ${totalPages}`);
       } else if (nextChap) {
         selectMessage(nextChap, dir < 0);
       }
@@ -4180,11 +4397,11 @@ const readerEngine = (() => {
   }
 
   function jumpToMessage(mesId, opts = {}) {
-    if (!chatEl) return false;
+    if (!isReadingActive() || !chatEl) return false;
     const target = chatEl.querySelector(`:scope > .mes[mesid="${CSS.escape(String(mesId))}"]`);
     if (!target) return false;
     pageAnimator.cancel();
-    closeBars();
+    fullscreenShell.closeBars();
     selectMessage(target, false);
 
     if (getActiveFlipMode() !== 'scroll' && totalPages > 1) {
@@ -4249,8 +4466,7 @@ const readerEngine = (() => {
     isEnabled = next;
 
     if (isEnabled) {
-      lockSheldHeight(false);
-      doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
+      fullscreenShell.reset();
       applyAppearance();
       if (hasChatMessages()) {
         restoreOrPickInitialMessage();
@@ -4259,12 +4475,11 @@ const readerEngine = (() => {
       }
     } else {
       pendingSync = false;
-      lockSheldHeight(false);
-      clearBottomInline();
-      doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
-      unmountChrome();
+      fullscreenShell.reset();
+      readerChrome.unmount();
       if (chatEl) {
         chatEl.style.removeProperty('--str-col-w');
+        chatEl.style.removeProperty('--str-vp-h');
         chatEl.scrollLeft = 0;
         chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
       }
@@ -4284,226 +4499,6 @@ const readerEngine = (() => {
     emitChange('toggle');
   }
 
-  // Do NOT block #str-header so tapping the header title/blank area smoothly reveals #top-bar!
-  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-footer,#str-badge';
-
-  function isInteractiveTarget(target) {
-    if (!target || typeof target.closest !== 'function') return false;
-    if (target.closest(BASE_INTERACTIVE)) return true;
-    const custom = (store.get().whitelistSelector || '').trim();
-    if (custom) {
-      try { if (target.closest(custom)) return true; } catch {}
-    }
-    return false;
-  }
-
-  function isInsideScrollableSubcard(target) {
-    let el = target;
-    while (el && el !== chatEl) {
-      if (el.classList?.contains('mes_text') || el.classList?.contains('mes_block')) break;
-      if (el.matches?.('pre, details[open], .str-status-card, .str-rich-details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
-        const oy = host.getComputedStyle(el).overflowY;
-        if (oy === 'auto' || oy === 'scroll') return true;
-      }
-      el = el.parentElement;
-    }
-    return false;
-  }
-
-  function bindInteractions() {
-    let drag = null;
-    let suppressTapUntil = 0;
-
-    // Never stopPropagation on touchstart/touchend/touchmove so external long-press menus on document receive events!
-    onHost(chatEl, 'touchmove', (e) => {
-      if (!isReadingActive()) return;
-      if (getActiveFlipMode() === 'scroll' || isInsideScrollableSubcard(e.target)) return;
-      if (drag && drag.dir && e.cancelable) e.preventDefault();
-    }, { passive: false });
-
-    onHost(chatEl, 'pointerdown', (e) => {
-      if (!isReadingActive() || !isActiveSwipeEnabled()) return;
-      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (getActiveFlipMode() === 'scroll') return;
-      if (isTopOpen() || isBotOpen() || Date.now() - lastBarCloseAt < 350) return;
-      if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(e.target)) return;
-
-      const rect = chatEl.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const vertical = getActiveFlipMode() === 'vertical';
-      const now = host.performance.now();
-      drag = {
-        id: e.pointerId,
-        x: e.clientX,
-        y: e.clientY,
-        startTime: now,
-        lastPos: vertical ? e.clientY : e.clientX,
-        lastTime: now,
-        velocity: 0,
-        span: vertical
-          ? Math.max(200, rect.height * 0.7)
-          : (!isPureMode() && getActiveFlipMode() === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
-        vertical,
-        val: 0,
-        dir: 0,
-        turnHandle: null,
-        raf: 0,
-      };
-    });
-
-    onHost(chatEl, 'pointermove', (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      const primary = drag.vertical ? dy : dx;
-      const cross = drag.vertical ? dx : dy;
-      const hSpan = Math.max(200, chatEl.clientHeight || host.innerHeight || 600);
-      drag.grabY = Math.max(0.15, Math.min(0.85, 0.5 + dy / hSpan));
-
-      if (!drag.dir) {
-        if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
-          drag = null;
-          return;
-        }
-        if (Math.abs(primary) < 10) return;
-        drag.dir = primary < 0 ? 1 : -1;
-        try { host.getSelection?.()?.removeAllRanges(); } catch {}
-        try { chatEl.setPointerCapture(e.pointerId); } catch {}
-        if (getActiveFlipMode() !== 'none') {
-          const handle = turn(drag.dir, true, drag.grabY);
-          if (!handle || !handle.dragTo) {
-            drag = null;
-            return;
-          }
-          drag.turnHandle = handle;
-        }
-      }
-
-      const curPos = drag.vertical ? e.clientY : e.clientX;
-      const now = host.performance.now();
-      const dt = now - drag.lastTime;
-      if (dt > 2) {
-        drag.velocity = drag.velocity * 0.3 + (-(curPos - drag.lastPos) * drag.dir / dt) * 0.7;
-        drag.lastPos = curPos;
-        drag.lastTime = now;
-      }
-      drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
-      if (drag.turnHandle && !drag.raf) {
-        drag.raf = host.requestAnimationFrame(() => {
-          if (!drag) return;
-          drag.raf = 0;
-          drag.turnHandle?.dragTo?.(drag.val, drag.grabY);
-        });
-      }
-    });
-
-    const endDrag = (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
-      if (drag.raf) { host.cancelAnimationFrame(drag.raf); drag.raf = 0; }
-      const now = host.performance.now();
-      const totalDt = Math.max(1, now - drag.startTime);
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      const primary = drag.vertical ? dy : dx;
-
-      if (drag.dir) {
-        suppressTapUntil = now + 240;
-        const avgV = (-primary * drag.dir) / totalDt;
-        const peakV = Math.max(drag.velocity, avgV);
-        const commit = e.type === 'pointerup' && (drag.val >= 0.14 || (peakV >= 0.22 && Math.abs(primary) >= 14));
-        if (getActiveFlipMode() === 'none') {
-          if (commit) turn(drag.dir, false);
-        } else {
-          drag.turnHandle?.finish?.(drag.val, commit, peakV);
-        }
-      } else if (totalDt >= 340) {
-        // Long-press release: suppress accidental tap-flip so external long-press menu stays open
-        suppressTapUntil = now + 350;
-      }
-      drag = null;
-    };
-
-    onHost(chatEl, 'pointerup', endDrag);
-    onHost(chatEl, 'pointercancel', endDrag);
-
-    onHost(chatEl, 'click', (e) => {
-      if (!isReadingActive() || host.performance.now() < suppressTapUntil) return;
-      if (isInteractiveTarget(e.target)) return;
-      try { if (host.getSelection?.()?.toString()) return; } catch {}
-
-      if (isTopOpen() || isBotOpen()) { closeBars(); return; }
-      if (Date.now() - lastBarCloseAt < 350) return;
-
-      const rect = chatEl.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const py = e.clientY - rect.top;
-      const rx = (e.clientX - rect.left) / rect.width;
-      const ry = py / rect.height;
-
-      if (isFullscreenShell()) {
-        if (py <= 72) { setTopBar(true); return; }
-        if (py >= rect.height - 110) { setBotBar(true); return; }
-      }
-
-      const curFlip = getActiveFlipMode();
-      if (curFlip === 'scroll') {
-        if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) openCenterAction();
-        return;
-      }
-
-      if (!isActiveTapFlipEnabled()) {
-        if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) openCenterAction();
-        return;
-      }
-
-      if (curFlip === 'vertical') {
-        if (ry < 0.34) turn(-1);
-        else if (ry > 0.66) turn(1);
-        else openCenterAction();
-      } else {
-        if (rx < 0.32) turn(-1);
-        else if (rx > 0.68) turn(1);
-        else openCenterAction();
-      }
-    });
-
-    onHost(doc, 'click', (e) => {
-      if (!isEnabled || !store.get().autoFollowNew) return;
-      if (e.target?.closest?.('#send_but') && doc.getElementById('send_textarea')?.value?.trim()) {
-        const list = getNavigableMessages();
-        const maxId = list.reduce((mx, m) => Math.max(mx, Number(m.getAttribute('mesid')) || -1), -1);
-        pendingFollowAfterId = maxId;
-        pendingFollowUntil = Date.now() + 25000;
-        setBotBar(false);
-      }
-    }, true);
-
-    onHost(doc, 'keydown', (e) => {
-      if (!isReadingActive() || readerPanel.isOpen() || readerModals.isOpen()) return;
-      if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],dialog,.popup')) return;
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.key === 'Escape') {
-        if (isTopOpen() || isBotOpen()) closeBars();
-        return;
-      }
-      if (isTopOpen() || isBotOpen() || hasOpenDrawer()) return;
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); turn(-1); }
-      else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); turn(1); }
-    });
-
-    onHost(host, 'resize', () => {
-      scheduleViewport();
-      if (isEnabled && !isBotOpen() && !lockedSheldH) {
-        pageAnimator.cancel();
-        scheduleLayout();
-      }
-    }, { passive: true });
-    if (host.visualViewport) {
-      onHost(host.visualViewport, 'resize', scheduleViewport, { passive: true });
-      onHost(host.visualViewport, 'scroll', scheduleViewport, { passive: true });
-    }
-  }
-
   function bindObserversAndST() {
     if (typeof host.MutationObserver === 'function') {
       chatObserver = new host.MutationObserver((mutations) => {
@@ -4515,7 +4510,7 @@ const readerEngine = (() => {
         let needsLayout = false;
         for (const m of mutations) {
           const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-          if (!t || headerEl?.contains(t) || footerEl?.contains(t) || badgeEl?.contains(t)) continue;
+          if (!t || readerChrome.isChromeNode(t)) continue;
           if (m.target === chatEl && m.type === 'childList') {
             needsLayout = true;
             continue;
@@ -4530,21 +4525,9 @@ const readerEngine = (() => {
           }
         }
         if (!needsLayout || doc.body.classList.contains('str-kb-open')) return;
-        if (pageAnimator.isTurning()) {
-          pendingSync = true;
-          return;
-        }
         scheduleLayout();
       });
       chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true });
-    }
-
-    const formEl = doc.getElementById('form_sheld');
-    if (formEl && typeof host.ResizeObserver === 'function') {
-      formResizeObserver = new host.ResizeObserver(() => {
-        if (isEnabled && isBotOpen()) syncBottomPos();
-      });
-      formResizeObserver.observe(formEl);
     }
 
     const ctx = getSTContext();
@@ -4553,7 +4536,7 @@ const readerEngine = (() => {
     if (es && et) {
       const onChatChanged = () => {
         pageAnimator.cancel();
-        closeBars();
+        fullscreenShell.closeBars();
         activeMes = null;
         page = 0;
         if (isEnabled) {
@@ -4621,7 +4604,19 @@ const readerEngine = (() => {
     if (!chatEl || !sheldEl) return false;
 
     trackStyle(STYLE_READER_ID, buildReaderCss());
-    bindInteractions();
+    fullscreenShell.init(sheldEl, () => { if (isEnabled) layout(); });
+    readerGestures.bind(chatEl, {
+      isEnabled: () => isEnabled,
+      isReadingActive,
+      isPureMode,
+      getActiveFlipMode,
+      isActiveSwipeEnabled,
+      isActiveTapFlipEnabled,
+      turn,
+      openCenterAction,
+      markPendingFollow,
+      scheduleLayout,
+    });
     bindObserversAndST();
 
     store.subscribe((prefs, changedKeys) => {
@@ -4648,36 +4643,33 @@ const readerEngine = (() => {
     };
   }
 
-  function getActiveMessage() {
-    return activeMes;
-  }
+  const getActiveMessage = () => activeMes;
 
   addCleanup(() => {
     if (layoutRaf) host.cancelAnimationFrame(layoutRaf);
-    if (vpRaf) host.cancelAnimationFrame(vpRaf);
-    if (unlockTimer) host.clearTimeout(unlockTimer);
     if (restoreSettleTimer) host.clearTimeout(restoreSettleTimer);
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
-    if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
     if (isEnabled) setEnabled(false);
-    lockChatScrollTop(false);
-    unmountChrome();
+    clearClassifiedBlocks();
+    syncStatusBarColor(false);
+    readerChrome.unmount();
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-fullscreen-shell',
-      'str-scroll-mode', 'str-show-badge', 'str-theme-typo', 'str-theme-pad-x',
-      'str-hide-header', 'str-hide-footer', 'str-tc-compact',
+      'str-scroll-mode', 'str-show-badge', 'str-theme-typo', 'str-theme-font', 'str-pure-font',
+      'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );
     [
       '--str-paper', '--str-ink', '--str-quote', '--str-top-bg', '--str-mid-bg', '--str-bot-bg',
       '--str-top-ink', '--str-bot-ink', '--str-font-size', '--str-line-height', '--str-para-gap',
-      '--str-text-indent', '--str-text-align', '--str-pad-x', '--str-pad-y', '--str-bg-img',
-      '--str-t-font-size', '--str-t-line-height', '--str-t-para-gap', '--str-t-indent',
-      '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot', '--str-t-pad-l', '--str-t-pad-r',
+      '--str-letter-spacing', '--str-font-weight', '--str-text-indent', '--str-text-align',
+      '--str-pad-x', '--str-pad-y', '--str-status-scale', '--str-pure-font-family', '--str-bg-img',
+      '--str-t-font-size', '--str-t-line-height', '--str-t-para-gap', '--str-t-letter-spacing',
+      '--str-t-font-weight', '--str-t-indent', '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot',
+      '--str-t-pad-l', '--str-t-pad-r', '--str-t-font-family',
     ].forEach((k) => doc.body.style.removeProperty(k));
-    ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   });
 
   return {
@@ -4689,8 +4681,8 @@ const readerEngine = (() => {
     jumpToMessage,
     focusMark,
     goEdge,
-    setBotBar,
-    setTopBar,
+    setBotBar: fullscreenShell.setBotBar,
+    setTopBar: fullscreenShell.setTopBar,
     getStatus,
     getActiveMessage,
     onChange,
@@ -4795,6 +4787,7 @@ const ecosystemBridge = (() => {
 
 // === src/core/hot-reload.js ===
 // One-click in-place hot-reload (SHA-pinned multi-CDN race, zero cross-iframe AbortSignal)
+// SYNC CONTRACT: Keep CDN race helpers aligned with loader.js
 
 const hotReload = (() => {
   let reloadInFlight = false;
@@ -5554,6 +5547,16 @@ function buildUiCss() {
 const readerModals = (() => {
   let root = null;
   let resolveCurrent = null;
+  let cancelValue = false;
+
+  function settlePending() {
+    if (resolveCurrent) {
+      const fn = resolveCurrent;
+      const val = cancelValue;
+      resolveCurrent = null;
+      fn(val);
+    }
+  }
 
   function ensureRoot() {
     if (root && root.isConnected) return root;
@@ -5562,7 +5565,7 @@ const readerModals = (() => {
     ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evt) => {
       root.addEventListener(evt, (e) => {
         e.stopPropagation();
-        if (evt === 'click' && e.target === root) close(false);
+        if (evt === 'click' && e.target === root) close(cancelValue);
       });
     });
     doc.body.appendChild(root);
@@ -5583,6 +5586,8 @@ const readerModals = (() => {
   }
 
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
+    settlePending();
+    cancelValue = false;
     const el = ensureRoot();
     el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
     el.innerHTML = `
@@ -5608,6 +5613,8 @@ const readerModals = (() => {
   }
 
   function openFontImport() {
+    settlePending();
+    cancelValue = null;
     const el = ensureRoot();
     el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
     el.innerHTML = `
@@ -5661,15 +5668,12 @@ const readerModals = (() => {
     if (e.key === 'Escape' && isOpen()) {
       e.preventDefault();
       e.stopPropagation();
-      close(false);
+      close(cancelValue);
     }
   });
 
   addCleanup(() => {
-    if (resolveCurrent) {
-      resolveCurrent(false);
-      resolveCurrent = null;
-    }
+    settlePending();
     root?.remove();
     root = null;
   });
@@ -5847,7 +5851,6 @@ const readerPanel = (() => {
             <div class="str-card">
               <label class="str-row"><span>旧楼休眠</span><input type="checkbox" class="str-switch" data-bool="hibernateIframes"></label>
               <label class="str-row"><span>去毛玻璃</span><input type="checkbox" class="str-switch" data-bool="cleanBlur"></label>
-              <label class="str-row"><span>懒渲染</span><input type="checkbox" class="str-switch" data-bool="lazyRender"></label>
             </div>
             <div>
               <div class="str-sec-label">工具楼层</div>
@@ -6158,12 +6161,6 @@ const readerPanel = (() => {
         return;
       }
 
-      const ptBtn = e.target.closest('[data-ptheme]');
-      if (ptBtn) {
-        store.update({ panelTheme: ptBtn.dataset.ptheme });
-        return;
-      }
-
       const pCard = e.target.closest('[data-paper-id]');
       if (pCard) {
         const p = PAPER_PRESETS.find((x) => x.id === pCard.dataset.paperId);
@@ -6236,12 +6233,16 @@ const readerPanel = (() => {
           themeFontSize: DEFAULT_PREFS.themeFontSize,
           themeLineHeight: DEFAULT_PREFS.themeLineHeight,
           themeParaGap: DEFAULT_PREFS.themeParaGap,
+          themeLetterSpacing: DEFAULT_PREFS.themeLetterSpacing,
+          themeFontWeight: DEFAULT_PREFS.themeFontWeight,
+          themeFontFamily: DEFAULT_PREFS.themeFontFamily,
           themeIndent: DEFAULT_PREFS.themeIndent,
           themeAlign: DEFAULT_PREFS.themeAlign,
           themePadTop: DEFAULT_PREFS.themePadTop,
           themePadBottom: DEFAULT_PREFS.themePadBottom,
           themePadLeft: DEFAULT_PREFS.themePadLeft,
           themePadRight: DEFAULT_PREFS.themePadRight,
+          statusScale: DEFAULT_PREFS.statusScale,
         });
         notify('success', '已恢复默认排版');
       } else if (act === 'reset-pure') {
@@ -6253,10 +6254,14 @@ const readerPanel = (() => {
           pureFontSize: DEFAULT_PREFS.pureFontSize,
           pureLineHeight: DEFAULT_PREFS.pureLineHeight,
           pureParaGap: DEFAULT_PREFS.pureParaGap,
+          pureLetterSpacing: DEFAULT_PREFS.pureLetterSpacing,
+          pureFontWeight: DEFAULT_PREFS.pureFontWeight,
+          pureFontFamily: DEFAULT_PREFS.pureFontFamily,
           pureIndent: DEFAULT_PREFS.pureIndent,
           pureAlign: DEFAULT_PREFS.pureAlign,
           purePadX: DEFAULT_PREFS.purePadX,
           purePadY: DEFAULT_PREFS.purePadY,
+          statusScale: DEFAULT_PREFS.statusScale,
         });
         notify('success', '已恢复默认书页');
       } else if (act === 'reset-all') {

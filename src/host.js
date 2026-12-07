@@ -143,28 +143,3 @@ function getChatKey() {
   } catch {}
   return 'default';
 }
-
-function detectHostDark() {
-  try {
-    const temp = doc.createElement('div');
-    temp.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;color:var(--SmartThemeBodyColor,#ffffff);';
-    doc.body.appendChild(temp);
-    const rgb = host.getComputedStyle(temp).color;
-    temp.remove();
-    const m = rgb && rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (m) {
-      const lum = (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3])) / 255;
-      return lum > 0.55;
-    }
-  } catch {}
-  try {
-    return Boolean(host.matchMedia && host.matchMedia('(prefers-color-scheme: dark)').matches);
-  } catch {
-    return true;
-  }
-}
-
-function resolveUiMode(panelTheme) {
-  if (panelTheme === 'light' || panelTheme === 'dark') return panelTheme;
-  return detectHostDark() ? 'dark' : 'light';
-}

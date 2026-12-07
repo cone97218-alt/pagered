@@ -151,11 +151,9 @@ const DEFAULT_PREFS = {
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,
-  panelTheme: 'auto',
   // Anti-lag independent switches
   hibernateIframes: true,
   cleanBlur: false,
-  lazyRender: true,
   // Pure book mode visual settings
   purePaper: '#f3efe6',
   pureInk: '#322d26',

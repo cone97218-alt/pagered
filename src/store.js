@@ -4,7 +4,14 @@ const store = (() => {
   let dbPromise = null;
   let state = Object.assign({}, DEFAULT_PREFS);
   let positions = {};
+  let hasLocalMutation = false;
   const listeners = new Set();
+
+  function clampNum(val, min, max, fallback) {
+    if (val === null || val === undefined || val === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  }
 
   function openKV() {
     if (dbPromise) return dbPromise;
@@ -67,29 +74,28 @@ const store = (() => {
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
-    if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
     out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;
     out.pureQuote = normalizeHex(out.pureQuote) || DEFAULT_PREFS.pureQuote;
-    out.pureFontSize = Math.min(32, Math.max(12, Number(out.pureFontSize) || 17));
-    out.pureLineHeight = Math.min(2.6, Math.max(1.2, Number(out.pureLineHeight) || 1.85));
-    out.pureParaGap = Math.min(2.4, Math.max(0, Number(out.pureParaGap) ?? 0.9));
-    out.pureLetterSpacing = Math.min(6, Math.max(-1, Number(out.pureLetterSpacing) || 0));
+    out.pureFontSize = clampNum(out.pureFontSize, 12, 32, DEFAULT_PREFS.pureFontSize);
+    out.pureLineHeight = clampNum(out.pureLineHeight, 1.2, 2.6, DEFAULT_PREFS.pureLineHeight);
+    out.pureParaGap = clampNum(out.pureParaGap, 0, 2.4, DEFAULT_PREFS.pureParaGap);
+    out.pureLetterSpacing = clampNum(out.pureLetterSpacing, -1, 6, DEFAULT_PREFS.pureLetterSpacing);
     if (!FONT_WEIGHTS.some((w) => w.id === out.pureFontWeight)) out.pureFontWeight = 'normal';
-    out.purePadX = Math.min(64, Math.max(8, Number(out.purePadX) || 22));
-    out.purePadY = Math.min(64, Math.max(0, Number(out.purePadY) ?? 12));
+    out.purePadX = clampNum(out.purePadX, 8, 64, DEFAULT_PREFS.purePadX);
+    out.purePadY = clampNum(out.purePadY, 0, 64, DEFAULT_PREFS.purePadY);
 
-    out.themeFontSize = Math.min(32, Math.max(12, Number(out.themeFontSize) || 16));
-    out.themeLineHeight = Math.min(2.6, Math.max(1.2, Number(out.themeLineHeight) || 1.7));
-    out.themeParaGap = Math.min(2.4, Math.max(0, Number(out.themeParaGap) ?? 0.6));
-    out.themeLetterSpacing = Math.min(6, Math.max(-1, Number(out.themeLetterSpacing) || 0));
+    out.themeFontSize = clampNum(out.themeFontSize, 12, 32, DEFAULT_PREFS.themeFontSize);
+    out.themeLineHeight = clampNum(out.themeLineHeight, 1.2, 2.6, DEFAULT_PREFS.themeLineHeight);
+    out.themeParaGap = clampNum(out.themeParaGap, 0, 2.4, DEFAULT_PREFS.themeParaGap);
+    out.themeLetterSpacing = clampNum(out.themeLetterSpacing, -1, 6, DEFAULT_PREFS.themeLetterSpacing);
     if (!FONT_WEIGHTS.some((w) => w.id === out.themeFontWeight)) out.themeFontWeight = 'normal';
-    out.themePadTop = Math.min(120, Math.max(0, Number(out.themePadTop) ?? 44));
-    out.themePadBottom = Math.min(120, Math.max(0, Number(out.themePadBottom) ?? 16));
-    out.themePadLeft = Math.min(48, Math.max(-24, Number(out.themePadLeft) || 0));
-    out.themePadRight = Math.min(48, Math.max(-24, Number(out.themePadRight) || 0));
-    out.statusScale = Math.min(1, Math.max(0.35, Number(out.statusScale) || 1));
+    out.themePadTop = clampNum(out.themePadTop, 0, 120, DEFAULT_PREFS.themePadTop);
+    out.themePadBottom = clampNum(out.themePadBottom, 0, 120, DEFAULT_PREFS.themePadBottom);
+    out.themePadLeft = clampNum(out.themePadLeft, -24, 48, DEFAULT_PREFS.themePadLeft);
+    out.themePadRight = clampNum(out.themePadRight, -24, 48, DEFAULT_PREFS.themePadRight);
+    out.statusScale = clampNum(out.statusScale, 0.35, 1, DEFAULT_PREFS.statusScale);
     if (!out.customFonts || typeof out.customFonts !== 'object' || Array.isArray(out.customFonts)) {
       out.customFonts = {};
     }
@@ -149,7 +155,7 @@ const store = (() => {
     ]);
     if (lifecycle.disposed) return;
     let changed = false;
-    if (savedPrefs && typeof savedPrefs === 'object') {
+    if (!hasLocalMutation && savedPrefs && typeof savedPrefs === 'object') {
       const next = sanitizePrefs(savedPrefs);
       if (JSON.stringify(next) !== JSON.stringify(state)) {
         state = next;
@@ -185,6 +191,7 @@ const store = (() => {
       }
     }
     if (!changedKeys.length) return;
+    hasLocalMutation = true;
     state = sanitizePrefs(state);
     persistPrefs();
     emit(changedKeys);

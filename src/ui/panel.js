@@ -167,7 +167,6 @@ const readerPanel = (() => {
             <div class="str-card">
               <label class="str-row"><span>旧楼休眠</span><input type="checkbox" class="str-switch" data-bool="hibernateIframes"></label>
               <label class="str-row"><span>去毛玻璃</span><input type="checkbox" class="str-switch" data-bool="cleanBlur"></label>
-              <label class="str-row"><span>懒渲染</span><input type="checkbox" class="str-switch" data-bool="lazyRender"></label>
             </div>
             <div>
               <div class="str-sec-label">工具楼层</div>
@@ -478,12 +477,6 @@ const readerPanel = (() => {
         return;
       }
 
-      const ptBtn = e.target.closest('[data-ptheme]');
-      if (ptBtn) {
-        store.update({ panelTheme: ptBtn.dataset.ptheme });
-        return;
-      }
-
       const pCard = e.target.closest('[data-paper-id]');
       if (pCard) {
         const p = PAPER_PRESETS.find((x) => x.id === pCard.dataset.paperId);
@@ -556,12 +549,16 @@ const readerPanel = (() => {
           themeFontSize: DEFAULT_PREFS.themeFontSize,
           themeLineHeight: DEFAULT_PREFS.themeLineHeight,
           themeParaGap: DEFAULT_PREFS.themeParaGap,
+          themeLetterSpacing: DEFAULT_PREFS.themeLetterSpacing,
+          themeFontWeight: DEFAULT_PREFS.themeFontWeight,
+          themeFontFamily: DEFAULT_PREFS.themeFontFamily,
           themeIndent: DEFAULT_PREFS.themeIndent,
           themeAlign: DEFAULT_PREFS.themeAlign,
           themePadTop: DEFAULT_PREFS.themePadTop,
           themePadBottom: DEFAULT_PREFS.themePadBottom,
           themePadLeft: DEFAULT_PREFS.themePadLeft,
           themePadRight: DEFAULT_PREFS.themePadRight,
+          statusScale: DEFAULT_PREFS.statusScale,
         });
         notify('success', '已恢复默认排版');
       } else if (act === 'reset-pure') {
@@ -573,10 +570,14 @@ const readerPanel = (() => {
           pureFontSize: DEFAULT_PREFS.pureFontSize,
           pureLineHeight: DEFAULT_PREFS.pureLineHeight,
           pureParaGap: DEFAULT_PREFS.pureParaGap,
+          pureLetterSpacing: DEFAULT_PREFS.pureLetterSpacing,
+          pureFontWeight: DEFAULT_PREFS.pureFontWeight,
+          pureFontFamily: DEFAULT_PREFS.pureFontFamily,
           pureIndent: DEFAULT_PREFS.pureIndent,
           pureAlign: DEFAULT_PREFS.pureAlign,
           purePadX: DEFAULT_PREFS.purePadX,
           purePadY: DEFAULT_PREFS.purePadY,
+          statusScale: DEFAULT_PREFS.statusScale,
         });
         notify('success', '已恢复默认书页');
       } else if (act === 'reset-all') {

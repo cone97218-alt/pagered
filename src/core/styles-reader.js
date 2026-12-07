@@ -74,12 +74,6 @@ body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :
   -webkit-column-break-inside: avoid !important;
   box-sizing: border-box !important;
 }
-body.str-reading #chat > [data-str-active="1"] .mes_text .str-flow-break {
-  max-height: none !important;
-  overflow: visible !important;
-  break-inside: auto !important;
-  -webkit-column-break-inside: auto !important;
-}
 body.str-reading #chat > [data-str-active="1"] .mes_text pre {
   white-space: pre-wrap !important;
   overflow-wrap: anywhere !important;
@@ -360,8 +354,7 @@ body.str-reading.str-mode-pure .str-chat-clone {
 body.str-reading.str-mode-pure.str-scroll-mode #chat {
   touch-action: pan-y !important;
 }
-body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone,
-body.str-reading.str-mode-pure .str-curl-back-content > .str-chat-clone {
+body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone {
   background: transparent !important;
   background-image: none !important;
 }
@@ -735,17 +728,6 @@ body.str-reading.str-mode-pure.str-turning #chat {
   position: absolute;
   inset: 0;
   background-color: color-mix(in srgb, var(--str-mid-bg, var(--str-paper, #f3efe6)) 95%, var(--str-ink, #322d26) 5%);
-}
-.str-curl-back-content {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 0;
-  opacity: 0.30;
-  pointer-events: none;
-  will-change: transform;
-  contain: layout style paint;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
 }
 .str-curl-back-sheen {
   position: absolute;

@@ -3,6 +3,16 @@
 const readerModals = (() => {
   let root = null;
   let resolveCurrent = null;
+  let cancelValue = false;
+
+  function settlePending() {
+    if (resolveCurrent) {
+      const fn = resolveCurrent;
+      const val = cancelValue;
+      resolveCurrent = null;
+      fn(val);
+    }
+  }
 
   function ensureRoot() {
     if (root && root.isConnected) return root;
@@ -11,7 +21,7 @@ const readerModals = (() => {
     ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evt) => {
       root.addEventListener(evt, (e) => {
         e.stopPropagation();
-        if (evt === 'click' && e.target === root) close(false);
+        if (evt === 'click' && e.target === root) close(cancelValue);
       });
     });
     doc.body.appendChild(root);
@@ -32,6 +42,8 @@ const readerModals = (() => {
   }
 
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
+    settlePending();
+    cancelValue = false;
     const el = ensureRoot();
     el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
     el.innerHTML = `
@@ -57,6 +69,8 @@ const readerModals = (() => {
   }
 
   function openFontImport() {
+    settlePending();
+    cancelValue = null;
     const el = ensureRoot();
     el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
     el.innerHTML = `
@@ -110,15 +124,12 @@ const readerModals = (() => {
     if (e.key === 'Escape' && isOpen()) {
       e.preventDefault();
       e.stopPropagation();
-      close(false);
+      close(cancelValue);
     }
   });
 
   addCleanup(() => {
-    if (resolveCurrent) {
-      resolveCurrent(false);
-      resolveCurrent = null;
-    }
+    settlePending();
     root?.remove();
     root = null;
   });

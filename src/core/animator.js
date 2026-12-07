@@ -4,7 +4,7 @@
 
 const pageAnimator = (() => {
   let activeTurn = null;
-  let memCache = null; // { source, frontBlock, backBlock }
+  let memCache = null; // { source, frontBlock }
 
   function stripIds(el) {
     if (el.hasAttribute && el.hasAttribute('id')) el.removeAttribute('id');
@@ -15,7 +15,7 @@ const pageAnimator = (() => {
     memCache = null;
   }
 
-  function getCachedBlock(mesEl, slot = 'front') {
+  function getCachedBlock(mesEl) {
     const srcBlock = mesEl?.querySelector('.mes_block');
     if (!srcBlock) return null;
     if (!memCache || memCache.source !== mesEl) {
@@ -23,21 +23,17 @@ const pageAnimator = (() => {
       c.querySelectorAll('script, iframe, video, audio, object, embed, .mes_reasoning_details, .mes_reasoning_header, .mes_reasoning_content').forEach((n) => n.remove());
       stripIds(c);
       c.scrollLeft = 0;
-      memCache = { source: mesEl, frontBlock: c, backBlock: null };
-    }
-    if (slot === 'back') {
-      if (!memCache.backBlock) memCache.backBlock = memCache.frontBlock.cloneNode(true);
-      return memCache.backBlock;
+      memCache = { source: mesEl, frontBlock: c };
     }
     return memCache.frontBlock;
   }
 
-  function prewarm(_sheldEl, _headerEl, _footerEl, mesEl) {
+  function prewarm(mesEl) {
     if (!mesEl) return;
-    getCachedBlock(mesEl, 'front');
+    getCachedBlock(mesEl);
   }
 
-  function buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, slot = 'front') {
+  function buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll) {
     const cloneChat = doc.createElement('div');
     cloneChat.className = 'str-chat-clone';
 
@@ -55,7 +51,7 @@ const pageAnimator = (() => {
 
     const mClone = doc.createElement('div');
     mClone.className = mesEl.className;
-    const cBlock = getCachedBlock(mesEl, slot);
+    const cBlock = getCachedBlock(mesEl);
     if (cBlock) {
       const colStr = `${colW}px`;
       if (cBlock.style.getPropertyValue('--str-vp-w') !== colStr) cBlock.style.setProperty('--str-vp-w', colStr);
@@ -438,7 +434,7 @@ const pageAnimator = (() => {
     layer.className = 'str-turn-layer';
     const leaf = doc.createElement('div');
     leaf.className = 'str-turn-leaf';
-    leaf.appendChild(buildChatClone(headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft, 'front'));
+    leaf.appendChild(buildChatClone(headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft));
     layer.appendChild(leaf);
     sheldEl.appendChild(layer);
 

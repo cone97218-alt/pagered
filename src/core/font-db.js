@@ -2,6 +2,8 @@
 
 const fontManager = (() => {
   let dbPromise = null;
+  let applySeq = 0;
+  let lastAppliedSig = null;
   const activeBlobUrls = new Map();
 
   function openDB() {
@@ -168,6 +170,7 @@ html body #str-badge {
   }
 
   async function applyActiveFont() {
+    const seq = ++applySeq;
     const prefs = store.get();
     const isPure = prefs.visualMode === 'pure';
     const activeFamily = isPure ? prefs.pureFontFamily : prefs.themeFontFamily;
@@ -200,7 +203,13 @@ html body #str-badge {
       }
     }
 
-    if (lifecycle.disposed) return;
+    if (lifecycle.disposed || seq !== applySeq) return;
+
+    const sig = `${remoteUrl}\0${inlineCss}\0${fontStack}`;
+    if (sig === lastAppliedSig && (!fontStack || doc.getElementById(STYLE_FONT_ID))) {
+      return;
+    }
+    lastAppliedSig = sig;
 
     let linkEl = doc.getElementById(LINK_FONT_ID);
     if (remoteUrl) {

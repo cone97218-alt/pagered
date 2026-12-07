@@ -1,4 +1,5 @@
 // ST-PageRed Remote Hot-Reload Loader (IndexedDB primary cache + SHA-pinned multi-CDN race)
+// SYNC CONTRACT: Keep CDN race helpers (fetchText/firstFulfilled/resolveSha/cdnUrls/fetchRemote) aligned with src/core/hot-reload.js
 (function () {
   'use strict';
 

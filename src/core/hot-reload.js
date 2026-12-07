@@ -1,4 +1,5 @@
 // One-click in-place hot-reload (SHA-pinned multi-CDN race, zero cross-iframe AbortSignal)
+// SYNC CONTRACT: Keep CDN race helpers aligned with loader.js
 
 const hotReload = (() => {
   let reloadInFlight = false;
