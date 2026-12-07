@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 0e44d2bb | 2026-12-07T10:16:19.418Z
+// ST-PageRed Bundle | build 7f46c2e6 | 2026-12-07T11:09:12.652Z
 (function () {
   'use strict';
-  const BUILD_HASH = '0e44d2bb';
+  const BUILD_HASH = '7f46c2e6';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1365,8 +1365,15 @@ body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
   flex: 1 1 auto !important;
   min-height: 0 !important;
 }
+/* Non-fullscreen Theme Mode: apply top/bottom padding directly on #chat so it clears #top-bar and responds to 顶部留白/底部留白 */
+body.str-reading.str-mode-theme:not(.str-fullscreen-shell) #chat {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  padding-top: var(--str-t-pad-top, 44px) !important;
+  padding-bottom: var(--str-t-pad-bot, 16px) !important;
+}
 body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
-  padding-bottom: calc(34px + var(--str-sab, 0px)) !important;
+  padding-bottom: max(var(--str-t-pad-bot, 16px), calc(34px + var(--str-sab, 0px))) !important;
 }
 
 /* Optional independent typography & asymmetric left/right margin balancing in Theme Mode */
