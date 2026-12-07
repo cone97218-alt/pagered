@@ -66,6 +66,7 @@ const store = (() => {
     if (!ALIGN_MODES.some((m) => m.id === out.themeAlign)) out.themeAlign = 'left';
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
+    if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
@@ -226,11 +227,13 @@ const store = (() => {
     return positions[chatKey] || null;
   }
 
-  function setPosition(chatKey, mesId, page) {
+  function setPosition(chatKey, mesId, page, extra = null) {
     if (!chatKey) return;
     positions[chatKey] = {
       mesId: String(mesId),
       page: Math.max(0, Number(page) || 0),
+      ratio: Number.isFinite(extra?.ratio) ? Math.max(0, Math.min(1, extra.ratio)) : 0,
+      scrollTop: Number.isFinite(extra?.scrollTop) ? Math.max(0, Math.round(extra.scrollTop)) : 0,
       updatedAt: Date.now(),
     };
     persistPositions();

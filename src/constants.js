@@ -108,6 +108,11 @@ const BADGE_STYLES = [
   { id: 'tag', label: '书签' },
 ];
 
+const CENTER_TAP_ACTIONS = [
+  { id: 'panel', label: '阅读设置' },
+  { id: 'catalog', label: '章节目录' },
+];
+
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
@@ -142,6 +147,7 @@ const DEFAULT_PREFS = {
   customFonts: {},
   autoRestorePos: true,
   autoFollowNew: true,
+  centerTapAction: 'panel', // 'panel' | 'catalog'
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,

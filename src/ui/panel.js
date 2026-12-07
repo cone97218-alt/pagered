@@ -49,6 +49,12 @@ const readerPanel = (() => {
               <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-mode-bool="tap"></label>
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
+              <div class="str-row">
+                <span>中区点按</span>
+                <div class="str-inline-seg">
+                  ${CENTER_TAP_ACTIONS.map((a) => `<button type="button" data-ctap="${a.id}">${a.label}</button>`).join('')}
+                </div>
+              </div>
               <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
               <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
               <div class="str-row" data-badge-style-row>
@@ -301,6 +307,9 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-bstyle]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
     });
+    root.querySelectorAll('[data-ctap]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.ctap === prefs.centerTapAction);
+    });
 
     const fontOpts = fontManager.getFontOptions();
     root.querySelectorAll('[data-font-select]').forEach((sel) => {
@@ -460,6 +469,12 @@ const readerPanel = (() => {
       const bsBtn = e.target.closest('[data-bstyle]');
       if (bsBtn) {
         store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
+        return;
+      }
+
+      const ctBtn = e.target.closest('[data-ctap]');
+      if (ctBtn) {
+        store.update({ centerTapAction: ctBtn.dataset.ctap });
         return;
       }
 

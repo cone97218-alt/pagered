@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build a0794a93 | 2026-12-07T09:18:58.750Z
+// ST-PageRed Bundle | build b007742d | 2026-12-07T09:23:05.002Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'a0794a93';
+  const BUILD_HASH = 'b007742d';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -114,6 +114,11 @@ const BADGE_STYLES = [
   { id: 'tag', label: '书签' },
 ];
 
+const CENTER_TAP_ACTIONS = [
+  { id: 'panel', label: '阅读设置' },
+  { id: 'catalog', label: '章节目录' },
+];
+
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
@@ -148,6 +153,7 @@ const DEFAULT_PREFS = {
   customFonts: {},
   autoRestorePos: true,
   autoFollowNew: true,
+  centerTapAction: 'panel', // 'panel' | 'catalog'
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,
@@ -418,6 +424,7 @@ const store = (() => {
     if (!ALIGN_MODES.some((m) => m.id === out.themeAlign)) out.themeAlign = 'left';
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
+    if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
@@ -578,11 +585,13 @@ const store = (() => {
     return positions[chatKey] || null;
   }
 
-  function setPosition(chatKey, mesId, page) {
+  function setPosition(chatKey, mesId, page, extra = null) {
     if (!chatKey) return;
     positions[chatKey] = {
       mesId: String(mesId),
       page: Math.max(0, Number(page) || 0),
+      ratio: Number.isFinite(extra?.ratio) ? Math.max(0, Math.min(1, extra.ratio)) : 0,
+      scrollTop: Number.isFinite(extra?.scrollTop) ? Math.max(0, Math.round(extra.scrollTop)) : 0,
       updatedAt: Date.now(),
     };
     persistPositions();
@@ -3206,6 +3215,9 @@ const readerEngine = (() => {
   let formResizeObserver = null;
   let unbindST = null;
   let isScrollTopLocked = false;
+  let lastChatKey = null;
+  let isRestoring = false;
+  let restoreSettleTimer = null;
 
   function lockChatScrollTop(lock) {
     if (!chatEl) return;
@@ -3682,10 +3694,11 @@ const readerEngine = (() => {
         scrollBoundSet.add(vp);
         let scRaf = 0;
         onHost(vp, 'scroll', () => {
-          if (!isEnabled || getActiveFlipMode() !== 'scroll' || scRaf) return;
+          if (!isReadingActive() || getActiveFlipMode() !== 'scroll' || scRaf) return;
           scRaf = host.requestAnimationFrame(() => {
             scRaf = 0;
             updateIndicators();
+            saveCurrentProgress();
           });
         }, { passive: true });
       }
@@ -3756,9 +3769,18 @@ const readerEngine = (() => {
   }
 
   function saveCurrentProgress() {
-    if (!isEnabled || !activeMes) return;
+    if (isRestoring || !isReadingActive() || !activeMes) return;
     const mesId = activeMes.getAttribute('mesid');
-    if (mesId != null) store.setPosition(getChatKey(), mesId, page);
+    if (mesId == null) return;
+    const vp = getScrollViewport(activeMes);
+    const isScroll = getActiveFlipMode() === 'scroll';
+    const ratio = isScroll
+      ? (vp && vp.scrollHeight > vp.clientHeight ? vp.scrollTop / (vp.scrollHeight - vp.clientHeight) : 0)
+      : (totalPages > 1 ? page / (totalPages - 1) : 0);
+    store.setPosition(getChatKey(), mesId, page, {
+      ratio,
+      scrollTop: isScroll && vp ? vp.scrollTop : 0,
+    });
   }
 
   function clearActiveAttr(mes) {
@@ -3771,7 +3793,7 @@ const readerEngine = (() => {
     if (mt) mt.style.removeProperty('--str-col-w');
   }
 
-  function selectMessage(mesEl, goLast = false) {
+  function selectMessage(mesEl, goLast = false, initialPage = null) {
     if (!mesEl) {
       activeMes = null;
       updateIndicators();
@@ -3785,7 +3807,11 @@ const readerEngine = (() => {
     }
     activeMes = mesEl;
     activeMes.classList.toggle('str-is-toolcall', isToolCallMessage(activeMes));
-    if (changed) page = 0;
+    if (Number.isFinite(initialPage) && initialPage >= 0) {
+      page = Math.floor(initialPage);
+    } else if (changed) {
+      page = 0;
+    }
 
     antilag.wakeMessage(activeMes);
     activeMes.setAttribute('data-str-active', '1');
@@ -3856,10 +3882,10 @@ const readerEngine = (() => {
       }
     }
 
-    if (!activeMes || !list.includes(activeMes)) {
+    const curKey = getChatKey();
+    if (curKey !== lastChatKey || !activeMes || !list.includes(activeMes)) {
       pageAnimator.cancel();
-      const target = list[Math.min(activeIndex, list.length - 1)] || list[list.length - 1];
-      selectMessage(target, false);
+      restoreOrPickInitialMessage();
     } else {
       activeMes.setAttribute('data-str-active', '1');
       layout();
@@ -3869,22 +3895,55 @@ const readerEngine = (() => {
   function restoreOrPickInitialMessage() {
     const list = getNavigableMessages();
     if (!list.length) return;
+    const chatKey = getChatKey();
+    lastChatKey = chatKey;
     const prefs = store.get();
-    if (prefs.autoRestorePos) {
-      const saved = store.getPosition(getChatKey());
-      if (saved && saved.mesId != null) {
-        const found = list.find((m) => m.getAttribute('mesid') === String(saved.mesId));
-        if (found) {
-          selectMessage(found, false);
-          if (getActiveFlipMode() !== 'scroll' && saved.page > 0) {
-            page = Math.max(0, Math.min(saved.page, totalPages - 1));
-            layout();
+    if (restoreSettleTimer) {
+      host.clearTimeout(restoreSettleTimer);
+      restoreSettleTimer = null;
+    }
+
+    isRestoring = true;
+    let restoredSaved = null;
+    try {
+      if (prefs.autoRestorePos) {
+        const saved = store.getPosition(chatKey);
+        if (saved && saved.mesId != null) {
+          const found = list.find((m) => m.getAttribute('mesid') === String(saved.mesId));
+          if (found) {
+            restoredSaved = saved;
+            selectMessage(found, false, Number(saved.page) || 0);
+            if (getActiveFlipMode() === 'scroll') {
+              const vp = getScrollViewport(found);
+              if (vp && saved.scrollTop > 0) vp.scrollTop = saved.scrollTop;
+            }
           }
-          return;
         }
       }
+      if (!restoredSaved) {
+        selectMessage(list[list.length - 1], false, 0);
+      }
+    } finally {
+      // Hold isRestoring briefly while fonts/images settle so an early 1-page frame never overwrites saved page
+      restoreSettleTimer = host.setTimeout(() => {
+        restoreSettleTimer = null;
+        if (!lifecycle.disposed && isReadingActive() && restoredSaved && activeMes?.getAttribute('mesid') === String(restoredSaved.mesId)) {
+          if (getActiveFlipMode() === 'scroll') {
+            const vp = getScrollViewport(activeMes);
+            if (vp && restoredSaved.scrollTop > 0 && vp.scrollTop === 0) {
+              vp.scrollTop = restoredSaved.scrollTop;
+            }
+          } else {
+            const wantPage = Number(restoredSaved.page) || 0;
+            if (wantPage > 0 && page !== Math.min(wantPage, totalPages - 1)) {
+              page = Math.min(wantPage, Math.max(0, totalPages - 1));
+              layout();
+            }
+          }
+        }
+        isRestoring = false;
+      }, 220);
     }
-    selectMessage(list[list.length - 1], false);
   }
 
   // Fullscreen top/bottom bar & visualViewport keyboard handling
@@ -4000,8 +4059,22 @@ const readerEngine = (() => {
     }
   }
 
+  function openCenterAction() {
+    if (store.get().centerTapAction === 'catalog' && typeof host.STCatalog?.open === 'function') {
+      try {
+        host.STCatalog.open();
+        return;
+      } catch {}
+    }
+    readerPanel.open();
+  }
+
   function turn(dir, interactive = false, initialGrabY = 0.5) {
     if (!isReadingActive() || !chatEl) return null;
+    if (isRestoring) {
+      isRestoring = false;
+      if (restoreSettleTimer) { host.clearTimeout(restoreSettleTimer); restoreSettleTimer = null; }
+    }
     if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
     if (isTopOpen() || isBotOpen()) {
       closeBars();
@@ -4374,23 +4447,23 @@ const readerEngine = (() => {
 
       const curFlip = getActiveFlipMode();
       if (curFlip === 'scroll') {
-        if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
+        if (rx >= 0.25 && rx <= 0.75 && ry >= 0.28 && ry <= 0.72) openCenterAction();
         return;
       }
 
       if (!isActiveTapFlipEnabled()) {
-        if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) readerPanel.open();
+        if (rx >= 0.32 && rx <= 0.68 && ry >= 0.28 && ry <= 0.72) openCenterAction();
         return;
       }
 
       if (curFlip === 'vertical') {
         if (ry < 0.34) turn(-1);
         else if (ry > 0.66) turn(1);
-        else readerPanel.open();
+        else openCenterAction();
       } else {
         if (rx < 0.32) turn(-1);
         else if (rx > 0.68) turn(1);
-        else readerPanel.open();
+        else openCenterAction();
       }
     });
 
@@ -4583,6 +4656,7 @@ const readerEngine = (() => {
     if (layoutRaf) host.cancelAnimationFrame(layoutRaf);
     if (vpRaf) host.cancelAnimationFrame(vpRaf);
     if (unlockTimer) host.clearTimeout(unlockTimer);
+    if (restoreSettleTimer) host.clearTimeout(restoreSettleTimer);
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
     if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
@@ -5655,6 +5729,12 @@ const readerPanel = (() => {
               <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-mode-bool="tap"></label>
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
+              <div class="str-row">
+                <span>中区点按</span>
+                <div class="str-inline-seg">
+                  ${CENTER_TAP_ACTIONS.map((a) => `<button type="button" data-ctap="${a.id}">${a.label}</button>`).join('')}
+                </div>
+              </div>
               <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
               <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
               <div class="str-row" data-badge-style-row>
@@ -5907,6 +5987,9 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-bstyle]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
     });
+    root.querySelectorAll('[data-ctap]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.ctap === prefs.centerTapAction);
+    });
 
     const fontOpts = fontManager.getFontOptions();
     root.querySelectorAll('[data-font-select]').forEach((sel) => {
@@ -6066,6 +6149,12 @@ const readerPanel = (() => {
       const bsBtn = e.target.closest('[data-bstyle]');
       if (bsBtn) {
         store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
+        return;
+      }
+
+      const ctBtn = e.target.closest('[data-ctap]');
+      if (ctBtn) {
+        store.update({ centerTapAction: ctBtn.dataset.ctap });
         return;
       }
 
