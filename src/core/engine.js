@@ -458,25 +458,25 @@ const readerEngine = (() => {
           }
         }
       } else {
-        // Theme-Preserving Mode: #chat itself is the exact-width multi-column container (column-gap: 0)
-        const chatW = Math.floor(chatEl.clientWidth || chatEl.getBoundingClientRect().width || 300);
+        // Theme-Preserving Mode: use exact fractional getBoundingClientRect().width so page * colW never accumulates sub-pixel left drift!
+        const exactW = chatEl.getBoundingClientRect().width || chatEl.clientWidth || 300;
         const chatH = Math.floor(chatEl.clientHeight || 0);
         if (chatH > 120) chatEl.style.setProperty('--str-vp-h', `${chatH}px`);
-        if (chatW > 40) {
-          colW = chatW;
+        if (exactW > 40) {
+          colW = exactW;
           if (isScroll) {
             chatEl.style.removeProperty('--str-col-w');
             chatEl.scrollLeft = 0;
             totalPages = 1;
             page = 0;
           } else {
-            const colStr = `${colW}px`;
+            const colStr = `${Math.floor(exactW)}px`;
             if (chatEl.style.getPropertyValue('--str-col-w') !== colStr) {
               chatEl.style.setProperty('--str-col-w', colStr);
             }
-            totalPages = Math.max(1, Math.ceil((chatEl.scrollWidth - 4) / colW));
+            totalPages = Math.max(1, Math.ceil((chatEl.scrollWidth - 4) / exactW));
             page = Math.max(0, Math.min(page, totalPages - 1));
-            chatEl.scrollLeft = page * colW;
+            chatEl.scrollLeft = Math.round(page * exactW);
           }
         }
       }
@@ -793,7 +793,7 @@ const readerEngine = (() => {
     const applyTarget = () => {
       if (sameChapter) {
         page = Math.max(0, Math.min(page + dir, totalPages - 1));
-        if (vp) vp.scrollLeft = page * getColumnStep();
+        if (vp) vp.scrollLeft = Math.round(page * getColumnStep());
         updateIndicators();
         emitChange('page');
       } else if (nextChap) {
