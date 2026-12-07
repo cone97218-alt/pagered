@@ -117,20 +117,22 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   transform: translateZ(0);
   touch-action: none !important;
 }
-/* Fullscreen Theme Mode: flex column #sheld + hard top barrier so nothing enters the notch AND scroll mode works! */
-body.str-reading.str-mode-theme.str-fullscreen-shell #sheld {
+/* Theme Mode with hidden top bar: flex column #sheld + hard top barrier so nothing enters the notch */
+body.str-reading.str-mode-theme.str-hide-top #sheld {
   display: flex !important;
   flex-direction: column !important;
   padding-top: max(var(--str-t-pad-top, 44px), var(--str-sat, 0px)) !important;
-  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
   box-sizing: border-box !important;
 }
-body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
-  flex: 1 1 auto !important;
+body.str-reading.str-mode-theme.str-hide-top.str-hide-bot #sheld {
+  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
+}
+body.str-reading.str-mode-theme.str-hide-top #chat {
+  flex: 1 1 0% !important;
   min-height: 0 !important;
 }
-/* Non-fullscreen Theme Mode: apply top/bottom padding directly on #chat so it clears #top-bar and responds to 顶部留白/底部留白 */
-body.str-reading.str-mode-theme:not(.str-fullscreen-shell) #chat {
+/* Theme Mode with native top bar visible: apply top/bottom padding directly on #chat */
+body.str-reading.str-mode-theme:not(.str-hide-top) #chat {
   flex: 1 1 0% !important;
   min-height: 0 !important;
   padding-top: var(--str-t-pad-top, 44px) !important;
@@ -224,7 +226,7 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge {
   user-select: none !important;
   -webkit-user-select: none !important;
 }
-body.str-reading.str-mode-theme.str-fullscreen-shell.str-show-badge #str-badge {
+body.str-reading.str-mode-theme.str-hide-bot.str-show-badge #str-badge {
   bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
@@ -287,9 +289,9 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="tag"
   opacity: 0.86 !important;
 }
 
-/* === Mode 2: Pure Book Mode (纯净书页) & Theme Fullscreen === */
+/* === Mode 2: Pure Book Mode (纯净书页) & Hidden-Top Shell === */
 html.str-lock,
-body.str-reading.str-fullscreen-shell {
+body.str-reading.str-hide-top {
   margin: 0 !important;
   padding: 0 !important;
   width: 100% !important;
@@ -309,7 +311,7 @@ html.str-lock body.str-reading.str-mode-pure #bg_custom {
   transition: none !important;
 }
 
-body.str-reading.str-fullscreen-shell #sheld {
+body.str-reading.str-hide-top #sheld {
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
@@ -575,8 +577,8 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(q, bloc
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
 }
 
-/* === Fullscreen Top & Bottom Bar Reveal === */
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar {
+/* === Independent Top & Bottom Bar Reveal === */
+body.str-reading.str-hide-top:not(.str-top-open) #top-bar {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
@@ -591,17 +593,17 @@ body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar {
   pointer-events: none !important;
   z-index: 9380 !important;
 }
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-settings-holder {
+body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder {
   height: 0 !important;
   overflow: visible !important;
   pointer-events: none !important;
 }
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar .drawer-toggle,
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-settings-holder > .drawer > .drawer-toggle {
+body.str-reading.str-hide-top:not(.str-top-open) #top-bar .drawer-toggle,
+body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder > .drawer > .drawer-toggle {
   display: none !important;
 }
 
-body.str-reading.str-fullscreen-shell.str-top-open #top-bar {
+body.str-reading.str-hide-top.str-top-open #top-bar {
   position: fixed !important;
   top: var(--str-vtop, 0px) !important;
   left: 0 !important;
@@ -617,7 +619,7 @@ body.str-reading.str-fullscreen-shell.str-top-open #top-bar {
 body.str-reading.str-mode-pure.str-top-open #top-bar {
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
 }
-body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder {
+body.str-reading.str-hide-top.str-top-open #top-settings-holder {
   position: fixed !important;
   top: calc(var(--str-vtop, 0px) + var(--str-sat, 0px)) !important;
   left: 0 !important;
@@ -626,16 +628,16 @@ body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder {
   pointer-events: auto !important;
   z-index: 9390 !important;
 }
-body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
+body.str-reading.str-hide-top.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
   display: flex !important;
 }
 body.str-reading.str-mode-pure #top-settings-holder .drawer-icon {
   color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
 }
-/* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above fullscreen shell */
-body.str-reading.str-fullscreen-shell #top-bar .drawer-content.openDrawer,
-body.str-reading.str-fullscreen-shell #top-settings-holder .drawer-content.openDrawer,
-body.str-reading.str-fullscreen-shell #rightNavHolder .drawer-content.openDrawer {
+/* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above shell */
+body.str-reading.str-hide-top #top-bar .drawer-content.openDrawer,
+body.str-reading.str-hide-top #top-settings-holder .drawer-content.openDrawer,
+body.str-reading.str-hide-top #rightNavHolder .drawer-content.openDrawer {
   pointer-events: auto !important;
   z-index: 9580 !important;
 }
@@ -645,11 +647,11 @@ body.str-reading.str-mode-pure #rightNavHolder .drawer-content.openDrawer {
   background: rgb(from var(--SmartThemeBlurTintColor, #1e1e24) r g b / 0.96) !important;
 }
 
-body.str-reading.str-fullscreen-shell:not(.str-bot-open) #form_sheld {
+body.str-reading.str-hide-bot:not(.str-bot-open) #form_sheld {
   display: none !important;
   pointer-events: none !important;
 }
-body.str-reading.str-fullscreen-shell.str-bot-open #form_sheld {
+body.str-reading.str-hide-bot.str-bot-open #form_sheld {
   display: block !important;
   position: fixed !important;
   left: 0 !important;

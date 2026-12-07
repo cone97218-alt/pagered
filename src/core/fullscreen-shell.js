@@ -1,4 +1,4 @@
-// Fullscreen Shell: Top/Bottom bar reveal, sheld height lock & visualViewport keyboard sync
+// Fullscreen Shell: Independent Top/Bottom bar reveal, sheld height lock & visualViewport keyboard sync
 
 const fullscreenShell = (() => {
   let sheldEl = null;
@@ -10,9 +10,11 @@ const fullscreenShell = (() => {
   let lastBarCloseAt = 0;
   let formResizeObserver = null;
 
-  const isFullscreen = () => doc.body.classList.contains('str-fullscreen-shell');
-  const isTopOpen = () => isFullscreen() && doc.body.classList.contains('str-top-open');
-  const isBotOpen = () => isFullscreen() && doc.body.classList.contains('str-bot-open');
+  const hasHiddenTop = () => doc.body.classList.contains('str-hide-top');
+  const hasHiddenBot = () => doc.body.classList.contains('str-hide-bot');
+  const hasAnyHiddenBar = () => hasHiddenTop() || hasHiddenBot();
+  const isTopOpen = () => hasHiddenTop() && doc.body.classList.contains('str-top-open');
+  const isBotOpen = () => hasHiddenBot() && doc.body.classList.contains('str-bot-open');
   const isLocked = () => Boolean(lockedSheldH);
   const isRecentlyClosed = (ms = 350) => (Date.now() - lastBarCloseAt) < ms;
   const hasOpenDrawer = () => Boolean(
@@ -26,7 +28,7 @@ const fullscreenShell = (() => {
     }
     if (!sheldEl) return;
     if (lock) {
-      if (!isFullscreen()) return;
+      if (!hasHiddenBot()) return;
       const h = lockedSheldH || sheldEl.clientHeight || host.innerHeight;
       if (h > 200) {
         lockedSheldH = h;
@@ -48,7 +50,7 @@ const fullscreenShell = (() => {
   }
 
   function syncBottomPos() {
-    if (!isFullscreen() || !isBotOpen()) return;
+    if (!isBotOpen()) return;
     const form = doc.getElementById('form_sheld');
     if (!form) return;
     const vv = host.visualViewport;
@@ -60,22 +62,22 @@ const fullscreenShell = (() => {
     form.style.setProperty('top', `${targetTop}px`, 'important');
   }
 
-  function setTopBar(open) {
+  function setTopBar(open, { keepBot = false } = {}) {
     const show = Boolean(open);
-    if (show && !isFullscreen()) return;
+    if (show && !hasHiddenTop()) return;
     const was = doc.body.classList.contains('str-top-open');
     doc.body.classList.toggle('str-top-open', show);
-    if (show) setBotBar(false);
-    else if (was) lastBarCloseAt = Date.now();
+    if (show && !keepBot) setBotBar(false);
+    else if (!show && was) lastBarCloseAt = Date.now();
   }
 
-  function setBotBar(open) {
+  function setBotBar(open, { keepTop = false } = {}) {
     const show = Boolean(open);
-    if (show && !isFullscreen()) return;
+    if (show && !hasHiddenBot()) return;
     const was = doc.body.classList.contains('str-bot-open');
     doc.body.classList.toggle('str-bot-open', show);
     if (show) {
-      doc.body.classList.remove('str-top-open');
+      if (!keepTop) doc.body.classList.remove('str-top-open');
       lockSheldHeight(true);
       syncBottomPos();
       host.setTimeout(syncBottomPos, 60);
@@ -87,7 +89,7 @@ const fullscreenShell = (() => {
         try { doc.activeElement.blur(); } catch {}
       }
       if (unlockTimer) host.clearTimeout(unlockTimer);
-      if (!isFullscreen()) {
+      if (!hasHiddenBot()) {
         lockSheldHeight(false);
         return;
       }
@@ -101,8 +103,15 @@ const fullscreenShell = (() => {
     }
   }
 
+  function openBars() {
+    if (!hasAnyHiddenBar()) return false;
+    if (hasHiddenTop()) setTopBar(true, { keepBot: true });
+    if (hasHiddenBot()) setBotBar(true, { keepTop: true });
+    return true;
+  }
+
   function toggleBotBar() {
-    if (isFullscreen()) setBotBar(!isBotOpen());
+    if (hasHiddenBot()) setBotBar(!isBotOpen());
   }
 
   function closeBars() {
@@ -113,7 +122,7 @@ const fullscreenShell = (() => {
 
   function updateViewport() {
     vpRaf = 0;
-    if (!isFullscreen()) return;
+    if (!hasAnyHiddenBar()) return;
     const vv = host.visualViewport;
     const ih = host.innerHeight || doc.documentElement.clientHeight || 0;
     const kbOpen = Boolean(vv && ih - vv.height > 100);
@@ -135,7 +144,7 @@ const fullscreenShell = (() => {
   }
 
   function scheduleViewport() {
-    if (!vpRaf && isFullscreen()) {
+    if (!vpRaf && hasAnyHiddenBar()) {
       vpRaf = host.requestAnimationFrame(updateViewport);
     }
   }
@@ -171,12 +180,13 @@ const fullscreenShell = (() => {
     if (unlockTimer) { host.clearTimeout(unlockTimer); unlockTimer = null; }
     if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
     reset();
-    ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   });
 
   return {
     init,
-    isFullscreen,
+    hasHiddenTop,
+    hasHiddenBot,
+    hasAnyHiddenBar,
     isTopOpen,
     isBotOpen,
     isLocked,
@@ -184,6 +194,7 @@ const fullscreenShell = (() => {
     hasOpenDrawer,
     setTopBar,
     setBotBar,
+    openBars,
     toggleBotBar,
     closeBars,
     syncBottomPos,

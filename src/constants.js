@@ -111,6 +111,7 @@ const BADGE_STYLES = [
 const CENTER_TAP_ACTIONS = [
   { id: 'panel', label: '阅读设置' },
   { id: 'catalog', label: '章节目录' },
+  { id: 'bars', label: '顶底两栏' },
 ];
 
 const TAP_FLIP_LAYOUTS = [
@@ -126,7 +127,8 @@ const DEFAULT_PREFS = {
   themeFlipMode: 'slide',
   themeSwipeEnabled: true,
   themeTapFlipEnabled: true,
-  themeFullscreen: false,
+  themeHideTop: false,
+  themeHideBot: false,
   themeShowBadge: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   themeCustomTypo: false,
@@ -153,8 +155,9 @@ const DEFAULT_PREFS = {
   customFonts: {},
   autoRestorePos: true,
   autoFollowNew: true,
-  centerTapAction: 'panel', // 'panel' | 'catalog'
+  centerTapAction: 'panel', // 'panel' | 'catalog' | 'bars'
   tapFlipLayout: 'standard', // 'standard' | 'onehand' | 'left'
+  swipeBarsEnabled: false,
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,

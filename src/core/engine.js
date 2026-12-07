@@ -227,20 +227,22 @@ const readerEngine = (() => {
     const html = doc.documentElement;
     const pure = prefs.visualMode === 'pure';
     const active = isReadingActive();
-    const isFullscreen = active && (pure || Boolean(prefs.themeFullscreen));
+    const hideTop = active && (pure || Boolean(prefs.themeHideTop));
+    const hideBot = active && (pure || Boolean(prefs.themeHideBot));
 
     pageAnimator.invalidateCache();
 
-    // Always release fullscreen height lock & top/bottom bar states when leaving fullscreen
-    if (!isFullscreen) {
-      fullscreenShell.reset();
-    }
+    // Release any bar reveal / height-lock states when a hidden bar is restored to native
+    if (!hideTop) fullscreenShell.setTopBar(false);
+    if (!hideBot) fullscreenShell.setBotBar(false);
+    if (!hideTop && !hideBot) fullscreenShell.reset();
 
-    html.classList.toggle('str-lock', isFullscreen);
+    html.classList.toggle('str-lock', hideTop);
     body.classList.toggle('str-reading', active);
     body.classList.toggle('str-mode-pure', active && pure);
     body.classList.toggle('str-mode-theme', active && !pure);
-    body.classList.toggle('str-fullscreen-shell', isFullscreen);
+    body.classList.toggle('str-hide-top', hideTop);
+    body.classList.toggle('str-hide-bot', hideBot);
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
@@ -582,7 +584,10 @@ const readerEngine = (() => {
   }
 
   function openCenterAction() {
-    if (store.get().centerTapAction === 'catalog' && typeof host.STCatalog?.open === 'function') {
+    const act = store.get().centerTapAction;
+    if (act === 'bars') {
+      if (fullscreenShell.openBars()) return;
+    } else if (act === 'catalog' && typeof host.STCatalog?.open === 'function') {
       try {
         host.STCatalog.open();
         return;
@@ -962,7 +967,7 @@ const readerEngine = (() => {
     readerChrome.unmount();
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
-      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-fullscreen-shell',
+      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot',
       'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'

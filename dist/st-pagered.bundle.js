@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 7f46c2e6 | 2026-12-07T11:09:12.652Z
+// ST-PageRed Bundle | build 0b6976c9 | 2026-12-07T15:49:41.990Z
 (function () {
   'use strict';
-  const BUILD_HASH = '7f46c2e6';
+  const BUILD_HASH = '0b6976c9';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -117,6 +117,7 @@ const BADGE_STYLES = [
 const CENTER_TAP_ACTIONS = [
   { id: 'panel', label: '阅读设置' },
   { id: 'catalog', label: '章节目录' },
+  { id: 'bars', label: '顶底两栏' },
 ];
 
 const TAP_FLIP_LAYOUTS = [
@@ -132,7 +133,8 @@ const DEFAULT_PREFS = {
   themeFlipMode: 'slide',
   themeSwipeEnabled: true,
   themeTapFlipEnabled: true,
-  themeFullscreen: false,
+  themeHideTop: false,
+  themeHideBot: false,
   themeShowBadge: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   themeCustomTypo: false,
@@ -159,8 +161,9 @@ const DEFAULT_PREFS = {
   customFonts: {},
   autoRestorePos: true,
   autoFollowNew: true,
-  centerTapAction: 'panel', // 'panel' | 'catalog'
+  centerTapAction: 'panel', // 'panel' | 'catalog' | 'bars'
   tapFlipLayout: 'standard', // 'standard' | 'onehand' | 'left'
+  swipeBarsEnabled: false,
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,
@@ -424,6 +427,11 @@ const store = (() => {
     if (!raw || typeof raw !== 'object') return out;
     for (const k of PERSIST_KEYS) {
       if (raw[k] !== undefined) out[k] = raw[k];
+    }
+    // Migrate legacy themeFullscreen boolean to independent themeHideTop / themeHideBot
+    if (raw.themeFullscreen === true && raw.themeHideTop === undefined && raw.themeHideBot === undefined) {
+      out.themeHideTop = true;
+      out.themeHideBot = true;
     }
     if (out.visualMode !== 'theme' && out.visualMode !== 'pure') out.visualMode = 'theme';
     if (!THEME_FLIP_MODES.some((m) => m.id === out.themeFlipMode)) out.themeFlipMode = 'slide';
@@ -1353,20 +1361,22 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   transform: translateZ(0);
   touch-action: none !important;
 }
-/* Fullscreen Theme Mode: flex column #sheld + hard top barrier so nothing enters the notch AND scroll mode works! */
-body.str-reading.str-mode-theme.str-fullscreen-shell #sheld {
+/* Theme Mode with hidden top bar: flex column #sheld + hard top barrier so nothing enters the notch */
+body.str-reading.str-mode-theme.str-hide-top #sheld {
   display: flex !important;
   flex-direction: column !important;
   padding-top: max(var(--str-t-pad-top, 44px), var(--str-sat, 0px)) !important;
-  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
   box-sizing: border-box !important;
 }
-body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
-  flex: 1 1 auto !important;
+body.str-reading.str-mode-theme.str-hide-top.str-hide-bot #sheld {
+  padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
+}
+body.str-reading.str-mode-theme.str-hide-top #chat {
+  flex: 1 1 0% !important;
   min-height: 0 !important;
 }
-/* Non-fullscreen Theme Mode: apply top/bottom padding directly on #chat so it clears #top-bar and responds to 顶部留白/底部留白 */
-body.str-reading.str-mode-theme:not(.str-fullscreen-shell) #chat {
+/* Theme Mode with native top bar visible: apply top/bottom padding directly on #chat */
+body.str-reading.str-mode-theme:not(.str-hide-top) #chat {
   flex: 1 1 0% !important;
   min-height: 0 !important;
   padding-top: var(--str-t-pad-top, 44px) !important;
@@ -1460,7 +1470,7 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge {
   user-select: none !important;
   -webkit-user-select: none !important;
 }
-body.str-reading.str-mode-theme.str-fullscreen-shell.str-show-badge #str-badge {
+body.str-reading.str-mode-theme.str-hide-bot.str-show-badge #str-badge {
   bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
@@ -1523,9 +1533,9 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="tag"
   opacity: 0.86 !important;
 }
 
-/* === Mode 2: Pure Book Mode (纯净书页) & Theme Fullscreen === */
+/* === Mode 2: Pure Book Mode (纯净书页) & Hidden-Top Shell === */
 html.str-lock,
-body.str-reading.str-fullscreen-shell {
+body.str-reading.str-hide-top {
   margin: 0 !important;
   padding: 0 !important;
   width: 100% !important;
@@ -1545,7 +1555,7 @@ html.str-lock body.str-reading.str-mode-pure #bg_custom {
   transition: none !important;
 }
 
-body.str-reading.str-fullscreen-shell #sheld {
+body.str-reading.str-hide-top #sheld {
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
@@ -1811,8 +1821,8 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(q, bloc
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
 }
 
-/* === Fullscreen Top & Bottom Bar Reveal === */
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar {
+/* === Independent Top & Bottom Bar Reveal === */
+body.str-reading.str-hide-top:not(.str-top-open) #top-bar {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
@@ -1827,17 +1837,17 @@ body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar {
   pointer-events: none !important;
   z-index: 9380 !important;
 }
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-settings-holder {
+body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder {
   height: 0 !important;
   overflow: visible !important;
   pointer-events: none !important;
 }
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-bar .drawer-toggle,
-body.str-reading.str-fullscreen-shell:not(.str-top-open) #top-settings-holder > .drawer > .drawer-toggle {
+body.str-reading.str-hide-top:not(.str-top-open) #top-bar .drawer-toggle,
+body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder > .drawer > .drawer-toggle {
   display: none !important;
 }
 
-body.str-reading.str-fullscreen-shell.str-top-open #top-bar {
+body.str-reading.str-hide-top.str-top-open #top-bar {
   position: fixed !important;
   top: var(--str-vtop, 0px) !important;
   left: 0 !important;
@@ -1853,7 +1863,7 @@ body.str-reading.str-fullscreen-shell.str-top-open #top-bar {
 body.str-reading.str-mode-pure.str-top-open #top-bar {
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
 }
-body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder {
+body.str-reading.str-hide-top.str-top-open #top-settings-holder {
   position: fixed !important;
   top: calc(var(--str-vtop, 0px) + var(--str-sat, 0px)) !important;
   left: 0 !important;
@@ -1862,16 +1872,16 @@ body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder {
   pointer-events: auto !important;
   z-index: 9390 !important;
 }
-body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
+body.str-reading.str-hide-top.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
   display: flex !important;
 }
 body.str-reading.str-mode-pure #top-settings-holder .drawer-icon {
   color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
 }
-/* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above fullscreen shell */
-body.str-reading.str-fullscreen-shell #top-bar .drawer-content.openDrawer,
-body.str-reading.str-fullscreen-shell #top-settings-holder .drawer-content.openDrawer,
-body.str-reading.str-fullscreen-shell #rightNavHolder .drawer-content.openDrawer {
+/* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above shell */
+body.str-reading.str-hide-top #top-bar .drawer-content.openDrawer,
+body.str-reading.str-hide-top #top-settings-holder .drawer-content.openDrawer,
+body.str-reading.str-hide-top #rightNavHolder .drawer-content.openDrawer {
   pointer-events: auto !important;
   z-index: 9580 !important;
 }
@@ -1881,11 +1891,11 @@ body.str-reading.str-mode-pure #rightNavHolder .drawer-content.openDrawer {
   background: rgb(from var(--SmartThemeBlurTintColor, #1e1e24) r g b / 0.96) !important;
 }
 
-body.str-reading.str-fullscreen-shell:not(.str-bot-open) #form_sheld {
+body.str-reading.str-hide-bot:not(.str-bot-open) #form_sheld {
   display: none !important;
   pointer-events: none !important;
 }
-body.str-reading.str-fullscreen-shell.str-bot-open #form_sheld {
+body.str-reading.str-hide-bot.str-bot-open #form_sheld {
   display: block !important;
   position: fixed !important;
   left: 0 !important;
@@ -3245,7 +3255,7 @@ const readerChrome = (() => {
 })();
 
 // === src/core/fullscreen-shell.js ===
-// Fullscreen Shell: Top/Bottom bar reveal, sheld height lock & visualViewport keyboard sync
+// Fullscreen Shell: Independent Top/Bottom bar reveal, sheld height lock & visualViewport keyboard sync
 
 const fullscreenShell = (() => {
   let sheldEl = null;
@@ -3257,9 +3267,11 @@ const fullscreenShell = (() => {
   let lastBarCloseAt = 0;
   let formResizeObserver = null;
 
-  const isFullscreen = () => doc.body.classList.contains('str-fullscreen-shell');
-  const isTopOpen = () => isFullscreen() && doc.body.classList.contains('str-top-open');
-  const isBotOpen = () => isFullscreen() && doc.body.classList.contains('str-bot-open');
+  const hasHiddenTop = () => doc.body.classList.contains('str-hide-top');
+  const hasHiddenBot = () => doc.body.classList.contains('str-hide-bot');
+  const hasAnyHiddenBar = () => hasHiddenTop() || hasHiddenBot();
+  const isTopOpen = () => hasHiddenTop() && doc.body.classList.contains('str-top-open');
+  const isBotOpen = () => hasHiddenBot() && doc.body.classList.contains('str-bot-open');
   const isLocked = () => Boolean(lockedSheldH);
   const isRecentlyClosed = (ms = 350) => (Date.now() - lastBarCloseAt) < ms;
   const hasOpenDrawer = () => Boolean(
@@ -3273,7 +3285,7 @@ const fullscreenShell = (() => {
     }
     if (!sheldEl) return;
     if (lock) {
-      if (!isFullscreen()) return;
+      if (!hasHiddenBot()) return;
       const h = lockedSheldH || sheldEl.clientHeight || host.innerHeight;
       if (h > 200) {
         lockedSheldH = h;
@@ -3295,7 +3307,7 @@ const fullscreenShell = (() => {
   }
 
   function syncBottomPos() {
-    if (!isFullscreen() || !isBotOpen()) return;
+    if (!isBotOpen()) return;
     const form = doc.getElementById('form_sheld');
     if (!form) return;
     const vv = host.visualViewport;
@@ -3307,22 +3319,22 @@ const fullscreenShell = (() => {
     form.style.setProperty('top', `${targetTop}px`, 'important');
   }
 
-  function setTopBar(open) {
+  function setTopBar(open, { keepBot = false } = {}) {
     const show = Boolean(open);
-    if (show && !isFullscreen()) return;
+    if (show && !hasHiddenTop()) return;
     const was = doc.body.classList.contains('str-top-open');
     doc.body.classList.toggle('str-top-open', show);
-    if (show) setBotBar(false);
-    else if (was) lastBarCloseAt = Date.now();
+    if (show && !keepBot) setBotBar(false);
+    else if (!show && was) lastBarCloseAt = Date.now();
   }
 
-  function setBotBar(open) {
+  function setBotBar(open, { keepTop = false } = {}) {
     const show = Boolean(open);
-    if (show && !isFullscreen()) return;
+    if (show && !hasHiddenBot()) return;
     const was = doc.body.classList.contains('str-bot-open');
     doc.body.classList.toggle('str-bot-open', show);
     if (show) {
-      doc.body.classList.remove('str-top-open');
+      if (!keepTop) doc.body.classList.remove('str-top-open');
       lockSheldHeight(true);
       syncBottomPos();
       host.setTimeout(syncBottomPos, 60);
@@ -3334,7 +3346,7 @@ const fullscreenShell = (() => {
         try { doc.activeElement.blur(); } catch {}
       }
       if (unlockTimer) host.clearTimeout(unlockTimer);
-      if (!isFullscreen()) {
+      if (!hasHiddenBot()) {
         lockSheldHeight(false);
         return;
       }
@@ -3348,8 +3360,15 @@ const fullscreenShell = (() => {
     }
   }
 
+  function openBars() {
+    if (!hasAnyHiddenBar()) return false;
+    if (hasHiddenTop()) setTopBar(true, { keepBot: true });
+    if (hasHiddenBot()) setBotBar(true, { keepTop: true });
+    return true;
+  }
+
   function toggleBotBar() {
-    if (isFullscreen()) setBotBar(!isBotOpen());
+    if (hasHiddenBot()) setBotBar(!isBotOpen());
   }
 
   function closeBars() {
@@ -3360,7 +3379,7 @@ const fullscreenShell = (() => {
 
   function updateViewport() {
     vpRaf = 0;
-    if (!isFullscreen()) return;
+    if (!hasAnyHiddenBar()) return;
     const vv = host.visualViewport;
     const ih = host.innerHeight || doc.documentElement.clientHeight || 0;
     const kbOpen = Boolean(vv && ih - vv.height > 100);
@@ -3382,7 +3401,7 @@ const fullscreenShell = (() => {
   }
 
   function scheduleViewport() {
-    if (!vpRaf && isFullscreen()) {
+    if (!vpRaf && hasAnyHiddenBar()) {
       vpRaf = host.requestAnimationFrame(updateViewport);
     }
   }
@@ -3418,12 +3437,13 @@ const fullscreenShell = (() => {
     if (unlockTimer) { host.clearTimeout(unlockTimer); unlockTimer = null; }
     if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
     reset();
-    ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   });
 
   return {
     init,
-    isFullscreen,
+    hasHiddenTop,
+    hasHiddenBot,
+    hasAnyHiddenBar,
     isTopOpen,
     isBotOpen,
     isLocked,
@@ -3431,6 +3451,7 @@ const fullscreenShell = (() => {
     hasOpenDrawer,
     setTopBar,
     setBotBar,
+    openBars,
     toggleBotBar,
     closeBars,
     syncBottomPos,
@@ -3481,15 +3502,19 @@ const readerGestures = (() => {
     }, { passive: false });
 
     onHost(chatEl, 'pointerdown', (e) => {
-      if (!api.isReadingActive() || !api.isActiveSwipeEnabled()) return;
+      if (!api.isReadingActive()) return;
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (api.getActiveFlipMode() === 'scroll') return;
+      const flipMode = api.getActiveFlipMode();
+      if (flipMode === 'scroll') return;
+      const canSwipeFlip = api.isActiveSwipeEnabled();
+      const canSwipeBars = Boolean(store.get().swipeBarsEnabled && flipMode !== 'vertical' && fullscreenShell.hasAnyHiddenBar());
+      if (!canSwipeFlip && !canSwipeBars) return;
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.isRecentlyClosed(350)) return;
       if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(chatEl, e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const vertical = api.getActiveFlipMode() === 'vertical';
+      const vertical = flipMode === 'vertical';
       const now = host.performance.now();
       drag = {
         id: e.pointerId,
@@ -3501,8 +3526,10 @@ const readerGestures = (() => {
         velocity: 0,
         span: vertical
           ? Math.max(200, rect.height * 0.7)
-          : (!api.isPureMode() && api.getActiveFlipMode() === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
+          : (!api.isPureMode() && flipMode === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
         vertical,
+        canSwipeFlip,
+        canSwipeBars,
         val: 0,
         dir: 0,
         turnHandle: null,
@@ -3521,10 +3548,26 @@ const readerGestures = (() => {
 
       if (!drag.dir) {
         if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
-          drag = null;
+          if (drag.canSwipeBars && Math.abs(dy) >= 28) {
+            if (dy > 0 && fullscreenShell.hasHiddenTop()) {
+              fullscreenShell.setTopBar(true);
+              suppressTapUntil = host.performance.now() + 260;
+              drag = null;
+              return;
+            }
+            if (dy < 0 && fullscreenShell.hasHiddenBot()) {
+              fullscreenShell.setBotBar(true);
+              suppressTapUntil = host.performance.now() + 260;
+              drag = null;
+              return;
+            }
+          }
+          if (!drag.canSwipeBars || Math.abs(cross) > 36) {
+            drag = null;
+          }
           return;
         }
-        if (Math.abs(primary) < 10) return;
+        if (!drag.canSwipeFlip || Math.abs(primary) < 10) return;
         drag.dir = primary < 0 ? 1 : -1;
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
         try { chatEl.setPointerCapture(e.pointerId); } catch {}
@@ -3602,10 +3645,8 @@ const readerGestures = (() => {
       const rx = (e.clientX - rect.left) / rect.width;
       const ry = py / rect.height;
 
-      if (fullscreenShell.isFullscreen()) {
-        if (py <= 72) { fullscreenShell.setTopBar(true); return; }
-        if (py >= rect.height - 110) { fullscreenShell.setBotBar(true); return; }
-      }
+      if (fullscreenShell.hasHiddenTop() && py <= 72) { fullscreenShell.setTopBar(true); return; }
+      if (fullscreenShell.hasHiddenBot() && py >= rect.height - 110) { fullscreenShell.setBotBar(true); return; }
 
       const curFlip = api.getActiveFlipMode();
       if (curFlip === 'scroll') {
@@ -3896,20 +3937,22 @@ const readerEngine = (() => {
     const html = doc.documentElement;
     const pure = prefs.visualMode === 'pure';
     const active = isReadingActive();
-    const isFullscreen = active && (pure || Boolean(prefs.themeFullscreen));
+    const hideTop = active && (pure || Boolean(prefs.themeHideTop));
+    const hideBot = active && (pure || Boolean(prefs.themeHideBot));
 
     pageAnimator.invalidateCache();
 
-    // Always release fullscreen height lock & top/bottom bar states when leaving fullscreen
-    if (!isFullscreen) {
-      fullscreenShell.reset();
-    }
+    // Release any bar reveal / height-lock states when a hidden bar is restored to native
+    if (!hideTop) fullscreenShell.setTopBar(false);
+    if (!hideBot) fullscreenShell.setBotBar(false);
+    if (!hideTop && !hideBot) fullscreenShell.reset();
 
-    html.classList.toggle('str-lock', isFullscreen);
+    html.classList.toggle('str-lock', hideTop);
     body.classList.toggle('str-reading', active);
     body.classList.toggle('str-mode-pure', active && pure);
     body.classList.toggle('str-mode-theme', active && !pure);
-    body.classList.toggle('str-fullscreen-shell', isFullscreen);
+    body.classList.toggle('str-hide-top', hideTop);
+    body.classList.toggle('str-hide-bot', hideBot);
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
@@ -4251,7 +4294,10 @@ const readerEngine = (() => {
   }
 
   function openCenterAction() {
-    if (store.get().centerTapAction === 'catalog' && typeof host.STCatalog?.open === 'function') {
+    const act = store.get().centerTapAction;
+    if (act === 'bars') {
+      if (fullscreenShell.openBars()) return;
+    } else if (act === 'catalog' && typeof host.STCatalog?.open === 'function') {
       try {
         host.STCatalog.open();
         return;
@@ -4631,7 +4677,7 @@ const readerEngine = (() => {
     readerChrome.unmount();
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
-      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-fullscreen-shell',
+      'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot',
       'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
@@ -5732,7 +5778,9 @@ const readerPanel = (() => {
                   ${CENTER_TAP_ACTIONS.map((a) => `<button type="button" data-ctap="${a.id}">${a.label}</button>`).join('')}
                 </div>
               </div>
-              <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
+              <label class="str-row" data-swipe-bars-row><span>上下划栏</span><input type="checkbox" class="str-switch" data-bool="swipeBarsEnabled"></label>
+              <label class="str-row" data-theme-only><span>隐藏顶栏</span><input type="checkbox" class="str-switch" data-bool="themeHideTop"></label>
+              <label class="str-row" data-theme-only><span>隐藏底栏</span><input type="checkbox" class="str-switch" data-bool="themeHideBot"></label>
               <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
               <div class="str-row" data-badge-style-row>
                 <span>角标样式</span>
@@ -5942,7 +5990,7 @@ const readerPanel = (() => {
 
     const inputBtn = root.querySelector('[data-act="open-input"]');
     if (inputBtn) {
-      inputBtn.style.display = (readerEngine.getStatus().active && (isPure || prefs.themeFullscreen)) ? '' : 'none';
+      inputBtn.style.display = (readerEngine.getStatus().active && (isPure || prefs.themeHideBot)) ? '' : 'none';
     }
     const catBtn = root.querySelector('[data-act="open-catalog"]');
     if (catBtn) {
@@ -6010,6 +6058,11 @@ const readerPanel = (() => {
     if (tapLayoutRow) {
       const tapOn = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
       tapLayoutRow.style.display = tapOn ? 'flex' : 'none';
+    }
+    const swipeBarsRow = root.querySelector('[data-swipe-bars-row]');
+    if (swipeBarsRow) {
+      const hasHidden = isPure || Boolean(prefs.themeHideTop || prefs.themeHideBot);
+      swipeBarsRow.style.display = (hasHidden && curFlip !== 'vertical' && curFlip !== 'scroll') ? 'flex' : 'none';
     }
     root.querySelectorAll('[data-pure-only]').forEach((row) => {
       row.style.display = isPure ? 'flex' : 'none';

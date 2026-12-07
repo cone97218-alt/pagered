@@ -39,15 +39,19 @@ const readerGestures = (() => {
     }, { passive: false });
 
     onHost(chatEl, 'pointerdown', (e) => {
-      if (!api.isReadingActive() || !api.isActiveSwipeEnabled()) return;
+      if (!api.isReadingActive()) return;
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (api.getActiveFlipMode() === 'scroll') return;
+      const flipMode = api.getActiveFlipMode();
+      if (flipMode === 'scroll') return;
+      const canSwipeFlip = api.isActiveSwipeEnabled();
+      const canSwipeBars = Boolean(store.get().swipeBarsEnabled && flipMode !== 'vertical' && fullscreenShell.hasAnyHiddenBar());
+      if (!canSwipeFlip && !canSwipeBars) return;
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.isRecentlyClosed(350)) return;
       if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(chatEl, e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const vertical = api.getActiveFlipMode() === 'vertical';
+      const vertical = flipMode === 'vertical';
       const now = host.performance.now();
       drag = {
         id: e.pointerId,
@@ -59,8 +63,10 @@ const readerGestures = (() => {
         velocity: 0,
         span: vertical
           ? Math.max(200, rect.height * 0.7)
-          : (!api.isPureMode() && api.getActiveFlipMode() === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
+          : (!api.isPureMode() && flipMode === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
         vertical,
+        canSwipeFlip,
+        canSwipeBars,
         val: 0,
         dir: 0,
         turnHandle: null,
@@ -79,10 +85,26 @@ const readerGestures = (() => {
 
       if (!drag.dir) {
         if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
-          drag = null;
+          if (drag.canSwipeBars && Math.abs(dy) >= 28) {
+            if (dy > 0 && fullscreenShell.hasHiddenTop()) {
+              fullscreenShell.setTopBar(true);
+              suppressTapUntil = host.performance.now() + 260;
+              drag = null;
+              return;
+            }
+            if (dy < 0 && fullscreenShell.hasHiddenBot()) {
+              fullscreenShell.setBotBar(true);
+              suppressTapUntil = host.performance.now() + 260;
+              drag = null;
+              return;
+            }
+          }
+          if (!drag.canSwipeBars || Math.abs(cross) > 36) {
+            drag = null;
+          }
           return;
         }
-        if (Math.abs(primary) < 10) return;
+        if (!drag.canSwipeFlip || Math.abs(primary) < 10) return;
         drag.dir = primary < 0 ? 1 : -1;
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
         try { chatEl.setPointerCapture(e.pointerId); } catch {}
@@ -160,10 +182,8 @@ const readerGestures = (() => {
       const rx = (e.clientX - rect.left) / rect.width;
       const ry = py / rect.height;
 
-      if (fullscreenShell.isFullscreen()) {
-        if (py <= 72) { fullscreenShell.setTopBar(true); return; }
-        if (py >= rect.height - 110) { fullscreenShell.setBotBar(true); return; }
-      }
+      if (fullscreenShell.hasHiddenTop() && py <= 72) { fullscreenShell.setTopBar(true); return; }
+      if (fullscreenShell.hasHiddenBot() && py >= rect.height - 110) { fullscreenShell.setBotBar(true); return; }
 
       const curFlip = api.getActiveFlipMode();
       if (curFlip === 'scroll') {

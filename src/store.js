@@ -27,6 +27,11 @@ const store = (() => {
     for (const k of PERSIST_KEYS) {
       if (raw[k] !== undefined) out[k] = raw[k];
     }
+    // Migrate legacy themeFullscreen boolean to independent themeHideTop / themeHideBot
+    if (raw.themeFullscreen === true && raw.themeHideTop === undefined && raw.themeHideBot === undefined) {
+      out.themeHideTop = true;
+      out.themeHideBot = true;
+    }
     if (out.visualMode !== 'theme' && out.visualMode !== 'pure') out.visualMode = 'theme';
     if (!THEME_FLIP_MODES.some((m) => m.id === out.themeFlipMode)) out.themeFlipMode = 'slide';
     if (!PURE_FLIP_MODES.some((m) => m.id === out.pureFlipMode)) out.pureFlipMode = 'curl';

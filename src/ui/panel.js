@@ -73,7 +73,9 @@ const readerPanel = (() => {
                   ${CENTER_TAP_ACTIONS.map((a) => `<button type="button" data-ctap="${a.id}">${a.label}</button>`).join('')}
                 </div>
               </div>
-              <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
+              <label class="str-row" data-swipe-bars-row><span>上下划栏</span><input type="checkbox" class="str-switch" data-bool="swipeBarsEnabled"></label>
+              <label class="str-row" data-theme-only><span>隐藏顶栏</span><input type="checkbox" class="str-switch" data-bool="themeHideTop"></label>
+              <label class="str-row" data-theme-only><span>隐藏底栏</span><input type="checkbox" class="str-switch" data-bool="themeHideBot"></label>
               <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
               <div class="str-row" data-badge-style-row>
                 <span>角标样式</span>
@@ -283,7 +285,7 @@ const readerPanel = (() => {
 
     const inputBtn = root.querySelector('[data-act="open-input"]');
     if (inputBtn) {
-      inputBtn.style.display = (readerEngine.getStatus().active && (isPure || prefs.themeFullscreen)) ? '' : 'none';
+      inputBtn.style.display = (readerEngine.getStatus().active && (isPure || prefs.themeHideBot)) ? '' : 'none';
     }
     const catBtn = root.querySelector('[data-act="open-catalog"]');
     if (catBtn) {
@@ -351,6 +353,11 @@ const readerPanel = (() => {
     if (tapLayoutRow) {
       const tapOn = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
       tapLayoutRow.style.display = tapOn ? 'flex' : 'none';
+    }
+    const swipeBarsRow = root.querySelector('[data-swipe-bars-row]');
+    if (swipeBarsRow) {
+      const hasHidden = isPure || Boolean(prefs.themeHideTop || prefs.themeHideBot);
+      swipeBarsRow.style.display = (hasHidden && curFlip !== 'vertical' && curFlip !== 'scroll') ? 'flex' : 'none';
     }
     root.querySelectorAll('[data-pure-only]').forEach((row) => {
       row.style.display = isPure ? 'flex' : 'none';
