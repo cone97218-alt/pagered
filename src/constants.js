@@ -227,6 +227,7 @@ const DEFAULT_PREFS = {
   // Shared reading behavior
   statusScale: 1,
   customFonts: {},
+  hiddenFonts: [],
   autoRestorePos: true,
   autoFollowNew: true,
   centerTapAction: 'panel', // 'panel' | 'catalog' | 'bars'

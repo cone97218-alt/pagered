@@ -89,13 +89,16 @@ const fontManager = (() => {
   function getFontOptions() {
     const opts = [{ value: 'inherit', label: '系统默认', cat: 'default', catLabel: '默认', deletable: false }];
     const catMap = Object.fromEntries(FONT_CATEGORIES.map((c) => [c.id, c.label]));
+    const hiddenSet = new Set(store.get().hiddenFonts || []);
     Object.values(BUILTIN_FONTS).forEach((f) => {
+      if (hiddenSet.has(f.family)) return;
       opts.push({
         value: f.family,
         label: f.name,
         cat: f.cat || 'serif',
         catLabel: catMap[f.cat] || '字体',
-        deletable: false,
+        deletable: true,
+        isBuiltin: true,
       });
     });
     const custom = store.get().customFonts || {};
@@ -108,6 +111,7 @@ const fontManager = (() => {
         catLabel: data.storage === 'idb' ? '本地' : '网络',
         key,
         deletable: true,
+        isBuiltin: false,
       });
     });
     return opts;
@@ -251,6 +255,16 @@ html body #str-badge {
   }
 
   async function removeFont(familyVal) {
+    if (!familyVal || familyVal === 'inherit') return false;
+    if (BUILTIN_FONTS[familyVal]) {
+      const hidden = Array.from(new Set([...(store.get().hiddenFonts || []), familyVal]));
+      const patch = { hiddenFonts: hidden };
+      if (store.get().pureFontFamily === familyVal) patch.pureFontFamily = 'inherit';
+      if (store.get().themeFontFamily === familyVal) patch.themeFontFamily = 'inherit';
+      store.update(patch);
+      await applyActiveFont();
+      return true;
+    }
     const custom = Object.assign({}, store.get().customFonts);
     const found = Object.entries(custom).find(([k, v]) => k === familyVal || v?.family === familyVal);
     if (!found) return false;
@@ -263,6 +277,10 @@ html body #str-badge {
     store.update(patch);
     await applyActiveFont();
     return true;
+  }
+
+  function restoreHiddenFonts() {
+    store.update({ hiddenFonts: [] });
   }
 
   addCleanup(() => {
@@ -282,5 +300,6 @@ html body #str-badge {
     importFile,
     importSnippet,
     removeFont,
+    restoreHiddenFonts,
   };
 })();

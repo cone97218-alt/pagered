@@ -141,7 +141,10 @@ const readerModals = (() => {
             <span class="str-fp-title">选择字体</span>
             <span class="str-fp-count" data-fp-count></span>
           </div>
-          <button type="button" class="str-icon-btn" data-fp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
+          <div class="str-head-right">
+            <button type="button" class="str-fp-restore" data-fp-restore style="display:none;">恢复内置</button>
+            <button type="button" class="str-icon-btn" data-fp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
+          </div>
         </div>
         <div class="str-fp-search">
           <i class="fa-solid fa-magnifying-glass"></i>
@@ -160,10 +163,15 @@ const readerModals = (() => {
 
     const gridEl = el.querySelector('[data-fp-grid]');
     const countEl = el.querySelector('[data-fp-count]');
+    const restoreBtn = el.querySelector('[data-fp-restore]');
     const searchInp = el.querySelector('[data-fp-search]');
 
     const renderGrid = () => {
       const allOpts = fontManager.getFontOptions();
+      if (restoreBtn) {
+        const hasHidden = (store.get().hiddenFonts || []).length > 0;
+        restoreBtn.style.display = hasHidden ? '' : 'none';
+      }
       const q = query.trim().toLowerCase();
       const filtered = allOpts.filter((o) => {
         if (activeCat !== 'all') {
@@ -205,6 +213,11 @@ const readerModals = (() => {
     renderGrid();
 
     el.querySelector('[data-fp-close]')?.addEventListener('click', () => close(currentVal));
+    restoreBtn?.addEventListener('click', () => {
+      fontManager.restoreHiddenFonts();
+      notify('success', '已恢复全部内置字体');
+      renderGrid();
+    });
     searchInp?.addEventListener('keydown', (e) => e.stopPropagation());
     searchInp?.addEventListener('input', () => {
       query = searchInp.value;

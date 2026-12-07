@@ -67,6 +67,9 @@ const store = (() => {
     if (!out.customFonts || typeof out.customFonts !== 'object' || Array.isArray(out.customFonts)) {
       out.customFonts = {};
     }
+    if (!Array.isArray(out.hiddenFonts)) {
+      out.hiddenFonts = [];
+    }
 
     if (!out.pureBgColors || typeof out.pureBgColors !== 'object' || Array.isArray(out.pureBgColors)) {
       out.pureBgColors = {};

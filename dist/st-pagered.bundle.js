@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 0d2397f4 | 2026-12-07T18:35:12.508Z
+// ST-PageRed Bundle | build 952a026b | 2026-12-07T18:39:43.383Z
 (function () {
   'use strict';
-  const BUILD_HASH = '0d2397f4';
+  const BUILD_HASH = '952a026b';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -233,6 +233,7 @@ const DEFAULT_PREFS = {
   // Shared reading behavior
   statusScale: 1,
   customFonts: {},
+  hiddenFonts: [],
   autoRestorePos: true,
   autoFollowNew: true,
   centerTapAction: 'panel', // 'panel' | 'catalog' | 'bars'
@@ -542,6 +543,9 @@ const store = (() => {
     out.statusScale = clampNum(out.statusScale, 0.35, 1, DEFAULT_PREFS.statusScale);
     if (!out.customFonts || typeof out.customFonts !== 'object' || Array.isArray(out.customFonts)) {
       out.customFonts = {};
+    }
+    if (!Array.isArray(out.hiddenFonts)) {
+      out.hiddenFonts = [];
     }
 
     if (!out.pureBgColors || typeof out.pureBgColors !== 'object' || Array.isArray(out.pureBgColors)) {
@@ -987,13 +991,16 @@ const fontManager = (() => {
   function getFontOptions() {
     const opts = [{ value: 'inherit', label: '系统默认', cat: 'default', catLabel: '默认', deletable: false }];
     const catMap = Object.fromEntries(FONT_CATEGORIES.map((c) => [c.id, c.label]));
+    const hiddenSet = new Set(store.get().hiddenFonts || []);
     Object.values(BUILTIN_FONTS).forEach((f) => {
+      if (hiddenSet.has(f.family)) return;
       opts.push({
         value: f.family,
         label: f.name,
         cat: f.cat || 'serif',
         catLabel: catMap[f.cat] || '字体',
-        deletable: false,
+        deletable: true,
+        isBuiltin: true,
       });
     });
     const custom = store.get().customFonts || {};
@@ -1006,6 +1013,7 @@ const fontManager = (() => {
         catLabel: data.storage === 'idb' ? '本地' : '网络',
         key,
         deletable: true,
+        isBuiltin: false,
       });
     });
     return opts;
@@ -1149,6 +1157,16 @@ html body #str-badge {
   }
 
   async function removeFont(familyVal) {
+    if (!familyVal || familyVal === 'inherit') return false;
+    if (BUILTIN_FONTS[familyVal]) {
+      const hidden = Array.from(new Set([...(store.get().hiddenFonts || []), familyVal]));
+      const patch = { hiddenFonts: hidden };
+      if (store.get().pureFontFamily === familyVal) patch.pureFontFamily = 'inherit';
+      if (store.get().themeFontFamily === familyVal) patch.themeFontFamily = 'inherit';
+      store.update(patch);
+      await applyActiveFont();
+      return true;
+    }
     const custom = Object.assign({}, store.get().customFonts);
     const found = Object.entries(custom).find(([k, v]) => k === familyVal || v?.family === familyVal);
     if (!found) return false;
@@ -1161,6 +1179,10 @@ html body #str-badge {
     store.update(patch);
     await applyActiveFont();
     return true;
+  }
+
+  function restoreHiddenFonts() {
+    store.update({ hiddenFonts: [] });
   }
 
   addCleanup(() => {
@@ -1180,6 +1202,7 @@ html body #str-badge {
     importFile,
     importSnippet,
     removeFont,
+    restoreHiddenFonts,
   };
 })();
 
@@ -5820,27 +5843,23 @@ function buildUiCss() {
 }
 .str-fp-cats {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: 2px;
+  max-width: 100%;
   flex-shrink: 0;
-}
-.str-fp-cats::-webkit-scrollbar {
-  display: none;
 }
 .str-fp-cat {
   border: 1px solid var(--str-ui-border);
   border-radius: 999px;
-  padding: 4px 11px;
+  padding: 4px 10px;
   background: var(--str-ui-card);
   color: var(--str-ui-fg2);
   font-size: 11.5px;
+  line-height: 1.3;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  flex-shrink: 0;
 }
 .str-fp-cat.is-active {
   border-color: var(--str-ui-accent);
@@ -5852,6 +5871,7 @@ function buildUiCss() {
   flex: 1 1 auto;
   min-height: 160px;
   overflow-y: auto;
+  overflow-x: hidden;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -5868,14 +5888,16 @@ function buildUiCss() {
   flex-direction: column;
   justify-content: space-between;
   gap: 6px;
-  padding: 9px 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 8px 10px;
   border-radius: 12px;
   border: 1px solid var(--str-ui-border);
   background: var(--str-ui-card);
   color: var(--str-ui-fg);
   text-align: left;
   cursor: pointer;
-  min-height: 56px;
 }
 .str-fp-item.is-active {
   border-color: var(--str-ui-accent);
@@ -5887,13 +5909,16 @@ function buildUiCss() {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
 }
 .str-fp-name {
   font-size: 13px;
+  line-height: 1.35;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 .str-fp-check {
   color: var(--str-ui-accent);
@@ -5905,13 +5930,17 @@ function buildUiCss() {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
 }
 .str-fp-tag {
   font-size: 10.5px;
+  line-height: 1.3;
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--str-ui-subtle);
   color: var(--str-ui-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .str-fp-item.is-active .str-fp-tag {
   background: color-mix(in srgb, var(--str-ui-accent) 18%, transparent);
@@ -5924,11 +5953,22 @@ function buildUiCss() {
   background: transparent;
   color: var(--str-ui-muted);
   font-size: 11px;
+  line-height: 1.3;
   cursor: pointer;
+  flex-shrink: 0;
 }
 .str-fp-del.is-armed {
   background: var(--str-ui-danger);
   color: #ffffff;
+}
+.str-fp-restore {
+  border: 1px solid var(--str-ui-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-fg2);
+  font-size: 11px;
+  cursor: pointer;
 }
 .str-fp-empty {
   grid-column: 1 / -1;
@@ -6105,7 +6145,10 @@ const readerModals = (() => {
             <span class="str-fp-title">选择字体</span>
             <span class="str-fp-count" data-fp-count></span>
           </div>
-          <button type="button" class="str-icon-btn" data-fp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
+          <div class="str-head-right">
+            <button type="button" class="str-fp-restore" data-fp-restore style="display:none;">恢复内置</button>
+            <button type="button" class="str-icon-btn" data-fp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
+          </div>
         </div>
         <div class="str-fp-search">
           <i class="fa-solid fa-magnifying-glass"></i>
@@ -6124,10 +6167,15 @@ const readerModals = (() => {
 
     const gridEl = el.querySelector('[data-fp-grid]');
     const countEl = el.querySelector('[data-fp-count]');
+    const restoreBtn = el.querySelector('[data-fp-restore]');
     const searchInp = el.querySelector('[data-fp-search]');
 
     const renderGrid = () => {
       const allOpts = fontManager.getFontOptions();
+      if (restoreBtn) {
+        const hasHidden = (store.get().hiddenFonts || []).length > 0;
+        restoreBtn.style.display = hasHidden ? '' : 'none';
+      }
       const q = query.trim().toLowerCase();
       const filtered = allOpts.filter((o) => {
         if (activeCat !== 'all') {
@@ -6169,6 +6217,11 @@ const readerModals = (() => {
     renderGrid();
 
     el.querySelector('[data-fp-close]')?.addEventListener('click', () => close(currentVal));
+    restoreBtn?.addEventListener('click', () => {
+      fontManager.restoreHiddenFonts();
+      notify('success', '已恢复全部内置字体');
+      renderGrid();
+    });
     searchInp?.addEventListener('keydown', (e) => e.stopPropagation());
     searchInp?.addEventListener('input', () => {
       query = searchInp.value;
