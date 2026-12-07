@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build e7094af0 | 2026-12-07T16:03:05.383Z
+// ST-PageRed Bundle | build c5fb3140 | 2026-12-07T16:08:28.440Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'e7094af0';
+  const BUILD_HASH = 'c5fb3140';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1883,8 +1883,11 @@ body.str-reading.str-hide-top.str-top-open #top-settings-holder {
 body.str-reading.str-hide-top.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
   display: flex !important;
 }
-body.str-reading.str-mode-pure #top-settings-holder .drawer-icon {
+html body.str-reading.str-mode-pure #top-settings-holder .drawer-icon,
+html body.str-reading.str-mode-pure #top-settings-holder .drawer-toggle :is(i, svg, .drawer-icon) {
   color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
+  fill: var(--str-top-ink, var(--str-ink, #322d26)) !important;
+  -webkit-text-fill-color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
 }
 /* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above shell */
 body.str-reading.str-hide-top #top-bar .drawer-content.openDrawer,

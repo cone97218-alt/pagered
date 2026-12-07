@@ -630,8 +630,11 @@ body.str-reading.str-hide-top.str-top-open #top-settings-holder {
 body.str-reading.str-hide-top.str-top-open #top-settings-holder > .drawer > .drawer-toggle {
   display: flex !important;
 }
-body.str-reading.str-mode-pure #top-settings-holder .drawer-icon {
+html body.str-reading.str-mode-pure #top-settings-holder .drawer-icon,
+html body.str-reading.str-mode-pure #top-settings-holder .drawer-toggle :is(i, svg, .drawer-icon) {
   color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
+  fill: var(--str-top-ink, var(--str-ink, #322d26)) !important;
+  -webkit-text-fill-color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
 }
 /* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above shell */
 body.str-reading.str-hide-top #top-bar .drawer-content.openDrawer,
