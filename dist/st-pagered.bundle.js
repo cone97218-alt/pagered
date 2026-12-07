@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build afa7d314 | 2026-12-07T07:45:54.731Z
+// ST-PageRed Bundle | build c8245e9d | 2026-12-07T07:54:47.859Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'afa7d314';
+  const BUILD_HASH = 'c8245e9d';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -51,7 +51,14 @@ const PAPER_PRESETS = [
   { id: 'slate', name: '深石板', paper: '#1c2026', ink: '#c8d0da', quote: '#8fa8c8' },
 ];
 
-const FLIP_MODES = [
+const THEME_FLIP_MODES = [
+  { id: 'slide', label: '平移' },
+  { id: 'fade', label: '淡入' },
+  { id: 'scroll', label: '自由滚动' },
+  { id: 'none', label: '无动画' },
+];
+
+const PURE_FLIP_MODES = [
   { id: 'curl', label: '仿真' },
   { id: 'cover', label: '覆盖' },
   { id: 'slide', label: '平移' },
@@ -351,8 +358,8 @@ const store = (() => {
       if (raw[k] !== undefined) out[k] = raw[k];
     }
     if (out.visualMode !== 'theme' && out.visualMode !== 'pure') out.visualMode = 'theme';
-    if (!FLIP_MODES.some((m) => m.id === out.themeFlipMode)) out.themeFlipMode = 'slide';
-    if (!FLIP_MODES.some((m) => m.id === out.pureFlipMode)) out.pureFlipMode = 'curl';
+    if (!THEME_FLIP_MODES.some((m) => m.id === out.themeFlipMode)) out.themeFlipMode = 'slide';
+    if (!PURE_FLIP_MODES.some((m) => m.id === out.pureFlipMode)) out.pureFlipMode = 'curl';
     if (!ALIGN_MODES.some((m) => m.id === out.pureAlign)) out.pureAlign = 'justify';
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!['auto', 'light', 'dark'].includes(out.panelTheme)) out.panelTheme = 'auto';
@@ -1001,6 +1008,8 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   column-fill: auto !important;
   scroll-behavior: auto !important;
   scrollbar-width: none !important;
+  padding-top: max(12px, var(--str-sat, 0px)) !important;
+  padding-bottom: max(12px, var(--str-sab, 0px)) !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
   border-left: none !important;
@@ -1008,9 +1017,12 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   box-sizing: border-box !important;
   touch-action: none !important;
 }
-body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
-  padding-top: var(--str-sat, 0px) !important;
-  padding-bottom: var(--str-sab, 0px) !important;
+body.str-reading.str-mode-theme.str-fullscreen-shell:not(.str-scroll-mode) #chat {
+  padding-top: max(32px, calc(var(--str-sat, 0px) + 14px)) !important;
+  padding-bottom: max(16px, calc(var(--str-sab, 0px) + 12px)) !important;
+}
+body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
+  padding-bottom: calc(34px + var(--str-sab, 0px)) !important;
 }
 body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
   display: none !important;
@@ -1214,13 +1226,14 @@ body.str-reading.str-mode-pure .str-chat-clone > .str-footer-clone {
   justify-content: space-between !important;
   gap: 8px !important;
   width: min(100%, 760px) !important;
-  height: 24px !important;
+  height: 26px !important;
   margin: 0 auto !important;
   font-size: 11.5px !important;
   letter-spacing: 0.04em !important;
   color: var(--str-ink, #322d26) !important;
-  opacity: 0.56 !important;
+  opacity: 0.58 !important;
   font-variant-numeric: tabular-nums !important;
+  cursor: pointer !important;
 }
 
 #str-scroll-nav,
@@ -1660,6 +1673,11 @@ const pageAnimator = (() => {
     return cloneChat;
   }
 
+  function prewarm(mesEl) {
+    if (!mesEl) return;
+    getSanitizedBlockClone(mesEl, 'front');
+  }
+
   function buildPureSnapshot(sheldEl, headerEl, footerEl, mesEl, colW, exactScroll, needBack) {
     if (!sheldEl || !mesEl) return null;
     const rect = sheldEl.getBoundingClientRect();
@@ -1674,7 +1692,10 @@ const pageAnimator = (() => {
     layer.appendChild(leaf);
     sheldEl.appendChild(layer);
 
-    const backClone = needBack ? buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'back') : null;
+    const textLen = (mesEl.querySelector('.mes_text')?.textContent || '').length;
+    const backClone = (needBack && textLen < 6000)
+      ? buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'back')
+      : null;
     return { layer, leaf, backClone, w: rect.width, h: rect.height };
   }
 
@@ -1739,8 +1760,55 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // Theme Mode: direct crisp scrollLeft animation for same-chapter (zero blur, 100% native pixels!)
+    // Theme Mode: crisp 'slide' (integer scrollLeft) or 'fade' (fast opacity dip on active .mes_text)
     if (visualMode === 'theme') {
+      if (mode === 'fade') {
+        const doFade = () => {
+          applyTarget();
+          const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
+          if (!tEl) { onDone?.(); return; }
+          let rafId = 0;
+          const dur = 150;
+          let t0 = 0;
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback: null,
+            onDone,
+            cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } tEl.style.removeProperty('opacity'); },
+          };
+          activeTurn = cur;
+          const step = (now) => {
+            if (!t0) t0 = now;
+            const t = Math.min(1, (now - t0) / dur);
+            tEl.style.opacity = String((0.2 + 0.8 * t).toFixed(3));
+            if (t < 1) {
+              rafId = host.requestAnimationFrame(step);
+            } else {
+              tEl.style.removeProperty('opacity');
+              if (activeTurn === cur) activeTurn = null;
+              onDone?.();
+            }
+          };
+          rafId = host.requestAnimationFrame(step);
+        };
+        if (interactive) {
+          const cur = {
+            layer: null, chatEl, rollback: null, onDone,
+            cancel: () => {}, dragTo: () => {},
+            finish: (_f, commit) => {
+              if (activeTurn === cur) activeTurn = null;
+              if (commit) doFade();
+              else onDone?.();
+            },
+          };
+          activeTurn = cur;
+          return cur;
+        }
+        doFade();
+        return null;
+      }
+
       if (sameChapter && beforeColW > 0) {
         const startX = beforeScrollLeft;
         const targetX = Math.max(0, startX + dir * beforeColW);
@@ -1769,8 +1837,8 @@ const pageAnimator = (() => {
                 onDone?.();
                 return;
               }
-              const trim = 1 - Math.min(0.25, Math.max(0, velocity - 0.3) * 0.14);
-              const dur = Math.max(130, Math.round((140 + 160 * (Math.abs(span) / beforeColW)) * trim));
+              const trim = 1 - Math.min(0.28, Math.max(0, velocity - 0.3) * 0.14);
+              const dur = Math.max(100, Math.round((110 + 130 * (Math.abs(span) / beforeColW)) * trim));
               let t0 = 0;
               const step = (now) => {
                 if (!t0) t0 = now;
@@ -1792,8 +1860,8 @@ const pageAnimator = (() => {
           return cur;
         }
 
-        // Tap flip in theme mode (same chapter): smooth integer scrollLeft glide
-        const dur = 220;
+        // Tap flip in theme mode (same chapter): snappy integer scrollLeft glide
+        const dur = 165;
         let t0 = 0;
         const cur = {
           layer: null,
@@ -1968,9 +2036,9 @@ const pageAnimator = (() => {
           cleanup();
           return;
         }
-        const trim = 1 - Math.min(0.22, Math.max(0, velocity - 0.32) * 0.12);
-        const minDur = mode === 'curl' ? 240 : 150;
-        const rawDur = mode === 'curl' ? (220 + 280 * Math.abs(span)) : (150 + 190 * Math.abs(span));
+        const trim = 1 - Math.min(0.26, Math.max(0, velocity - 0.32) * 0.14);
+        const minDur = mode === 'curl' ? 160 : 120;
+        const rawDur = mode === 'curl' ? (160 + 180 * Math.abs(span)) : (120 + 140 * Math.abs(span));
         const dur = Math.max(minDur, Math.round(rawDur * trim));
         let t0 = 0;
         const step = (now) => {
@@ -1988,7 +2056,7 @@ const pageAnimator = (() => {
         rafId = host.requestAnimationFrame(step);
       };
     } else {
-      const dur = mode === 'curl' ? 420 : 280;
+      const dur = mode === 'curl' ? 270 : 200;
       let t0 = 0;
       const step = (now) => {
         if (!t0) t0 = now;
@@ -2012,7 +2080,7 @@ const pageAnimator = (() => {
     invalidateCache();
   });
 
-  return { start, finishImmediate, cancel, isTurning, invalidateCache };
+  return { start, finishImmediate, cancel, isTurning, invalidateCache, prewarm };
 })();
 
 // === src/core/engine.js ===
@@ -2184,6 +2252,11 @@ const readerEngine = (() => {
       scrollNavEl.append(scrollPrevBtn, scrollNextBtn);
       footRightEl = doc.createElement('span');
       footerEl.append(footLeftEl, scrollNavEl, footRightEl);
+      footerEl.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        e.stopPropagation();
+        if (isFullscreenShell()) setBotBar(!isBotOpen());
+      });
     }
 
     if (!badgeEl) {
@@ -2485,6 +2558,14 @@ const readerEngine = (() => {
     }
 
     antilag.scheduleSweep(600);
+    if (isPureMode() && getActiveFlipMode() !== 'none' && getActiveFlipMode() !== 'scroll') {
+      const targetForWarm = activeMes;
+      host.setTimeout(() => {
+        if (!lifecycle.disposed && activeMes === targetForWarm) {
+          pageAnimator.prewarm(targetForWarm);
+        }
+      }, 120);
+    }
     emitChange('chapter');
   }
 
@@ -2726,7 +2807,6 @@ const readerEngine = (() => {
         page = Math.max(0, Math.min(page + dir, totalPages - 1));
         if (vp) vp.scrollLeft = page * getColumnStep();
         updateIndicators();
-        saveCurrentProgress();
         emitChange('page');
       } else if (nextChap) {
         selectMessage(nextChap, dir < 0);
@@ -2757,6 +2837,7 @@ const readerEngine = (() => {
       rollback,
       interactive,
       onDone: () => {
+        saveCurrentProgress();
         if (pendingSync) {
           pendingSync = false;
           scheduleLayout();
@@ -3305,6 +3386,11 @@ const ecosystemBridge = (() => {
       buildHash: BUILD_HASH,
       isEnabled: () => readerEngine.getStatus().enabled,
       getVisualMode: () => store.get().visualMode,
+      getPurePalette: () => {
+        const p = store.get();
+        const eff = store.getEffectivePureColors();
+        return { paper: p.purePaper, ink: eff.ink, quote: eff.quote, bgEnabled: Boolean(p.pureBgEnabled) };
+      },
       setEnabled: (val) => store.update({ enabled: Boolean(val) }),
       setVisualMode: (mode) => {
         if (mode === 'theme' || mode === 'pure') store.update({ visualMode: mode });
@@ -4172,8 +4258,11 @@ const readerPanel = (() => {
             </div>
             <div>
               <div class="str-sec-label">翻页动效</div>
-              <div class="str-seg str-seg-3">
-                ${FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
+              <div class="str-seg str-seg-2" data-flip-group="theme">
+                ${THEME_FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
+              </div>
+              <div class="str-seg str-seg-3" data-flip-group="pure" style="display:none;">
+                ${PURE_FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
               </div>
             </div>
             <div class="str-card">
@@ -4337,6 +4426,9 @@ const readerPanel = (() => {
     }
 
     const curFlip = isPure ? prefs.pureFlipMode : prefs.themeFlipMode;
+    root.querySelectorAll('[data-flip-group]').forEach((g) => {
+      g.style.display = (g.dataset.flipGroup === (isPure ? 'pure' : 'theme')) ? 'grid' : 'none';
+    });
     root.querySelectorAll('[data-vmode]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
     });

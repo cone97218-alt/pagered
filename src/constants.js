@@ -45,7 +45,14 @@ const PAPER_PRESETS = [
   { id: 'slate', name: '深石板', paper: '#1c2026', ink: '#c8d0da', quote: '#8fa8c8' },
 ];
 
-const FLIP_MODES = [
+const THEME_FLIP_MODES = [
+  { id: 'slide', label: '平移' },
+  { id: 'fade', label: '淡入' },
+  { id: 'scroll', label: '自由滚动' },
+  { id: 'none', label: '无动画' },
+];
+
+const PURE_FLIP_MODES = [
   { id: 'curl', label: '仿真' },
   { id: 'cover', label: '覆盖' },
   { id: 'slide', label: '平移' },

@@ -35,8 +35,11 @@ const readerPanel = (() => {
             </div>
             <div>
               <div class="str-sec-label">翻页动效</div>
-              <div class="str-seg str-seg-3">
-                ${FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
+              <div class="str-seg str-seg-2" data-flip-group="theme">
+                ${THEME_FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
+              </div>
+              <div class="str-seg str-seg-3" data-flip-group="pure" style="display:none;">
+                ${PURE_FLIP_MODES.map((m) => `<button type="button" class="str-seg-btn" data-flip="${m.id}">${m.label}</button>`).join('')}
               </div>
             </div>
             <div class="str-card">
@@ -200,6 +203,9 @@ const readerPanel = (() => {
     }
 
     const curFlip = isPure ? prefs.pureFlipMode : prefs.themeFlipMode;
+    root.querySelectorAll('[data-flip-group]').forEach((g) => {
+      g.style.display = (g.dataset.flipGroup === (isPure ? 'pure' : 'theme')) ? 'grid' : 'none';
+    });
     root.querySelectorAll('[data-vmode]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
     });

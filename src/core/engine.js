@@ -166,6 +166,11 @@ const readerEngine = (() => {
       scrollNavEl.append(scrollPrevBtn, scrollNextBtn);
       footRightEl = doc.createElement('span');
       footerEl.append(footLeftEl, scrollNavEl, footRightEl);
+      footerEl.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        e.stopPropagation();
+        if (isFullscreenShell()) setBotBar(!isBotOpen());
+      });
     }
 
     if (!badgeEl) {
@@ -467,6 +472,14 @@ const readerEngine = (() => {
     }
 
     antilag.scheduleSweep(600);
+    if (isPureMode() && getActiveFlipMode() !== 'none' && getActiveFlipMode() !== 'scroll') {
+      const targetForWarm = activeMes;
+      host.setTimeout(() => {
+        if (!lifecycle.disposed && activeMes === targetForWarm) {
+          pageAnimator.prewarm(targetForWarm);
+        }
+      }, 120);
+    }
     emitChange('chapter');
   }
 
@@ -708,7 +721,6 @@ const readerEngine = (() => {
         page = Math.max(0, Math.min(page + dir, totalPages - 1));
         if (vp) vp.scrollLeft = page * getColumnStep();
         updateIndicators();
-        saveCurrentProgress();
         emitChange('page');
       } else if (nextChap) {
         selectMessage(nextChap, dir < 0);
@@ -739,6 +751,7 @@ const readerEngine = (() => {
       rollback,
       interactive,
       onDone: () => {
+        saveCurrentProgress();
         if (pendingSync) {
           pendingSync = false;
           scheduleLayout();

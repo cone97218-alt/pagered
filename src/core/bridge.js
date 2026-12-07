@@ -42,6 +42,11 @@ const ecosystemBridge = (() => {
       buildHash: BUILD_HASH,
       isEnabled: () => readerEngine.getStatus().enabled,
       getVisualMode: () => store.get().visualMode,
+      getPurePalette: () => {
+        const p = store.get();
+        const eff = store.getEffectivePureColors();
+        return { paper: p.purePaper, ink: eff.ink, quote: eff.quote, bgEnabled: Boolean(p.pureBgEnabled) };
+      },
       setEnabled: (val) => store.update({ enabled: Boolean(val) }),
       setVisualMode: (mode) => {
         if (mode === 'theme' || mode === 'pure') store.update({ visualMode: mode });

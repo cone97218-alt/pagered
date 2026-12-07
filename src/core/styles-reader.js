@@ -98,6 +98,8 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   column-fill: auto !important;
   scroll-behavior: auto !important;
   scrollbar-width: none !important;
+  padding-top: max(12px, var(--str-sat, 0px)) !important;
+  padding-bottom: max(12px, var(--str-sab, 0px)) !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
   border-left: none !important;
@@ -105,9 +107,12 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   box-sizing: border-box !important;
   touch-action: none !important;
 }
-body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
-  padding-top: var(--str-sat, 0px) !important;
-  padding-bottom: var(--str-sab, 0px) !important;
+body.str-reading.str-mode-theme.str-fullscreen-shell:not(.str-scroll-mode) #chat {
+  padding-top: max(32px, calc(var(--str-sat, 0px) + 14px)) !important;
+  padding-bottom: max(16px, calc(var(--str-sab, 0px) + 12px)) !important;
+}
+body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
+  padding-bottom: calc(34px + var(--str-sab, 0px)) !important;
 }
 body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
   display: none !important;
@@ -311,13 +316,14 @@ body.str-reading.str-mode-pure .str-chat-clone > .str-footer-clone {
   justify-content: space-between !important;
   gap: 8px !important;
   width: min(100%, 760px) !important;
-  height: 24px !important;
+  height: 26px !important;
   margin: 0 auto !important;
   font-size: 11.5px !important;
   letter-spacing: 0.04em !important;
   color: var(--str-ink, #322d26) !important;
-  opacity: 0.56 !important;
+  opacity: 0.58 !important;
   font-variant-numeric: tabular-nums !important;
+  cursor: pointer !important;
 }
 
 #str-scroll-nav,

@@ -79,6 +79,11 @@ const pageAnimator = (() => {
     return cloneChat;
   }
 
+  function prewarm(mesEl) {
+    if (!mesEl) return;
+    getSanitizedBlockClone(mesEl, 'front');
+  }
+
   function buildPureSnapshot(sheldEl, headerEl, footerEl, mesEl, colW, exactScroll, needBack) {
     if (!sheldEl || !mesEl) return null;
     const rect = sheldEl.getBoundingClientRect();
@@ -93,7 +98,10 @@ const pageAnimator = (() => {
     layer.appendChild(leaf);
     sheldEl.appendChild(layer);
 
-    const backClone = needBack ? buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'back') : null;
+    const textLen = (mesEl.querySelector('.mes_text')?.textContent || '').length;
+    const backClone = (needBack && textLen < 6000)
+      ? buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'back')
+      : null;
     return { layer, leaf, backClone, w: rect.width, h: rect.height };
   }
 
@@ -158,8 +166,55 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // Theme Mode: direct crisp scrollLeft animation for same-chapter (zero blur, 100% native pixels!)
+    // Theme Mode: crisp 'slide' (integer scrollLeft) or 'fade' (fast opacity dip on active .mes_text)
     if (visualMode === 'theme') {
+      if (mode === 'fade') {
+        const doFade = () => {
+          applyTarget();
+          const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
+          if (!tEl) { onDone?.(); return; }
+          let rafId = 0;
+          const dur = 150;
+          let t0 = 0;
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback: null,
+            onDone,
+            cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } tEl.style.removeProperty('opacity'); },
+          };
+          activeTurn = cur;
+          const step = (now) => {
+            if (!t0) t0 = now;
+            const t = Math.min(1, (now - t0) / dur);
+            tEl.style.opacity = String((0.2 + 0.8 * t).toFixed(3));
+            if (t < 1) {
+              rafId = host.requestAnimationFrame(step);
+            } else {
+              tEl.style.removeProperty('opacity');
+              if (activeTurn === cur) activeTurn = null;
+              onDone?.();
+            }
+          };
+          rafId = host.requestAnimationFrame(step);
+        };
+        if (interactive) {
+          const cur = {
+            layer: null, chatEl, rollback: null, onDone,
+            cancel: () => {}, dragTo: () => {},
+            finish: (_f, commit) => {
+              if (activeTurn === cur) activeTurn = null;
+              if (commit) doFade();
+              else onDone?.();
+            },
+          };
+          activeTurn = cur;
+          return cur;
+        }
+        doFade();
+        return null;
+      }
+
       if (sameChapter && beforeColW > 0) {
         const startX = beforeScrollLeft;
         const targetX = Math.max(0, startX + dir * beforeColW);
@@ -188,8 +243,8 @@ const pageAnimator = (() => {
                 onDone?.();
                 return;
               }
-              const trim = 1 - Math.min(0.25, Math.max(0, velocity - 0.3) * 0.14);
-              const dur = Math.max(130, Math.round((140 + 160 * (Math.abs(span) / beforeColW)) * trim));
+              const trim = 1 - Math.min(0.28, Math.max(0, velocity - 0.3) * 0.14);
+              const dur = Math.max(100, Math.round((110 + 130 * (Math.abs(span) / beforeColW)) * trim));
               let t0 = 0;
               const step = (now) => {
                 if (!t0) t0 = now;
@@ -211,8 +266,8 @@ const pageAnimator = (() => {
           return cur;
         }
 
-        // Tap flip in theme mode (same chapter): smooth integer scrollLeft glide
-        const dur = 220;
+        // Tap flip in theme mode (same chapter): snappy integer scrollLeft glide
+        const dur = 165;
         let t0 = 0;
         const cur = {
           layer: null,
@@ -387,9 +442,9 @@ const pageAnimator = (() => {
           cleanup();
           return;
         }
-        const trim = 1 - Math.min(0.22, Math.max(0, velocity - 0.32) * 0.12);
-        const minDur = mode === 'curl' ? 240 : 150;
-        const rawDur = mode === 'curl' ? (220 + 280 * Math.abs(span)) : (150 + 190 * Math.abs(span));
+        const trim = 1 - Math.min(0.26, Math.max(0, velocity - 0.32) * 0.14);
+        const minDur = mode === 'curl' ? 160 : 120;
+        const rawDur = mode === 'curl' ? (160 + 180 * Math.abs(span)) : (120 + 140 * Math.abs(span));
         const dur = Math.max(minDur, Math.round(rawDur * trim));
         let t0 = 0;
         const step = (now) => {
@@ -407,7 +462,7 @@ const pageAnimator = (() => {
         rafId = host.requestAnimationFrame(step);
       };
     } else {
-      const dur = mode === 'curl' ? 420 : 280;
+      const dur = mode === 'curl' ? 270 : 200;
       let t0 = 0;
       const step = (now) => {
         if (!t0) t0 = now;
@@ -431,5 +486,5 @@ const pageAnimator = (() => {
     invalidateCache();
   });
 
-  return { start, finishImmediate, cancel, isTurning, invalidateCache };
+  return { start, finishImmediate, cancel, isTurning, invalidateCache, prewarm };
 })();
