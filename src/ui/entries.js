@@ -79,7 +79,12 @@ const hostEntries = (() => {
       entryObserver.observe(target, { childList: true, subtree: true });
     }
     store.subscribe((_s, keys) => {
-      if (keys.includes('showQrEntry')) syncQrButton();
+      if (keys.includes('showQrEntry')) {
+        syncQrButton();
+        if (store.get().showQrEntry && !doc.getElementById(QR_BTN_ID)) {
+          notify('info', '当前界面未开启快捷回复栏');
+        }
+      }
     });
   }
 

@@ -37,6 +37,7 @@ body.str-reading #chat .mes_text[aria-busy="true"]:empty::before {
   display: none;
 }
 
+/* Prevent status bars, code blocks (<pre>), tables, details & iframes from clipping in multi-column */
 body.str-reading #chat > [data-str-active="1"] .mes_text img,
 body.str-reading #chat > [data-str-active="1"] .mes_text video,
 body.str-reading #chat > [data-str-active="1"] .mes_text iframe {
@@ -48,9 +49,29 @@ body.str-reading #chat > [data-str-active="1"] .mes_text img {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text pre,
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text details[open],
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text .markdown-table {
+  max-width: 100% !important;
+  max-height: calc(var(--str-vp-h, 72dvh) - 16px) !important;
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain !important;
+  touch-action: pan-y !important;
+  break-inside: avoid !important;
+  -webkit-column-break-inside: avoid !important;
+  box-sizing: border-box !important;
+}
 body.str-reading #chat > [data-str-active="1"] .mes_text pre {
   white-space: pre-wrap !important;
   overflow-wrap: anywhere !important;
+}
+body.str-reading #chat > [data-str-active="1"] .mes_text pre::-webkit-scrollbar,
+body.str-reading #chat > [data-str-active="1"] .mes_text details[open]::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Tool call compact mode */
@@ -60,11 +81,11 @@ body.str-reading.str-tc-compact #chat > [data-str-active="1"].str-is-toolcall .c
 }
 
 /* === Mode 1: Theme-Preserving Mode (保留美化) ===
-   #chat is the single-chapter multi-column viewport (column-gap: 0, exact 100% width),
-   so ST beautification themes, avatars, bubbles & headers flow naturally without squeezing! */
+   Minimally invasive: never force display:block or float:left on .mes / .avatar so ST beautification CSS stays intact! */
 body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   position: relative !important;
   display: block !important;
+  height: 100% !important;
   max-height: 100% !important;
   overflow-y: hidden !important;
   overflow-x: hidden !important;
@@ -81,7 +102,12 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   padding-right: 0 !important;
   border-left: none !important;
   border-right: none !important;
-  touch-action: pan-y;
+  box-sizing: border-box !important;
+  touch-action: none !important;
+}
+body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
+  padding-top: var(--str-sat, 0px) !important;
+  padding-bottom: var(--str-sab, 0px) !important;
 }
 body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
   display: none !important;
@@ -92,16 +118,23 @@ body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
 body.str-reading.str-mode-theme.str-scroll-mode #chat {
   position: relative !important;
   display: block !important;
+  height: 100% !important;
+  max-height: 100% !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   column-count: auto !important;
   column-width: auto !important;
   column-gap: 0 !important;
   -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+body.str-reading.str-mode-theme.str-scroll-mode #chat > [data-str-active="1"] {
+  height: auto !important;
+  max-height: none !important;
+  touch-action: pan-y !important;
 }
 
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] {
-  display: block !important;
+body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="1"] {
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
@@ -109,28 +142,11 @@ body.str-reading.str-mode-theme #chat > [data-str-active="1"] {
   break-inside: auto !important;
   -webkit-column-break-inside: auto !important;
 }
-body.str-reading.str-mode-theme #chat > [data-str-active="1"]::after {
-  content: "" !important;
-  display: table !important;
-  clear: both !important;
-}
-
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] .mes_block,
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] .mes_text {
-  display: block !important;
-  width: 100% !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-  box-sizing: border-box !important;
+body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_block,
+body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text {
   overflow: visible !important;
   break-inside: auto !important;
   -webkit-column-break-inside: auto !important;
-}
-
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] .avatar {
-  float: left;
-  margin-right: 12px;
-  margin-bottom: 4px;
 }
 
 body.str-reading.str-mode-theme.str-show-badge #str-badge {
@@ -231,7 +247,8 @@ body.str-reading.str-mode-pure .str-chat-clone {
 body.str-reading.str-mode-pure.str-scroll-mode #chat {
   touch-action: pan-y !important;
 }
-body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone {
+body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone,
+body.str-reading.str-mode-pure .str-curl-back-content > .str-chat-clone {
   background: transparent !important;
   background-image: none !important;
 }
@@ -243,7 +260,7 @@ body.str-reading.str-mode-pure .str-chat-clone > .str-header-clone {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 8px !important;
+  gap: 6px !important;
   width: min(100%, 760px) !important;
   min-height: 28px !important;
   margin: 0 auto !important;
@@ -263,8 +280,8 @@ body.str-reading.str-mode-pure .str-heading-clone {
   opacity: 0.58 !important;
 }
 
-body.str-reading.str-mode-pure #str-head-gear,
-body.str-reading.str-mode-pure .str-head-gear-clone {
+body.str-reading.str-mode-pure .str-head-btn,
+body.str-reading.str-mode-pure .str-head-btn-clone {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -278,6 +295,9 @@ body.str-reading.str-mode-pure .str-head-gear-clone {
   opacity: 0.62 !important;
   cursor: pointer !important;
   font-size: 13px !important;
+}
+body.str-reading.str-mode-pure .str-head-btn[hidden] {
+  display: none !important;
 }
 
 body.str-reading.str-mode-pure #chat > #str-footer,
@@ -532,9 +552,9 @@ body.str-reading.str-mode-pure.str-bot-open #send_form :is(i, #send_but, #mes_st
   color: var(--str-bot-ink, var(--str-ink, #322d26)) !important;
 }
 
-/* === GPU Page-Turn Overlay === */
-body.str-reading.str-turning #chat {
-  will-change: transform, opacity !important;
+/* === GPU Page-Turn Overlay & Curl Simulation === */
+body.str-reading.str-mode-pure.str-turning #chat {
+  will-change: transform !important;
   backface-visibility: hidden !important;
   -webkit-backface-visibility: hidden !important;
 }
@@ -550,6 +570,16 @@ body.str-reading.str-turning #chat {
 .str-turn-layer.is-under {
   z-index: 2 !important;
 }
+.str-curl-mask {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  will-change: transform;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
 .str-turn-leaf {
   position: absolute !important;
   inset: 0 !important;
@@ -559,13 +589,80 @@ body.str-reading.str-turning #chat {
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  will-change: transform, opacity !important;
+  will-change: transform !important;
   backface-visibility: hidden !important;
   -webkit-backface-visibility: hidden !important;
   transform: translate3d(0, 0, 0);
 }
 .str-turn-leaf.is-cover-shadow {
   box-shadow: 6px 0 22px rgba(0, 0, 0, 0.16) !important;
+}
+.str-curl-flap-outer,
+.str-curl-flap-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
+.str-curl-back-paper {
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--str-mid-bg, var(--str-paper, #f3efe6)) 95%, var(--str-ink, #322d26) 5%);
+}
+.str-curl-back-content {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  opacity: 0.30;
+  pointer-events: none;
+  will-change: transform;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.str-curl-back-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100px;
+  transform-origin: left center;
+  pointer-events: none;
+  will-change: transform;
+  background-image: linear-gradient(to right, rgba(0,0,0,0.08) 0%, rgba(255,255,255,0.08) 12%, rgba(255,255,255,0.22) 48%, rgba(255,255,255,0.06) 78%, rgba(0,0,0,0.04) 91%, rgba(0,0,0,0.14) 100%);
+}
+.str-curl-fold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+.str-curl-back-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 24px;
+  background: linear-gradient(to left, rgba(18,14,10,0.16) 0%, rgba(18,14,10,0.05) 46%, transparent 100%);
+  will-change: transform, opacity;
+}
+.str-curl-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 52px;
+  background: linear-gradient(to right, rgba(18,14,10,0.24) 0%, rgba(18,14,10,0.09) 36%, rgba(18,14,10,0.02) 70%, transparent 100%);
+  will-change: opacity;
 }
 .str-turn-layer .mes_text * {
   animation: none !important;

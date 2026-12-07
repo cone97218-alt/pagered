@@ -31,6 +31,7 @@ const readerEngine = (() => {
 
   let headerEl = null;
   let headingEl = null;
+  let headCatalogBtn = null;
   let headGearBtn = null;
   let footerEl = null;
   let footLeftEl = null;
@@ -109,8 +110,20 @@ const readerEngine = (() => {
       headerEl.id = 'str-header';
       headingEl = doc.createElement('div');
       headingEl.id = 'str-heading';
+      headCatalogBtn = doc.createElement('button');
+      headCatalogBtn.id = 'str-head-cat';
+      headCatalogBtn.className = 'str-head-btn';
+      headCatalogBtn.type = 'button';
+      headCatalogBtn.title = '章节目录';
+      headCatalogBtn.innerHTML = '<i class="fa-solid fa-list"></i>';
+      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
+      headCatalogBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try { host.STCatalog?.open?.(); } catch {}
+      });
       headGearBtn = doc.createElement('button');
       headGearBtn.id = 'str-head-gear';
+      headGearBtn.className = 'str-head-btn';
       headGearBtn.type = 'button';
       headGearBtn.title = '阅读设置';
       headGearBtn.innerHTML = '<i class="fa-solid fa-sliders"></i>';
@@ -118,7 +131,7 @@ const readerEngine = (() => {
         e.stopPropagation();
         readerPanel.open();
       });
-      headerEl.append(headingEl, headGearBtn);
+      headerEl.append(headingEl, headCatalogBtn, headGearBtn);
     }
 
     if (!footerEl) {
@@ -180,6 +193,9 @@ const readerEngine = (() => {
       return;
     }
 
+    if (headCatalogBtn) {
+      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
+    }
     const mesId = activeMes.getAttribute('mesid') || '0';
     const chName = activeMes.getAttribute('ch_name') || activeMes.querySelector('.name_text')?.textContent?.trim() || '';
     const title = `#${mesId} ${chName}`.trim();
@@ -331,7 +347,9 @@ const readerEngine = (() => {
         if (mb && mt && mesW > 40) {
           colW = mesW;
           const colStr = `${colW}px`;
+          const vpH = Math.floor(mb.clientHeight || 0);
           if (mb.style.getPropertyValue('--str-vp-w') !== colStr) mb.style.setProperty('--str-vp-w', colStr);
+          if (vpH > 120 && mb.style.getPropertyValue('--str-vp-h') !== `${vpH}px`) mb.style.setProperty('--str-vp-h', `${vpH}px`);
           if (isScroll) {
             mt.style.removeProperty('--str-col-w');
             mb.scrollLeft = 0;
@@ -348,6 +366,8 @@ const readerEngine = (() => {
       } else {
         // Theme-Preserving Mode: #chat itself is the exact-width multi-column container (column-gap: 0)
         const chatW = Math.floor(chatEl.clientWidth || chatEl.getBoundingClientRect().width || 300);
+        const chatH = Math.floor(chatEl.clientHeight || 0);
+        if (chatH > 120) chatEl.style.setProperty('--str-vp-h', `${chatH}px`);
         if (chatW > 40) {
           colW = chatW;
           if (isScroll) {
@@ -696,6 +716,7 @@ const readerEngine = (() => {
       beforeMes: origMes,
       beforeScrollLeft: curScroll,
       beforeColW: curColW,
+      sameChapter,
       visualMode: prefs.visualMode,
       applyTarget,
       rollback,
@@ -827,7 +848,7 @@ const readerEngine = (() => {
     let el = target;
     while (el && el !== chatEl) {
       if (el.classList?.contains('mes_text') || el.classList?.contains('mes_block')) break;
-      if (el.scrollHeight > el.clientHeight + 6) {
+      if (el.matches?.('pre, details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
         const oy = host.getComputedStyle(el).overflowY;
         if (oy === 'auto' || oy === 'scroll') return true;
       }
@@ -839,6 +860,19 @@ const readerEngine = (() => {
   function bindInteractions() {
     let drag = null;
     let suppressTapUntil = 0;
+
+    onHost(chatEl, 'touchstart', (e) => {
+      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
+    }, { passive: true });
+    onHost(chatEl, 'touchend', (e) => {
+      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
+    }, { passive: true });
+    onHost(chatEl, 'touchmove', (e) => {
+      if (!isEnabled) return;
+      e.stopPropagation();
+      if (store.get().flipMode === 'scroll' || isInsideScrollableSubcard(e.target)) return;
+      if (drag && drag.dir && e.cancelable) e.preventDefault();
+    }, { passive: false });
 
     onHost(chatEl, 'pointerdown', (e) => {
       if (!isEnabled || !store.get().swipeEnabled) return;
@@ -883,6 +917,7 @@ const readerEngine = (() => {
         if (Math.abs(primary) < 10) return;
         drag.dir = primary < 0 ? 1 : -1;
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
+        try { chatEl.setPointerCapture(e.pointerId); } catch {}
         if (store.get().flipMode !== 'none') {
           const handle = turn(drag.dir, true);
           if (!handle || !handle.dragTo) {

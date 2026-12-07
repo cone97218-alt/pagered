@@ -1,6 +1,6 @@
 // Pure-GPU Page-Turn Animator
-// Pure Mode: full-screen Folio-grade leaf snapshot (header + mes_block + footer + paper/wallpaper)
-// Theme Mode: direct GPU transform/fade on #chat (zero mismatched background overlay over #bg1)
+// Pure Mode: full-screen Folio-grade GPU curl / cover / slide / vertical leaf snapshots (integer px, crisp, zero blur)
+// Theme Mode: crisp instant / smooth scrollLeft transition (zero blurry opacity or fake backdrop over #bg1)
 
 const pageAnimator = (() => {
   let activeTurn = null;
@@ -15,7 +15,7 @@ const pageAnimator = (() => {
     el.querySelectorAll?.('[id]').forEach((n) => n.removeAttribute('id'));
   }
 
-  function getSanitizedBlockClone(mesEl) {
+  function getSanitizedBlockClone(mesEl, slot = 'front') {
     const srcBlock = mesEl?.querySelector('.mes_block');
     if (!srcBlock) return null;
     if (!templateCache || templateCache.source !== mesEl) {
@@ -23,22 +23,16 @@ const pageAnimator = (() => {
       clone.querySelectorAll('script, iframe, video, audio, object, embed, .mes_reasoning_details, .mes_reasoning_header, .mes_reasoning_content').forEach((n) => n.remove());
       stripIds(clone);
       clone.scrollLeft = 0;
-      templateCache = { source: mesEl, block: clone };
+      templateCache = { source: mesEl, front: clone, back: null };
     }
-    return templateCache.block;
+    if (slot === 'back') {
+      if (!templateCache.back) templateCache.back = templateCache.front.cloneNode(true);
+      return templateCache.back;
+    }
+    return templateCache.front;
   }
 
-  function buildPureSnapshot(sheldEl, headerEl, footerEl, mesEl, colW, exactScroll) {
-    if (!sheldEl || !mesEl) return null;
-    const rect = sheldEl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-
-    const layer = doc.createElement('div');
-    layer.className = 'str-turn-layer';
-
-    const leaf = doc.createElement('div');
-    leaf.className = 'str-turn-leaf';
-
+  function buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, slot = 'front') {
     const cloneChat = doc.createElement('div');
     cloneChat.className = 'str-chat-clone';
 
@@ -46,14 +40,17 @@ const pageAnimator = (() => {
       const hClone = headerEl.cloneNode(true);
       hClone.className = 'str-header-clone';
       hClone.querySelector('#str-heading')?.classList.add('str-heading-clone');
-      hClone.querySelector('#str-head-gear')?.classList.add('str-head-gear-clone');
+      hClone.querySelectorAll('.str-head-btn').forEach((b) => {
+        b.classList.remove('str-head-btn');
+        b.classList.add('str-head-btn-clone');
+      });
       stripIds(hClone);
       cloneChat.appendChild(hClone);
     }
 
     const mClone = doc.createElement('div');
     mClone.className = mesEl.className;
-    const cBlock = getSanitizedBlockClone(mesEl);
+    const cBlock = getSanitizedBlockClone(mesEl, slot);
     if (cBlock) {
       const colStr = `${colW}px`;
       cBlock.style.setProperty('--str-vp-w', colStr);
@@ -79,18 +76,31 @@ const pageAnimator = (() => {
       cloneChat.appendChild(fClone);
     }
 
-    leaf.appendChild(cloneChat);
+    return cloneChat;
+  }
+
+  function buildPureSnapshot(sheldEl, headerEl, footerEl, mesEl, colW, exactScroll, needBack) {
+    if (!sheldEl || !mesEl) return null;
+    const rect = sheldEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+
+    const layer = doc.createElement('div');
+    layer.className = 'str-turn-layer';
+
+    const leaf = doc.createElement('div');
+    leaf.className = 'str-turn-leaf';
+    leaf.appendChild(buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'front'));
     layer.appendChild(leaf);
     sheldEl.appendChild(layer);
 
-    return { layer, leaf, w: rect.width, h: rect.height };
+    const backClone = needBack ? buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'back') : null;
+    return { layer, leaf, backClone, w: rect.width, h: rect.height };
   }
 
   function resetChatTransform(chatEl) {
     doc.body.classList.remove('str-turning');
     if (chatEl) {
       chatEl.style.removeProperty('transform');
-      chatEl.style.removeProperty('opacity');
       chatEl.style.removeProperty('box-shadow');
       chatEl.style.removeProperty('z-index');
     }
@@ -132,6 +142,7 @@ const pageAnimator = (() => {
       beforeMes,
       beforeScrollLeft,
       beforeColW,
+      sameChapter,
       visualMode,
       applyTarget,
       rollback,
@@ -147,99 +158,111 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // Theme Mode: clean direct GPU transition on #chat (no opaque overlay covering #bg1)
+    // Theme Mode: direct crisp scrollLeft animation for same-chapter (zero blur, 100% native pixels!)
     if (visualMode === 'theme') {
-      const rect = chatEl.getBoundingClientRect();
-      const isVert = mode === 'vertical';
-      const dist = isVert ? Math.min(rect.height * 0.25, 140) : Math.min(rect.width * 0.35, 180);
-
-      if (interactive) {
-        // During drag in theme mode, smoothly nudge #chat then commit on release
-        doc.body.classList.add('str-turning');
+      if (sameChapter && beforeColW > 0) {
+        const startX = beforeScrollLeft;
+        const targetX = Math.max(0, startX + dir * beforeColW);
         let rafId = 0;
-        let committed = false;
-        const easeOut = (t) => 1 - Math.pow(1 - t, 2.5);
+        const easeOut = (t) => 1 - Math.pow(1 - t, 2.6);
 
-        const paintDrag = (v) => {
-          const c = Math.max(0, Math.min(1, v));
-          const shift = Math.round(-dir * c * dist * 0.45);
-          chatEl.style.setProperty('transform', isVert ? `translate3d(0,${shift}px,0)` : `translate3d(${shift}px,0,0)`, 'important');
-        };
+        if (interactive) {
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback: null,
+            onDone,
+            cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
+            dragTo: (v) => {
+              const c = Math.max(0, Math.min(1, v));
+              chatEl.scrollLeft = Math.round(startX + dir * c * beforeColW);
+            },
+            finish: (from, commit, velocity = 0) => {
+              const curX = chatEl.scrollLeft;
+              const endX = commit ? targetX : startX;
+              const span = endX - curX;
+              if (Math.abs(span) < 2) {
+                if (commit) applyTarget();
+                else chatEl.scrollLeft = startX;
+                if (activeTurn === cur) activeTurn = null;
+                onDone?.();
+                return;
+              }
+              const trim = 1 - Math.min(0.25, Math.max(0, velocity - 0.3) * 0.14);
+              const dur = Math.max(130, Math.round((140 + 160 * (Math.abs(span) / beforeColW)) * trim));
+              let t0 = 0;
+              const step = (now) => {
+                if (!t0) t0 = now;
+                const t = Math.min(1, (now - t0) / dur);
+                chatEl.scrollLeft = Math.round(curX + span * easeOut(t));
+                if (t < 1) {
+                  rafId = host.requestAnimationFrame(step);
+                } else {
+                  if (commit) applyTarget();
+                  else chatEl.scrollLeft = startX;
+                  if (activeTurn === cur) activeTurn = null;
+                  onDone?.();
+                }
+              };
+              rafId = host.requestAnimationFrame(step);
+            },
+          };
+          activeTurn = cur;
+          return cur;
+        }
 
+        // Tap flip in theme mode (same chapter): smooth integer scrollLeft glide
+        const dur = 220;
+        let t0 = 0;
         const cur = {
           layer: null,
           chatEl,
           rollback: null,
           onDone,
           cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
-          dragTo: paintDrag,
-          finish: (from, commit) => {
-            if (commit && !committed) {
-              committed = true;
-              applyTarget();
-            }
-            const startShift = commit ? (dir * Math.round(dist * 0.32)) : Math.round(-dir * Math.max(0, Math.min(1, from)) * dist * 0.45);
-            const dur = 190;
-            let t0 = 0;
-            const step = (now) => {
-              if (!t0) t0 = now;
-              const t = Math.min(1, (now - t0) / dur);
-              const px = Math.round(startShift * (1 - easeOut(t)));
-              chatEl.style.setProperty('transform', isVert ? `translate3d(0,${px}px,0)` : `translate3d(${px}px,0,0)`, 'important');
-              if (t < 1) {
-                rafId = host.requestAnimationFrame(step);
-              } else {
-                resetChatTransform(chatEl);
-                if (activeTurn === cur) activeTurn = null;
-                onDone?.();
-              }
-            };
+        };
+        activeTurn = cur;
+        const step = (now) => {
+          if (!t0) t0 = now;
+          const t = Math.min(1, (now - t0) / dur);
+          chatEl.scrollLeft = Math.round(startX + (targetX - startX) * easeOut(t));
+          if (t < 1) {
             rafId = host.requestAnimationFrame(step);
+          } else {
+            applyTarget();
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          }
+        };
+        rafId = host.requestAnimationFrame(step);
+        return cur;
+      }
+
+      // Cross-chapter in theme mode: clean instant swap (zero blurry transform)
+      if (interactive) {
+        const cur = {
+          layer: null,
+          chatEl,
+          rollback: null,
+          onDone,
+          cancel: () => {},
+          dragTo: () => {},
+          finish: (_from, commit) => {
+            if (commit) applyTarget();
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
           },
         };
         activeTurn = cur;
         return cur;
       }
-
-      // Tap flip in theme mode: apply target then smooth slide/fade in
       applyTarget();
-      doc.body.classList.add('str-turning');
-      let rafId = 0;
-      const easeOut = (t) => 1 - Math.pow(1 - t, 2.5);
-      const dur = mode === 'fade' ? 180 : 210;
-      const cur = {
-        layer: null,
-        chatEl,
-        rollback: null,
-        onDone,
-        cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
-      };
-      activeTurn = cur;
-      let t0 = 0;
-      const step = (now) => {
-        if (!t0) t0 = now;
-        const t = Math.min(1, (now - t0) / dur);
-        const e = easeOut(t);
-        if (mode === 'fade') {
-          chatEl.style.setProperty('opacity', String((0.35 + 0.65 * e).toFixed(3)), 'important');
-        } else {
-          const px = Math.round(dir * dist * 0.28 * (1 - e));
-          chatEl.style.setProperty('transform', isVert ? `translate3d(0,${px}px,0)` : `translate3d(${px}px,0,0)`, 'important');
-        }
-        if (t < 1) {
-          rafId = host.requestAnimationFrame(step);
-        } else {
-          resetChatTransform(chatEl);
-          if (activeTurn === cur) activeTurn = null;
-          onDone?.();
-        }
-      };
-      rafId = host.requestAnimationFrame(step);
-      return cur;
+      onDone?.();
+      return null;
     }
 
-    // Pure Book Mode: full-screen Folio-grade leaf snapshot (header + mes_block + footer)
-    const snap = buildPureSnapshot(sheldEl, headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft);
+    // Pure Book Mode: full-screen Folio-grade leaf snapshot (curl / cover / slide / vertical)
+    const snap = buildPureSnapshot(sheldEl, headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft, mode === 'curl');
     applyTarget();
     if (!snap) {
       onDone?.();
@@ -247,14 +270,62 @@ const pageAnimator = (() => {
     }
 
     doc.body.classList.add('str-turning');
+    const w = snap.w;
+    const h = snap.h;
     const isVert = mode === 'vertical';
-    const dist = isVert ? snap.h : snap.w;
+    const dist = isVert ? h : w;
     const mv = (px) => (isVert ? `translate3d(0,${Math.round(px)}px,0)` : `translate3d(${Math.round(px)}px,0,0)`);
 
     let paint;
-    if (mode === 'fade') {
+    if (mode === 'curl') {
+      const mask = doc.createElement('div');
+      mask.className = 'str-curl-mask';
+      snap.leaf.before(mask);
+      mask.appendChild(snap.leaf);
+
+      const flapOuter = doc.createElement('div');
+      flapOuter.className = 'str-curl-flap-outer';
+      const flapInner = doc.createElement('div');
+      flapInner.className = 'str-curl-flap-inner';
+      const backPaper = doc.createElement('div');
+      backPaper.className = 'str-curl-back-paper';
+      const backContent = doc.createElement('div');
+      backContent.className = 'str-curl-back-content';
+      if (snap.backClone) backContent.appendChild(snap.backClone);
+      const backSheen = doc.createElement('div');
+      backSheen.className = 'str-curl-back-sheen';
+      flapInner.append(backPaper, backContent, backSheen);
+      flapOuter.appendChild(flapInner);
+      snap.layer.appendChild(flapOuter);
+
+      const fold = doc.createElement('div');
+      fold.className = 'str-curl-fold';
+      fold.innerHTML = '<div class="str-curl-back-shadow"></div><div class="str-curl-shadow"></div>';
+      snap.layer.appendChild(fold);
+      const [backShadow, castShadow] = fold.children;
+
       paint = (p) => {
-        snap.leaf.style.opacity = String((1 - Math.max(0, Math.min(1, p))).toFixed(3));
+        const c = Math.max(0, Math.min(1, p));
+        const x = Math.round(w * (dir > 0 ? 1 - c : c));
+        const shift = dir > 0 ? x - w : x;
+        mask.style.transform = `translate3d(${shift}px, 0, 0)`;
+        snap.leaf.style.transform = `translate3d(${-shift}px, 0, 0)`;
+        const flapW = Math.min(x, w - x);
+        const activeFold = c > 0.004 && c < 0.996 && flapW >= 2;
+        flapOuter.style.visibility = activeFold ? 'visible' : 'hidden';
+        fold.style.visibility = activeFold ? 'visible' : 'hidden';
+        if (activeFold) {
+          flapOuter.style.transform = `translate3d(${x - w}px, 0, 0)`;
+          flapInner.style.transform = `translate3d(${w - flapW}px, 0, 0)`;
+          backContent.style.transform = `translate3d(${x + flapW}px, 0, 0) scaleX(-1)`;
+          backSheen.style.transform = `scaleX(${(flapW / 100).toFixed(4)})`;
+          fold.style.transform = `translate3d(${x}px, 0, 0)`;
+          backShadow.style.transform = `translate3d(${-flapW}px, 0, 0)`;
+          const edgeFade = Math.min(1, c * 8, (1 - c) * 6);
+          const arch = Math.sin(Math.PI * c);
+          backShadow.style.opacity = (x - flapW) > 2 ? (edgeFade * (0.35 + 0.65 * arch)).toFixed(3) : '0';
+          castShadow.style.opacity = (edgeFade * (0.45 + 0.55 * arch)).toFixed(3);
+        }
       };
     } else if (mode === 'cover') {
       if (dir > 0) {
@@ -271,7 +342,6 @@ const pageAnimator = (() => {
         };
       }
     } else {
-      // slide or vertical
       snap.layer.classList.add('is-under');
       chatEl.style.setProperty('z-index', '5', 'important');
       paint = (p) => {
@@ -283,6 +353,7 @@ const pageAnimator = (() => {
 
     let rafId = 0;
     const easeSoft = (t) => 1 - Math.pow(1 - t, 2.5);
+    const easeTap = (t) => 0.45 * (0.5 - 0.5 * Math.cos(Math.PI * t)) + 0.55 * (1 - Math.pow(1 - t, 2.5));
 
     const cur = {
       layer: snap.layer,
@@ -317,7 +388,9 @@ const pageAnimator = (() => {
           return;
         }
         const trim = 1 - Math.min(0.22, Math.max(0, velocity - 0.32) * 0.12);
-        const dur = Math.max(150, Math.round((160 + 190 * Math.abs(span)) * trim));
+        const minDur = mode === 'curl' ? 240 : 150;
+        const rawDur = mode === 'curl' ? (220 + 280 * Math.abs(span)) : (150 + 190 * Math.abs(span));
+        const dur = Math.max(minDur, Math.round(rawDur * trim));
         let t0 = 0;
         const step = (now) => {
           if (!t0) t0 = now;
@@ -334,12 +407,12 @@ const pageAnimator = (() => {
         rafId = host.requestAnimationFrame(step);
       };
     } else {
-      const dur = mode === 'fade' ? 220 : 270;
+      const dur = mode === 'curl' ? 420 : 280;
       let t0 = 0;
       const step = (now) => {
         if (!t0) t0 = now;
         const t = Math.min(1, (now - t0) / dur);
-        paint(easeSoft(t));
+        paint(easeTap(t));
         if (t < 1) {
           rafId = host.requestAnimationFrame(step);
         } else {

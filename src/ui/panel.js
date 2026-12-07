@@ -13,6 +13,7 @@ const readerPanel = (() => {
           <span class="str-title">翻页阅读</span>
           <div class="str-head-right">
             <button type="button" class="str-pill-toggle" data-act="toggle-enabled"></button>
+            <button type="button" class="str-icon-btn" data-act="open-catalog" title="章节目录" style="display:none;"><i class="fa-solid fa-list"></i></button>
             <button type="button" class="str-icon-btn" data-act="reload" title="检查更新"><i class="fa-solid fa-rotate"></i></button>
             <button type="button" class="str-icon-btn" data-act="close" title="关闭"><i class="fa-solid fa-xmark"></i></button>
           </div>
@@ -101,15 +102,7 @@ const readerPanel = (() => {
               <input type="text" class="str-text-input" data-text="whitelistSelector" placeholder=".mes_reasoning_details, .thought-block">
             </div>
             <div class="str-card">
-              <label class="str-row"><span>快捷栏</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
-              <div class="str-row">
-                <span>面板主题</span>
-                <div class="str-inline-seg">
-                  <button type="button" data-ptheme="auto">自动</button>
-                  <button type="button" data-ptheme="light">浅色</button>
-                  <button type="button" data-ptheme="dark">深色</button>
-                </div>
-              </div>
+              <label class="str-row"><span>底部入口</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
             </div>
             <button type="button" class="str-ghost-btn is-danger" data-act="reset-all">重置配置</button>
           </div>
@@ -190,7 +183,13 @@ const readerPanel = (() => {
   function syncUI() {
     if (!root) return;
     const prefs = store.get();
-    root.setAttribute('data-str-ui-mode', resolveUiMode(prefs.panelTheme));
+    const isPure = prefs.visualMode === 'pure';
+    root.setAttribute('data-str-ui-skin', isPure ? 'pure' : 'theme');
+
+    const catBtn = root.querySelector('[data-act="open-catalog"]');
+    if (catBtn) {
+      catBtn.style.display = typeof host.STCatalog?.open === 'function' ? '' : 'none';
+    }
 
     const togglePill = root.querySelector('[data-act="toggle-enabled"]');
     if (togglePill) {
@@ -218,7 +217,6 @@ const readerPanel = (() => {
       cb.checked = Boolean(prefs[cb.dataset.bool]);
     });
 
-    const isPure = prefs.visualMode === 'pure';
     const pageTabBtn = root.querySelector('[data-tab="page"]');
     if (pageTabBtn) {
       pageTabBtn.style.display = isPure ? '' : 'none';
@@ -350,6 +348,9 @@ const readerPanel = (() => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
+      } else if (act === 'open-catalog') {
+        close();
+        try { host.STCatalog?.open?.(); } catch {}
       } else if (act === 'toggle-enabled') {
         store.update({ enabled: !store.get().enabled });
       } else if (act === 'reload') {

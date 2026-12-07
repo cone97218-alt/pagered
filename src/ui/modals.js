@@ -33,7 +33,7 @@ const readerModals = (() => {
 
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
     const el = ensureRoot();
-    el.setAttribute('data-str-ui-mode', resolveUiMode(store.get().panelTheme));
+    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
     el.innerHTML = `
       <div class="str-modal-card" role="dialog" aria-modal="true">
         <div class="str-modal-title">${escapeHtml(title)}</div>

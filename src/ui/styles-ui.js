@@ -37,32 +37,32 @@ function buildUiCss() {
   padding: 16px;
 }
 
-#${PANEL_ROOT_ID}[data-str-ui-mode="light"],
-#${MODAL_ROOT_ID}[data-str-ui-mode="light"] {
-  --str-ui-bg: #faf7f2;
-  --str-ui-card: #ffffff;
-  --str-ui-subtle: rgba(132, 112, 92, 0.09);
-  --str-ui-subtle-act: #ffffff;
-  --str-ui-fg: #302922;
-  --str-ui-fg2: #665b50;
-  --str-ui-muted: #988c80;
-  --str-ui-border: rgba(132, 112, 92, 0.16);
-  --str-ui-accent: #826950;
-  --str-ui-accent-fg: #fffcf8;
+#${PANEL_ROOT_ID}[data-str-ui-skin="theme"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="theme"] {
+  --str-ui-bg: rgb(from var(--SmartThemeChatTintColor, #222228) r g b / 0.97);
+  --str-ui-card: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 6%, transparent);
+  --str-ui-subtle: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 9%, transparent);
+  --str-ui-subtle-act: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 18%, transparent);
+  --str-ui-fg: var(--SmartThemeBodyColor, #eaeaea);
+  --str-ui-fg2: color-mix(in srgb, var(--SmartThemeBodyColor, #eaeaea) 75%, transparent);
+  --str-ui-muted: color-mix(in srgb, var(--SmartThemeBodyColor, #eaeaea) 50%, transparent);
+  --str-ui-border: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
+  --str-ui-accent: var(--SmartThemeUnderlineColor, var(--SmartThemeQuoteColor, #7f8ea3));
+  --str-ui-accent-fg: #ffffff;
 }
 
-#${PANEL_ROOT_ID}[data-str-ui-mode="dark"],
-#${MODAL_ROOT_ID}[data-str-ui-mode="dark"] {
-  --str-ui-bg: #1d1b19;
-  --str-ui-card: #282421;
-  --str-ui-subtle: rgba(235, 224, 210, 0.08);
-  --str-ui-subtle-act: #37312c;
-  --str-ui-fg: #eee8e0;
-  --str-ui-fg2: #bbb0a4;
-  --str-ui-muted: #82786e;
-  --str-ui-border: rgba(235, 224, 210, 0.11);
-  --str-ui-accent: #c7b097;
-  --str-ui-accent-fg: #1d1a17;
+#${PANEL_ROOT_ID}[data-str-ui-skin="pure"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="pure"] {
+  --str-ui-bg: var(--str-paper, #f3efe6);
+  --str-ui-card: color-mix(in srgb, var(--str-ink, #322d26) 5%, var(--str-paper, #f3efe6));
+  --str-ui-subtle: color-mix(in srgb, var(--str-ink, #322d26) 9%, transparent);
+  --str-ui-subtle-act: var(--str-paper, #f3efe6);
+  --str-ui-fg: var(--str-ink, #322d26);
+  --str-ui-fg2: color-mix(in srgb, var(--str-ink, #322d26) 76%, transparent);
+  --str-ui-muted: color-mix(in srgb, var(--str-ink, #322d26) 52%, transparent);
+  --str-ui-border: color-mix(in srgb, var(--str-ink, #322d26) 16%, transparent);
+  --str-ui-accent: var(--str-quote, #7c5c3e);
+  --str-ui-accent-fg: var(--str-paper, #f3efe6);
 }
 
 #${PANEL_ROOT_ID}.is-visible,

@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 33229534 | 2026-12-07T07:31:18.839Z
+// ST-PageRed Bundle | build a1108b9f | 2026-12-07T07:41:58.909Z
 (function () {
   'use strict';
-  const BUILD_HASH = '33229534';
+  const BUILD_HASH = 'a1108b9f';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -52,9 +52,9 @@ const PAPER_PRESETS = [
 ];
 
 const FLIP_MODES = [
+  { id: 'curl', label: '仿真' },
   { id: 'cover', label: '覆盖' },
   { id: 'slide', label: '平移' },
-  { id: 'fade', label: '淡入' },
   { id: 'vertical', label: '上下' },
   { id: 'scroll', label: '自由滚动' },
   { id: 'none', label: '无动画' },
@@ -930,6 +930,7 @@ body.str-reading #chat .mes_text[aria-busy="true"]:empty::before {
   display: none;
 }
 
+/* Prevent status bars, code blocks (<pre>), tables, details & iframes from clipping in multi-column */
 body.str-reading #chat > [data-str-active="1"] .mes_text img,
 body.str-reading #chat > [data-str-active="1"] .mes_text video,
 body.str-reading #chat > [data-str-active="1"] .mes_text iframe {
@@ -941,9 +942,29 @@ body.str-reading #chat > [data-str-active="1"] .mes_text img {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text pre,
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text details[open],
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text .markdown-table {
+  max-width: 100% !important;
+  max-height: calc(var(--str-vp-h, 72dvh) - 16px) !important;
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain !important;
+  touch-action: pan-y !important;
+  break-inside: avoid !important;
+  -webkit-column-break-inside: avoid !important;
+  box-sizing: border-box !important;
+}
 body.str-reading #chat > [data-str-active="1"] .mes_text pre {
   white-space: pre-wrap !important;
   overflow-wrap: anywhere !important;
+}
+body.str-reading #chat > [data-str-active="1"] .mes_text pre::-webkit-scrollbar,
+body.str-reading #chat > [data-str-active="1"] .mes_text details[open]::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Tool call compact mode */
@@ -953,11 +974,11 @@ body.str-reading.str-tc-compact #chat > [data-str-active="1"].str-is-toolcall .c
 }
 
 /* === Mode 1: Theme-Preserving Mode (保留美化) ===
-   #chat is the single-chapter multi-column viewport (column-gap: 0, exact 100% width),
-   so ST beautification themes, avatars, bubbles & headers flow naturally without squeezing! */
+   Minimally invasive: never force display:block or float:left on .mes / .avatar so ST beautification CSS stays intact! */
 body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   position: relative !important;
   display: block !important;
+  height: 100% !important;
   max-height: 100% !important;
   overflow-y: hidden !important;
   overflow-x: hidden !important;
@@ -974,7 +995,12 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   padding-right: 0 !important;
   border-left: none !important;
   border-right: none !important;
-  touch-action: pan-y;
+  box-sizing: border-box !important;
+  touch-action: none !important;
+}
+body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
+  padding-top: var(--str-sat, 0px) !important;
+  padding-bottom: var(--str-sab, 0px) !important;
 }
 body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
   display: none !important;
@@ -985,16 +1011,23 @@ body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
 body.str-reading.str-mode-theme.str-scroll-mode #chat {
   position: relative !important;
   display: block !important;
+  height: 100% !important;
+  max-height: 100% !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   column-count: auto !important;
   column-width: auto !important;
   column-gap: 0 !important;
   -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+body.str-reading.str-mode-theme.str-scroll-mode #chat > [data-str-active="1"] {
+  height: auto !important;
+  max-height: none !important;
+  touch-action: pan-y !important;
 }
 
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] {
-  display: block !important;
+body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="1"] {
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
@@ -1002,28 +1035,11 @@ body.str-reading.str-mode-theme #chat > [data-str-active="1"] {
   break-inside: auto !important;
   -webkit-column-break-inside: auto !important;
 }
-body.str-reading.str-mode-theme #chat > [data-str-active="1"]::after {
-  content: "" !important;
-  display: table !important;
-  clear: both !important;
-}
-
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] .mes_block,
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] .mes_text {
-  display: block !important;
-  width: 100% !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-  box-sizing: border-box !important;
+body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_block,
+body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text {
   overflow: visible !important;
   break-inside: auto !important;
   -webkit-column-break-inside: auto !important;
-}
-
-body.str-reading.str-mode-theme #chat > [data-str-active="1"] .avatar {
-  float: left;
-  margin-right: 12px;
-  margin-bottom: 4px;
 }
 
 body.str-reading.str-mode-theme.str-show-badge #str-badge {
@@ -1124,7 +1140,8 @@ body.str-reading.str-mode-pure .str-chat-clone {
 body.str-reading.str-mode-pure.str-scroll-mode #chat {
   touch-action: pan-y !important;
 }
-body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone {
+body.str-reading.str-mode-pure .str-turn-leaf > .str-chat-clone,
+body.str-reading.str-mode-pure .str-curl-back-content > .str-chat-clone {
   background: transparent !important;
   background-image: none !important;
 }
@@ -1136,7 +1153,7 @@ body.str-reading.str-mode-pure .str-chat-clone > .str-header-clone {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 8px !important;
+  gap: 6px !important;
   width: min(100%, 760px) !important;
   min-height: 28px !important;
   margin: 0 auto !important;
@@ -1156,8 +1173,8 @@ body.str-reading.str-mode-pure .str-heading-clone {
   opacity: 0.58 !important;
 }
 
-body.str-reading.str-mode-pure #str-head-gear,
-body.str-reading.str-mode-pure .str-head-gear-clone {
+body.str-reading.str-mode-pure .str-head-btn,
+body.str-reading.str-mode-pure .str-head-btn-clone {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1171,6 +1188,9 @@ body.str-reading.str-mode-pure .str-head-gear-clone {
   opacity: 0.62 !important;
   cursor: pointer !important;
   font-size: 13px !important;
+}
+body.str-reading.str-mode-pure .str-head-btn[hidden] {
+  display: none !important;
 }
 
 body.str-reading.str-mode-pure #chat > #str-footer,
@@ -1425,9 +1445,9 @@ body.str-reading.str-mode-pure.str-bot-open #send_form :is(i, #send_but, #mes_st
   color: var(--str-bot-ink, var(--str-ink, #322d26)) !important;
 }
 
-/* === GPU Page-Turn Overlay === */
-body.str-reading.str-turning #chat {
-  will-change: transform, opacity !important;
+/* === GPU Page-Turn Overlay & Curl Simulation === */
+body.str-reading.str-mode-pure.str-turning #chat {
+  will-change: transform !important;
   backface-visibility: hidden !important;
   -webkit-backface-visibility: hidden !important;
 }
@@ -1443,6 +1463,16 @@ body.str-reading.str-turning #chat {
 .str-turn-layer.is-under {
   z-index: 2 !important;
 }
+.str-curl-mask {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  will-change: transform;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
 .str-turn-leaf {
   position: absolute !important;
   inset: 0 !important;
@@ -1452,13 +1482,80 @@ body.str-reading.str-turning #chat {
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  will-change: transform, opacity !important;
+  will-change: transform !important;
   backface-visibility: hidden !important;
   -webkit-backface-visibility: hidden !important;
   transform: translate3d(0, 0, 0);
 }
 .str-turn-leaf.is-cover-shadow {
   box-shadow: 6px 0 22px rgba(0, 0, 0, 0.16) !important;
+}
+.str-curl-flap-outer,
+.str-curl-flap-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
+.str-curl-back-paper {
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--str-mid-bg, var(--str-paper, #f3efe6)) 95%, var(--str-ink, #322d26) 5%);
+}
+.str-curl-back-content {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  opacity: 0.30;
+  pointer-events: none;
+  will-change: transform;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.str-curl-back-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100px;
+  transform-origin: left center;
+  pointer-events: none;
+  will-change: transform;
+  background-image: linear-gradient(to right, rgba(0,0,0,0.08) 0%, rgba(255,255,255,0.08) 12%, rgba(255,255,255,0.22) 48%, rgba(255,255,255,0.06) 78%, rgba(0,0,0,0.04) 91%, rgba(0,0,0,0.14) 100%);
+}
+.str-curl-fold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+.str-curl-back-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 24px;
+  background: linear-gradient(to left, rgba(18,14,10,0.16) 0%, rgba(18,14,10,0.05) 46%, transparent 100%);
+  will-change: transform, opacity;
+}
+.str-curl-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 52px;
+  background: linear-gradient(to right, rgba(18,14,10,0.24) 0%, rgba(18,14,10,0.09) 36%, rgba(18,14,10,0.02) 70%, transparent 100%);
+  will-change: opacity;
 }
 .str-turn-layer .mes_text * {
   animation: none !important;
@@ -1471,8 +1568,8 @@ body.str-reading.str-turning #chat {
 
 // === src/core/animator.js ===
 // Pure-GPU Page-Turn Animator
-// Pure Mode: full-screen Folio-grade leaf snapshot (header + mes_block + footer + paper/wallpaper)
-// Theme Mode: direct GPU transform/fade on #chat (zero mismatched background overlay over #bg1)
+// Pure Mode: full-screen Folio-grade GPU curl / cover / slide / vertical leaf snapshots (integer px, crisp, zero blur)
+// Theme Mode: crisp instant / smooth scrollLeft transition (zero blurry opacity or fake backdrop over #bg1)
 
 const pageAnimator = (() => {
   let activeTurn = null;
@@ -1487,7 +1584,7 @@ const pageAnimator = (() => {
     el.querySelectorAll?.('[id]').forEach((n) => n.removeAttribute('id'));
   }
 
-  function getSanitizedBlockClone(mesEl) {
+  function getSanitizedBlockClone(mesEl, slot = 'front') {
     const srcBlock = mesEl?.querySelector('.mes_block');
     if (!srcBlock) return null;
     if (!templateCache || templateCache.source !== mesEl) {
@@ -1495,22 +1592,16 @@ const pageAnimator = (() => {
       clone.querySelectorAll('script, iframe, video, audio, object, embed, .mes_reasoning_details, .mes_reasoning_header, .mes_reasoning_content').forEach((n) => n.remove());
       stripIds(clone);
       clone.scrollLeft = 0;
-      templateCache = { source: mesEl, block: clone };
+      templateCache = { source: mesEl, front: clone, back: null };
     }
-    return templateCache.block;
+    if (slot === 'back') {
+      if (!templateCache.back) templateCache.back = templateCache.front.cloneNode(true);
+      return templateCache.back;
+    }
+    return templateCache.front;
   }
 
-  function buildPureSnapshot(sheldEl, headerEl, footerEl, mesEl, colW, exactScroll) {
-    if (!sheldEl || !mesEl) return null;
-    const rect = sheldEl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-
-    const layer = doc.createElement('div');
-    layer.className = 'str-turn-layer';
-
-    const leaf = doc.createElement('div');
-    leaf.className = 'str-turn-leaf';
-
+  function buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, slot = 'front') {
     const cloneChat = doc.createElement('div');
     cloneChat.className = 'str-chat-clone';
 
@@ -1518,14 +1609,17 @@ const pageAnimator = (() => {
       const hClone = headerEl.cloneNode(true);
       hClone.className = 'str-header-clone';
       hClone.querySelector('#str-heading')?.classList.add('str-heading-clone');
-      hClone.querySelector('#str-head-gear')?.classList.add('str-head-gear-clone');
+      hClone.querySelectorAll('.str-head-btn').forEach((b) => {
+        b.classList.remove('str-head-btn');
+        b.classList.add('str-head-btn-clone');
+      });
       stripIds(hClone);
       cloneChat.appendChild(hClone);
     }
 
     const mClone = doc.createElement('div');
     mClone.className = mesEl.className;
-    const cBlock = getSanitizedBlockClone(mesEl);
+    const cBlock = getSanitizedBlockClone(mesEl, slot);
     if (cBlock) {
       const colStr = `${colW}px`;
       cBlock.style.setProperty('--str-vp-w', colStr);
@@ -1551,18 +1645,31 @@ const pageAnimator = (() => {
       cloneChat.appendChild(fClone);
     }
 
-    leaf.appendChild(cloneChat);
+    return cloneChat;
+  }
+
+  function buildPureSnapshot(sheldEl, headerEl, footerEl, mesEl, colW, exactScroll, needBack) {
+    if (!sheldEl || !mesEl) return null;
+    const rect = sheldEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+
+    const layer = doc.createElement('div');
+    layer.className = 'str-turn-layer';
+
+    const leaf = doc.createElement('div');
+    leaf.className = 'str-turn-leaf';
+    leaf.appendChild(buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'front'));
     layer.appendChild(leaf);
     sheldEl.appendChild(layer);
 
-    return { layer, leaf, w: rect.width, h: rect.height };
+    const backClone = needBack ? buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, 'back') : null;
+    return { layer, leaf, backClone, w: rect.width, h: rect.height };
   }
 
   function resetChatTransform(chatEl) {
     doc.body.classList.remove('str-turning');
     if (chatEl) {
       chatEl.style.removeProperty('transform');
-      chatEl.style.removeProperty('opacity');
       chatEl.style.removeProperty('box-shadow');
       chatEl.style.removeProperty('z-index');
     }
@@ -1604,6 +1711,7 @@ const pageAnimator = (() => {
       beforeMes,
       beforeScrollLeft,
       beforeColW,
+      sameChapter,
       visualMode,
       applyTarget,
       rollback,
@@ -1619,99 +1727,111 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // Theme Mode: clean direct GPU transition on #chat (no opaque overlay covering #bg1)
+    // Theme Mode: direct crisp scrollLeft animation for same-chapter (zero blur, 100% native pixels!)
     if (visualMode === 'theme') {
-      const rect = chatEl.getBoundingClientRect();
-      const isVert = mode === 'vertical';
-      const dist = isVert ? Math.min(rect.height * 0.25, 140) : Math.min(rect.width * 0.35, 180);
-
-      if (interactive) {
-        // During drag in theme mode, smoothly nudge #chat then commit on release
-        doc.body.classList.add('str-turning');
+      if (sameChapter && beforeColW > 0) {
+        const startX = beforeScrollLeft;
+        const targetX = Math.max(0, startX + dir * beforeColW);
         let rafId = 0;
-        let committed = false;
-        const easeOut = (t) => 1 - Math.pow(1 - t, 2.5);
+        const easeOut = (t) => 1 - Math.pow(1 - t, 2.6);
 
-        const paintDrag = (v) => {
-          const c = Math.max(0, Math.min(1, v));
-          const shift = Math.round(-dir * c * dist * 0.45);
-          chatEl.style.setProperty('transform', isVert ? `translate3d(0,${shift}px,0)` : `translate3d(${shift}px,0,0)`, 'important');
-        };
+        if (interactive) {
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback: null,
+            onDone,
+            cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
+            dragTo: (v) => {
+              const c = Math.max(0, Math.min(1, v));
+              chatEl.scrollLeft = Math.round(startX + dir * c * beforeColW);
+            },
+            finish: (from, commit, velocity = 0) => {
+              const curX = chatEl.scrollLeft;
+              const endX = commit ? targetX : startX;
+              const span = endX - curX;
+              if (Math.abs(span) < 2) {
+                if (commit) applyTarget();
+                else chatEl.scrollLeft = startX;
+                if (activeTurn === cur) activeTurn = null;
+                onDone?.();
+                return;
+              }
+              const trim = 1 - Math.min(0.25, Math.max(0, velocity - 0.3) * 0.14);
+              const dur = Math.max(130, Math.round((140 + 160 * (Math.abs(span) / beforeColW)) * trim));
+              let t0 = 0;
+              const step = (now) => {
+                if (!t0) t0 = now;
+                const t = Math.min(1, (now - t0) / dur);
+                chatEl.scrollLeft = Math.round(curX + span * easeOut(t));
+                if (t < 1) {
+                  rafId = host.requestAnimationFrame(step);
+                } else {
+                  if (commit) applyTarget();
+                  else chatEl.scrollLeft = startX;
+                  if (activeTurn === cur) activeTurn = null;
+                  onDone?.();
+                }
+              };
+              rafId = host.requestAnimationFrame(step);
+            },
+          };
+          activeTurn = cur;
+          return cur;
+        }
 
+        // Tap flip in theme mode (same chapter): smooth integer scrollLeft glide
+        const dur = 220;
+        let t0 = 0;
         const cur = {
           layer: null,
           chatEl,
           rollback: null,
           onDone,
           cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
-          dragTo: paintDrag,
-          finish: (from, commit) => {
-            if (commit && !committed) {
-              committed = true;
-              applyTarget();
-            }
-            const startShift = commit ? (dir * Math.round(dist * 0.32)) : Math.round(-dir * Math.max(0, Math.min(1, from)) * dist * 0.45);
-            const dur = 190;
-            let t0 = 0;
-            const step = (now) => {
-              if (!t0) t0 = now;
-              const t = Math.min(1, (now - t0) / dur);
-              const px = Math.round(startShift * (1 - easeOut(t)));
-              chatEl.style.setProperty('transform', isVert ? `translate3d(0,${px}px,0)` : `translate3d(${px}px,0,0)`, 'important');
-              if (t < 1) {
-                rafId = host.requestAnimationFrame(step);
-              } else {
-                resetChatTransform(chatEl);
-                if (activeTurn === cur) activeTurn = null;
-                onDone?.();
-              }
-            };
+        };
+        activeTurn = cur;
+        const step = (now) => {
+          if (!t0) t0 = now;
+          const t = Math.min(1, (now - t0) / dur);
+          chatEl.scrollLeft = Math.round(startX + (targetX - startX) * easeOut(t));
+          if (t < 1) {
             rafId = host.requestAnimationFrame(step);
+          } else {
+            applyTarget();
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          }
+        };
+        rafId = host.requestAnimationFrame(step);
+        return cur;
+      }
+
+      // Cross-chapter in theme mode: clean instant swap (zero blurry transform)
+      if (interactive) {
+        const cur = {
+          layer: null,
+          chatEl,
+          rollback: null,
+          onDone,
+          cancel: () => {},
+          dragTo: () => {},
+          finish: (_from, commit) => {
+            if (commit) applyTarget();
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
           },
         };
         activeTurn = cur;
         return cur;
       }
-
-      // Tap flip in theme mode: apply target then smooth slide/fade in
       applyTarget();
-      doc.body.classList.add('str-turning');
-      let rafId = 0;
-      const easeOut = (t) => 1 - Math.pow(1 - t, 2.5);
-      const dur = mode === 'fade' ? 180 : 210;
-      const cur = {
-        layer: null,
-        chatEl,
-        rollback: null,
-        onDone,
-        cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
-      };
-      activeTurn = cur;
-      let t0 = 0;
-      const step = (now) => {
-        if (!t0) t0 = now;
-        const t = Math.min(1, (now - t0) / dur);
-        const e = easeOut(t);
-        if (mode === 'fade') {
-          chatEl.style.setProperty('opacity', String((0.35 + 0.65 * e).toFixed(3)), 'important');
-        } else {
-          const px = Math.round(dir * dist * 0.28 * (1 - e));
-          chatEl.style.setProperty('transform', isVert ? `translate3d(0,${px}px,0)` : `translate3d(${px}px,0,0)`, 'important');
-        }
-        if (t < 1) {
-          rafId = host.requestAnimationFrame(step);
-        } else {
-          resetChatTransform(chatEl);
-          if (activeTurn === cur) activeTurn = null;
-          onDone?.();
-        }
-      };
-      rafId = host.requestAnimationFrame(step);
-      return cur;
+      onDone?.();
+      return null;
     }
 
-    // Pure Book Mode: full-screen Folio-grade leaf snapshot (header + mes_block + footer)
-    const snap = buildPureSnapshot(sheldEl, headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft);
+    // Pure Book Mode: full-screen Folio-grade leaf snapshot (curl / cover / slide / vertical)
+    const snap = buildPureSnapshot(sheldEl, headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft, mode === 'curl');
     applyTarget();
     if (!snap) {
       onDone?.();
@@ -1719,14 +1839,62 @@ const pageAnimator = (() => {
     }
 
     doc.body.classList.add('str-turning');
+    const w = snap.w;
+    const h = snap.h;
     const isVert = mode === 'vertical';
-    const dist = isVert ? snap.h : snap.w;
+    const dist = isVert ? h : w;
     const mv = (px) => (isVert ? `translate3d(0,${Math.round(px)}px,0)` : `translate3d(${Math.round(px)}px,0,0)`);
 
     let paint;
-    if (mode === 'fade') {
+    if (mode === 'curl') {
+      const mask = doc.createElement('div');
+      mask.className = 'str-curl-mask';
+      snap.leaf.before(mask);
+      mask.appendChild(snap.leaf);
+
+      const flapOuter = doc.createElement('div');
+      flapOuter.className = 'str-curl-flap-outer';
+      const flapInner = doc.createElement('div');
+      flapInner.className = 'str-curl-flap-inner';
+      const backPaper = doc.createElement('div');
+      backPaper.className = 'str-curl-back-paper';
+      const backContent = doc.createElement('div');
+      backContent.className = 'str-curl-back-content';
+      if (snap.backClone) backContent.appendChild(snap.backClone);
+      const backSheen = doc.createElement('div');
+      backSheen.className = 'str-curl-back-sheen';
+      flapInner.append(backPaper, backContent, backSheen);
+      flapOuter.appendChild(flapInner);
+      snap.layer.appendChild(flapOuter);
+
+      const fold = doc.createElement('div');
+      fold.className = 'str-curl-fold';
+      fold.innerHTML = '<div class="str-curl-back-shadow"></div><div class="str-curl-shadow"></div>';
+      snap.layer.appendChild(fold);
+      const [backShadow, castShadow] = fold.children;
+
       paint = (p) => {
-        snap.leaf.style.opacity = String((1 - Math.max(0, Math.min(1, p))).toFixed(3));
+        const c = Math.max(0, Math.min(1, p));
+        const x = Math.round(w * (dir > 0 ? 1 - c : c));
+        const shift = dir > 0 ? x - w : x;
+        mask.style.transform = `translate3d(${shift}px, 0, 0)`;
+        snap.leaf.style.transform = `translate3d(${-shift}px, 0, 0)`;
+        const flapW = Math.min(x, w - x);
+        const activeFold = c > 0.004 && c < 0.996 && flapW >= 2;
+        flapOuter.style.visibility = activeFold ? 'visible' : 'hidden';
+        fold.style.visibility = activeFold ? 'visible' : 'hidden';
+        if (activeFold) {
+          flapOuter.style.transform = `translate3d(${x - w}px, 0, 0)`;
+          flapInner.style.transform = `translate3d(${w - flapW}px, 0, 0)`;
+          backContent.style.transform = `translate3d(${x + flapW}px, 0, 0) scaleX(-1)`;
+          backSheen.style.transform = `scaleX(${(flapW / 100).toFixed(4)})`;
+          fold.style.transform = `translate3d(${x}px, 0, 0)`;
+          backShadow.style.transform = `translate3d(${-flapW}px, 0, 0)`;
+          const edgeFade = Math.min(1, c * 8, (1 - c) * 6);
+          const arch = Math.sin(Math.PI * c);
+          backShadow.style.opacity = (x - flapW) > 2 ? (edgeFade * (0.35 + 0.65 * arch)).toFixed(3) : '0';
+          castShadow.style.opacity = (edgeFade * (0.45 + 0.55 * arch)).toFixed(3);
+        }
       };
     } else if (mode === 'cover') {
       if (dir > 0) {
@@ -1743,7 +1911,6 @@ const pageAnimator = (() => {
         };
       }
     } else {
-      // slide or vertical
       snap.layer.classList.add('is-under');
       chatEl.style.setProperty('z-index', '5', 'important');
       paint = (p) => {
@@ -1755,6 +1922,7 @@ const pageAnimator = (() => {
 
     let rafId = 0;
     const easeSoft = (t) => 1 - Math.pow(1 - t, 2.5);
+    const easeTap = (t) => 0.45 * (0.5 - 0.5 * Math.cos(Math.PI * t)) + 0.55 * (1 - Math.pow(1 - t, 2.5));
 
     const cur = {
       layer: snap.layer,
@@ -1789,7 +1957,9 @@ const pageAnimator = (() => {
           return;
         }
         const trim = 1 - Math.min(0.22, Math.max(0, velocity - 0.32) * 0.12);
-        const dur = Math.max(150, Math.round((160 + 190 * Math.abs(span)) * trim));
+        const minDur = mode === 'curl' ? 240 : 150;
+        const rawDur = mode === 'curl' ? (220 + 280 * Math.abs(span)) : (150 + 190 * Math.abs(span));
+        const dur = Math.max(minDur, Math.round(rawDur * trim));
         let t0 = 0;
         const step = (now) => {
           if (!t0) t0 = now;
@@ -1806,12 +1976,12 @@ const pageAnimator = (() => {
         rafId = host.requestAnimationFrame(step);
       };
     } else {
-      const dur = mode === 'fade' ? 220 : 270;
+      const dur = mode === 'curl' ? 420 : 280;
       let t0 = 0;
       const step = (now) => {
         if (!t0) t0 = now;
         const t = Math.min(1, (now - t0) / dur);
-        paint(easeSoft(t));
+        paint(easeTap(t));
         if (t < 1) {
           rafId = host.requestAnimationFrame(step);
         } else {
@@ -1867,6 +2037,7 @@ const readerEngine = (() => {
 
   let headerEl = null;
   let headingEl = null;
+  let headCatalogBtn = null;
   let headGearBtn = null;
   let footerEl = null;
   let footLeftEl = null;
@@ -1945,8 +2116,20 @@ const readerEngine = (() => {
       headerEl.id = 'str-header';
       headingEl = doc.createElement('div');
       headingEl.id = 'str-heading';
+      headCatalogBtn = doc.createElement('button');
+      headCatalogBtn.id = 'str-head-cat';
+      headCatalogBtn.className = 'str-head-btn';
+      headCatalogBtn.type = 'button';
+      headCatalogBtn.title = '章节目录';
+      headCatalogBtn.innerHTML = '<i class="fa-solid fa-list"></i>';
+      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
+      headCatalogBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try { host.STCatalog?.open?.(); } catch {}
+      });
       headGearBtn = doc.createElement('button');
       headGearBtn.id = 'str-head-gear';
+      headGearBtn.className = 'str-head-btn';
       headGearBtn.type = 'button';
       headGearBtn.title = '阅读设置';
       headGearBtn.innerHTML = '<i class="fa-solid fa-sliders"></i>';
@@ -1954,7 +2137,7 @@ const readerEngine = (() => {
         e.stopPropagation();
         readerPanel.open();
       });
-      headerEl.append(headingEl, headGearBtn);
+      headerEl.append(headingEl, headCatalogBtn, headGearBtn);
     }
 
     if (!footerEl) {
@@ -2016,6 +2199,9 @@ const readerEngine = (() => {
       return;
     }
 
+    if (headCatalogBtn) {
+      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
+    }
     const mesId = activeMes.getAttribute('mesid') || '0';
     const chName = activeMes.getAttribute('ch_name') || activeMes.querySelector('.name_text')?.textContent?.trim() || '';
     const title = `#${mesId} ${chName}`.trim();
@@ -2167,7 +2353,9 @@ const readerEngine = (() => {
         if (mb && mt && mesW > 40) {
           colW = mesW;
           const colStr = `${colW}px`;
+          const vpH = Math.floor(mb.clientHeight || 0);
           if (mb.style.getPropertyValue('--str-vp-w') !== colStr) mb.style.setProperty('--str-vp-w', colStr);
+          if (vpH > 120 && mb.style.getPropertyValue('--str-vp-h') !== `${vpH}px`) mb.style.setProperty('--str-vp-h', `${vpH}px`);
           if (isScroll) {
             mt.style.removeProperty('--str-col-w');
             mb.scrollLeft = 0;
@@ -2184,6 +2372,8 @@ const readerEngine = (() => {
       } else {
         // Theme-Preserving Mode: #chat itself is the exact-width multi-column container (column-gap: 0)
         const chatW = Math.floor(chatEl.clientWidth || chatEl.getBoundingClientRect().width || 300);
+        const chatH = Math.floor(chatEl.clientHeight || 0);
+        if (chatH > 120) chatEl.style.setProperty('--str-vp-h', `${chatH}px`);
         if (chatW > 40) {
           colW = chatW;
           if (isScroll) {
@@ -2532,6 +2722,7 @@ const readerEngine = (() => {
       beforeMes: origMes,
       beforeScrollLeft: curScroll,
       beforeColW: curColW,
+      sameChapter,
       visualMode: prefs.visualMode,
       applyTarget,
       rollback,
@@ -2663,7 +2854,7 @@ const readerEngine = (() => {
     let el = target;
     while (el && el !== chatEl) {
       if (el.classList?.contains('mes_text') || el.classList?.contains('mes_block')) break;
-      if (el.scrollHeight > el.clientHeight + 6) {
+      if (el.matches?.('pre, details[open], .markdown-table') || el.scrollHeight > el.clientHeight + 6) {
         const oy = host.getComputedStyle(el).overflowY;
         if (oy === 'auto' || oy === 'scroll') return true;
       }
@@ -2675,6 +2866,19 @@ const readerEngine = (() => {
   function bindInteractions() {
     let drag = null;
     let suppressTapUntil = 0;
+
+    onHost(chatEl, 'touchstart', (e) => {
+      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
+    }, { passive: true });
+    onHost(chatEl, 'touchend', (e) => {
+      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
+    }, { passive: true });
+    onHost(chatEl, 'touchmove', (e) => {
+      if (!isEnabled) return;
+      e.stopPropagation();
+      if (store.get().flipMode === 'scroll' || isInsideScrollableSubcard(e.target)) return;
+      if (drag && drag.dir && e.cancelable) e.preventDefault();
+    }, { passive: false });
 
     onHost(chatEl, 'pointerdown', (e) => {
       if (!isEnabled || !store.get().swipeEnabled) return;
@@ -2719,6 +2923,7 @@ const readerEngine = (() => {
         if (Math.abs(primary) < 10) return;
         drag.dir = primary < 0 ? 1 : -1;
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
+        try { chatEl.setPointerCapture(e.pointerId); } catch {}
         if (store.get().flipMode !== 'none') {
           const handle = turn(drag.dir, true);
           if (!handle || !handle.dragTo) {
@@ -3282,32 +3487,32 @@ function buildUiCss() {
   padding: 16px;
 }
 
-#${PANEL_ROOT_ID}[data-str-ui-mode="light"],
-#${MODAL_ROOT_ID}[data-str-ui-mode="light"] {
-  --str-ui-bg: #faf7f2;
-  --str-ui-card: #ffffff;
-  --str-ui-subtle: rgba(132, 112, 92, 0.09);
-  --str-ui-subtle-act: #ffffff;
-  --str-ui-fg: #302922;
-  --str-ui-fg2: #665b50;
-  --str-ui-muted: #988c80;
-  --str-ui-border: rgba(132, 112, 92, 0.16);
-  --str-ui-accent: #826950;
-  --str-ui-accent-fg: #fffcf8;
+#${PANEL_ROOT_ID}[data-str-ui-skin="theme"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="theme"] {
+  --str-ui-bg: rgb(from var(--SmartThemeChatTintColor, #222228) r g b / 0.97);
+  --str-ui-card: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 6%, transparent);
+  --str-ui-subtle: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 9%, transparent);
+  --str-ui-subtle-act: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 18%, transparent);
+  --str-ui-fg: var(--SmartThemeBodyColor, #eaeaea);
+  --str-ui-fg2: color-mix(in srgb, var(--SmartThemeBodyColor, #eaeaea) 75%, transparent);
+  --str-ui-muted: color-mix(in srgb, var(--SmartThemeBodyColor, #eaeaea) 50%, transparent);
+  --str-ui-border: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
+  --str-ui-accent: var(--SmartThemeUnderlineColor, var(--SmartThemeQuoteColor, #7f8ea3));
+  --str-ui-accent-fg: #ffffff;
 }
 
-#${PANEL_ROOT_ID}[data-str-ui-mode="dark"],
-#${MODAL_ROOT_ID}[data-str-ui-mode="dark"] {
-  --str-ui-bg: #1d1b19;
-  --str-ui-card: #282421;
-  --str-ui-subtle: rgba(235, 224, 210, 0.08);
-  --str-ui-subtle-act: #37312c;
-  --str-ui-fg: #eee8e0;
-  --str-ui-fg2: #bbb0a4;
-  --str-ui-muted: #82786e;
-  --str-ui-border: rgba(235, 224, 210, 0.11);
-  --str-ui-accent: #c7b097;
-  --str-ui-accent-fg: #1d1a17;
+#${PANEL_ROOT_ID}[data-str-ui-skin="pure"],
+#${MODAL_ROOT_ID}[data-str-ui-skin="pure"] {
+  --str-ui-bg: var(--str-paper, #f3efe6);
+  --str-ui-card: color-mix(in srgb, var(--str-ink, #322d26) 5%, var(--str-paper, #f3efe6));
+  --str-ui-subtle: color-mix(in srgb, var(--str-ink, #322d26) 9%, transparent);
+  --str-ui-subtle-act: var(--str-paper, #f3efe6);
+  --str-ui-fg: var(--str-ink, #322d26);
+  --str-ui-fg2: color-mix(in srgb, var(--str-ink, #322d26) 76%, transparent);
+  --str-ui-muted: color-mix(in srgb, var(--str-ink, #322d26) 52%, transparent);
+  --str-ui-border: color-mix(in srgb, var(--str-ink, #322d26) 16%, transparent);
+  --str-ui-accent: var(--str-quote, #7c5c3e);
+  --str-ui-accent-fg: var(--str-paper, #f3efe6);
 }
 
 #${PANEL_ROOT_ID}.is-visible,
@@ -3853,7 +4058,7 @@ const readerModals = (() => {
 
   function openConfirm({ title = '确认操作', message = '', confirmText = '确认', cancelText = '取消', danger = false } = {}) {
     const el = ensureRoot();
-    el.setAttribute('data-str-ui-mode', resolveUiMode(store.get().panelTheme));
+    el.setAttribute('data-str-ui-skin', store.get().visualMode === 'pure' ? 'pure' : 'theme');
     el.innerHTML = `
       <div class="str-modal-card" role="dialog" aria-modal="true">
         <div class="str-modal-title">${escapeHtml(title)}</div>
@@ -3916,6 +4121,7 @@ const readerPanel = (() => {
           <span class="str-title">翻页阅读</span>
           <div class="str-head-right">
             <button type="button" class="str-pill-toggle" data-act="toggle-enabled"></button>
+            <button type="button" class="str-icon-btn" data-act="open-catalog" title="章节目录" style="display:none;"><i class="fa-solid fa-list"></i></button>
             <button type="button" class="str-icon-btn" data-act="reload" title="检查更新"><i class="fa-solid fa-rotate"></i></button>
             <button type="button" class="str-icon-btn" data-act="close" title="关闭"><i class="fa-solid fa-xmark"></i></button>
           </div>
@@ -4004,15 +4210,7 @@ const readerPanel = (() => {
               <input type="text" class="str-text-input" data-text="whitelistSelector" placeholder=".mes_reasoning_details, .thought-block">
             </div>
             <div class="str-card">
-              <label class="str-row"><span>快捷栏</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
-              <div class="str-row">
-                <span>面板主题</span>
-                <div class="str-inline-seg">
-                  <button type="button" data-ptheme="auto">自动</button>
-                  <button type="button" data-ptheme="light">浅色</button>
-                  <button type="button" data-ptheme="dark">深色</button>
-                </div>
-              </div>
+              <label class="str-row"><span>底部入口</span><input type="checkbox" class="str-switch" data-bool="showQrEntry"></label>
             </div>
             <button type="button" class="str-ghost-btn is-danger" data-act="reset-all">重置配置</button>
           </div>
@@ -4093,7 +4291,13 @@ const readerPanel = (() => {
   function syncUI() {
     if (!root) return;
     const prefs = store.get();
-    root.setAttribute('data-str-ui-mode', resolveUiMode(prefs.panelTheme));
+    const isPure = prefs.visualMode === 'pure';
+    root.setAttribute('data-str-ui-skin', isPure ? 'pure' : 'theme');
+
+    const catBtn = root.querySelector('[data-act="open-catalog"]');
+    if (catBtn) {
+      catBtn.style.display = typeof host.STCatalog?.open === 'function' ? '' : 'none';
+    }
 
     const togglePill = root.querySelector('[data-act="toggle-enabled"]');
     if (togglePill) {
@@ -4121,7 +4325,6 @@ const readerPanel = (() => {
       cb.checked = Boolean(prefs[cb.dataset.bool]);
     });
 
-    const isPure = prefs.visualMode === 'pure';
     const pageTabBtn = root.querySelector('[data-tab="page"]');
     if (pageTabBtn) {
       pageTabBtn.style.display = isPure ? '' : 'none';
@@ -4253,6 +4456,9 @@ const readerPanel = (() => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
+      } else if (act === 'open-catalog') {
+        close();
+        try { host.STCatalog?.open?.(); } catch {}
       } else if (act === 'toggle-enabled') {
         store.update({ enabled: !store.get().enabled });
       } else if (act === 'reload') {
@@ -4474,7 +4680,12 @@ const hostEntries = (() => {
       entryObserver.observe(target, { childList: true, subtree: true });
     }
     store.subscribe((_s, keys) => {
-      if (keys.includes('showQrEntry')) syncQrButton();
+      if (keys.includes('showQrEntry')) {
+        syncQrButton();
+        if (store.get().showQrEntry && !doc.getElementById(QR_BTN_ID)) {
+          notify('info', '当前界面未开启快捷回复栏');
+        }
+      }
     });
   }
 

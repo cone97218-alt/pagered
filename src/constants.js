@@ -46,9 +46,9 @@ const PAPER_PRESETS = [
 ];
 
 const FLIP_MODES = [
+  { id: 'curl', label: '仿真' },
   { id: 'cover', label: '覆盖' },
   { id: 'slide', label: '平移' },
-  { id: 'fade', label: '淡入' },
   { id: 'vertical', label: '上下' },
   { id: 'scroll', label: '自由滚动' },
   { id: 'none', label: '无动画' },
