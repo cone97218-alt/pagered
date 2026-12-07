@@ -113,6 +113,12 @@ const CENTER_TAP_ACTIONS = [
   { id: 'catalog', label: '章节目录' },
 ];
 
+const TAP_FLIP_LAYOUTS = [
+  { id: 'standard', label: '标准' },
+  { id: 'onehand', label: '单手' },
+  { id: 'left', label: '左手' },
+];
+
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
@@ -148,6 +154,7 @@ const DEFAULT_PREFS = {
   autoRestorePos: true,
   autoFollowNew: true,
   centerTapAction: 'panel', // 'panel' | 'catalog'
+  tapFlipLayout: 'standard', // 'standard' | 'onehand' | 'left'
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,

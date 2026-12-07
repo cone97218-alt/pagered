@@ -14,6 +14,7 @@ const readerPanel = (() => {
     ['tweight', 'themeFontWeight'],
     ['bstyle', 'themeBadgeStyle'],
     ['ctap', 'centerTapAction'],
+    ['taplayout', 'tapFlipLayout'],
   ];
 
   function buildMarkup() {
@@ -58,6 +59,12 @@ const readerPanel = (() => {
             <div class="str-card">
               <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-mode-bool="swipe"></label>
               <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-mode-bool="tap"></label>
+              <div class="str-row" data-tap-layout-row>
+                <span>点击方向</span>
+                <div class="str-inline-seg">
+                  ${TAP_FLIP_LAYOUTS.map((l) => `<button type="button" data-taplayout="${l.id}">${l.label}</button>`).join('')}
+                </div>
+              </div>
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <div class="str-row">
@@ -339,6 +346,11 @@ const readerPanel = (() => {
     const badgeStyleRow = root.querySelector('[data-badge-style-row]');
     if (badgeStyleRow) {
       badgeStyleRow.style.display = (!isPure && prefs.themeShowBadge) ? 'flex' : 'none';
+    }
+    const tapLayoutRow = root.querySelector('[data-tap-layout-row]');
+    if (tapLayoutRow) {
+      const tapOn = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
+      tapLayoutRow.style.display = tapOn ? 'flex' : 'none';
     }
     root.querySelectorAll('[data-pure-only]').forEach((row) => {
       row.style.display = isPure ? 'flex' : 'none';

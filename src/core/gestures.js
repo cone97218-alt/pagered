@@ -176,13 +176,17 @@ const readerGestures = (() => {
         return;
       }
 
+      const tapLayout = store.get().tapFlipLayout || 'standard';
+      const firstDir = tapLayout === 'standard' ? -1 : 1;
+      const secondDir = tapLayout === 'left' ? -1 : 1;
+
       if (curFlip === 'vertical') {
-        if (ry < 0.34) api.turn(-1);
-        else if (ry > 0.66) api.turn(1);
+        if (ry < 0.34) api.turn(firstDir);
+        else if (ry > 0.66) api.turn(secondDir);
         else api.openCenterAction();
       } else {
-        if (rx < 0.32) api.turn(-1);
-        else if (rx > 0.68) api.turn(1);
+        if (rx < 0.32) api.turn(firstDir);
+        else if (rx > 0.68) api.turn(secondDir);
         else api.openCenterAction();
       }
     });

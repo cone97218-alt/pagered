@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build ceec2634 | 2026-12-07T09:42:15.848Z
+// ST-PageRed Bundle | build a6cb87f8 | 2026-12-07T09:51:32.751Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'ceec2634';
+  const BUILD_HASH = 'a6cb87f8';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -119,6 +119,12 @@ const CENTER_TAP_ACTIONS = [
   { id: 'catalog', label: '章节目录' },
 ];
 
+const TAP_FLIP_LAYOUTS = [
+  { id: 'standard', label: '标准' },
+  { id: 'onehand', label: '单手' },
+  { id: 'left', label: '左手' },
+];
+
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
@@ -154,6 +160,7 @@ const DEFAULT_PREFS = {
   autoRestorePos: true,
   autoFollowNew: true,
   centerTapAction: 'panel', // 'panel' | 'catalog'
+  tapFlipLayout: 'standard', // 'standard' | 'onehand' | 'left'
   toolCallMode: 'skip',
   whitelistSelector: '.mes_reasoning_details, .thought-block, details',
   showQrEntry: false,
@@ -426,6 +433,7 @@ const store = (() => {
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
+    if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
     out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;
@@ -3583,13 +3591,17 @@ const readerGestures = (() => {
         return;
       }
 
+      const tapLayout = store.get().tapFlipLayout || 'standard';
+      const firstDir = tapLayout === 'standard' ? -1 : 1;
+      const secondDir = tapLayout === 'left' ? -1 : 1;
+
       if (curFlip === 'vertical') {
-        if (ry < 0.34) api.turn(-1);
-        else if (ry > 0.66) api.turn(1);
+        if (ry < 0.34) api.turn(firstDir);
+        else if (ry > 0.66) api.turn(secondDir);
         else api.openCenterAction();
       } else {
-        if (rx < 0.32) api.turn(-1);
-        else if (rx > 0.68) api.turn(1);
+        if (rx < 0.32) api.turn(firstDir);
+        else if (rx > 0.68) api.turn(secondDir);
         else api.openCenterAction();
       }
     });
@@ -5605,6 +5617,7 @@ const readerPanel = (() => {
     ['tweight', 'themeFontWeight'],
     ['bstyle', 'themeBadgeStyle'],
     ['ctap', 'centerTapAction'],
+    ['taplayout', 'tapFlipLayout'],
   ];
 
   function buildMarkup() {
@@ -5649,6 +5662,12 @@ const readerPanel = (() => {
             <div class="str-card">
               <label class="str-row"><span>滑动翻页</span><input type="checkbox" class="str-switch" data-mode-bool="swipe"></label>
               <label class="str-row"><span>点击翻页</span><input type="checkbox" class="str-switch" data-mode-bool="tap"></label>
+              <div class="str-row" data-tap-layout-row>
+                <span>点击方向</span>
+                <div class="str-inline-seg">
+                  ${TAP_FLIP_LAYOUTS.map((l) => `<button type="button" data-taplayout="${l.id}">${l.label}</button>`).join('')}
+                </div>
+              </div>
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <div class="str-row">
@@ -5930,6 +5949,11 @@ const readerPanel = (() => {
     const badgeStyleRow = root.querySelector('[data-badge-style-row]');
     if (badgeStyleRow) {
       badgeStyleRow.style.display = (!isPure && prefs.themeShowBadge) ? 'flex' : 'none';
+    }
+    const tapLayoutRow = root.querySelector('[data-tap-layout-row]');
+    if (tapLayoutRow) {
+      const tapOn = Boolean(isPure ? prefs.pureTapFlipEnabled : prefs.themeTapFlipEnabled);
+      tapLayoutRow.style.display = tapOn ? 'flex' : 'none';
     }
     root.querySelectorAll('[data-pure-only]').forEach((row) => {
       row.style.display = isPure ? 'flex' : 'none';
