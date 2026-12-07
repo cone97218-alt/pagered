@@ -82,7 +82,8 @@ const store = (() => {
     out.themeParaGap = Math.min(2.4, Math.max(0, Number(out.themeParaGap) ?? 0.6));
     out.themePadTop = Math.min(120, Math.max(0, Number(out.themePadTop) ?? 44));
     out.themePadBottom = Math.min(120, Math.max(0, Number(out.themePadBottom) ?? 16));
-    out.themePadX = Math.min(48, Math.max(0, Number(out.themePadX) ?? 0));
+    out.themePadLeft = Math.min(48, Math.max(-24, Number(out.themePadLeft) || 0));
+    out.themePadRight = Math.min(48, Math.max(-24, Number(out.themePadRight) || 0));
 
     if (!out.pureBgColors || typeof out.pureBgColors !== 'object' || Array.isArray(out.pureBgColors)) {
       out.pureBgColors = {};

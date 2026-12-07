@@ -305,7 +305,7 @@ const readerEngine = (() => {
     body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
     body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-theme-typo', isEnabled && !pure && Boolean(prefs.themeCustomTypo));
-    body.classList.toggle('str-theme-pad-x', isEnabled && !pure && Number(prefs.themePadX) > 0);
+    body.classList.toggle('str-theme-pad-x', isEnabled && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
     body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
     body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
@@ -336,7 +336,8 @@ const readerEngine = (() => {
     s.setProperty('--str-t-align', prefs.themeAlign);
     s.setProperty('--str-t-pad-top', `${prefs.themePadTop}px`);
     s.setProperty('--str-t-pad-bot', `${prefs.themePadBottom}px`);
-    s.setProperty('--str-t-pad-x', `${prefs.themePadX}px`);
+    s.setProperty('--str-t-pad-l', `${prefs.themePadLeft}px`);
+    s.setProperty('--str-t-pad-r', `${prefs.themePadRight}px`);
 
     const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
     if (wp && wp.url) s.setProperty('--str-bg-img', `url("${wp.url}")`);
@@ -1032,8 +1033,8 @@ const readerEngine = (() => {
       const ry = py / rect.height;
 
       if (isFullscreenShell()) {
-        if (py <= 52) { setTopBar(true); return; }
-        if (py >= rect.height - 68) { setBotBar(true); return; }
+        if (py <= 72) { setTopBar(true); return; }
+        if (py >= rect.height - 110) { setBotBar(true); return; }
       }
 
       const curFlip = getActiveFlipMode();
@@ -1257,7 +1258,7 @@ const readerEngine = (() => {
       '--str-top-ink', '--str-bot-ink', '--str-font-size', '--str-line-height', '--str-para-gap',
       '--str-text-indent', '--str-text-align', '--str-pad-x', '--str-pad-y', '--str-bg-img',
       '--str-t-font-size', '--str-t-line-height', '--str-t-para-gap', '--str-t-indent',
-      '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot', '--str-t-pad-x',
+      '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot', '--str-t-pad-l', '--str-t-pad-r',
     ].forEach((k) => doc.body.style.removeProperty(k));
     ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   });
@@ -1271,6 +1272,8 @@ const readerEngine = (() => {
     jumpToMessage,
     focusMark,
     goEdge,
+    setBotBar,
+    setTopBar,
     getStatus,
     getActiveMessage,
     onChange,

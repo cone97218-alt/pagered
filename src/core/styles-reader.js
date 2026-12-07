@@ -105,20 +105,28 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   box-sizing: border-box !important;
   touch-action: none !important;
 }
-/* Fullscreen Theme Mode: hard top barrier on #sheld so nothing (even negative margins) can enter the phone notch! */
+/* Fullscreen Theme Mode: flex column #sheld + hard top barrier so nothing enters the notch AND scroll mode works! */
 body.str-reading.str-mode-theme.str-fullscreen-shell #sheld {
+  display: flex !important;
+  flex-direction: column !important;
   padding-top: max(var(--str-t-pad-top, 44px), var(--str-sat, 0px)) !important;
   padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
   box-sizing: border-box !important;
+}
+body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
 }
 body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
   padding-bottom: calc(34px + var(--str-sab, 0px)) !important;
 }
 
-/* Optional independent typography & horizontal padding in Theme Mode */
+/* Optional independent typography & asymmetric left/right margin balancing in Theme Mode */
 body.str-reading.str-mode-theme.str-theme-pad-x #chat > [data-str-active="1"] .mes_text {
-  padding-left: var(--str-t-pad-x, 0px) !important;
-  padding-right: var(--str-t-pad-x, 0px) !important;
+  padding-left: max(0px, var(--str-t-pad-l, 0px)) !important;
+  padding-right: max(0px, var(--str-t-pad-r, 0px)) !important;
+  margin-left: min(0px, var(--str-t-pad-l, 0px)) !important;
+  margin-right: min(0px, var(--str-t-pad-r, 0px)) !important;
   box-sizing: border-box !important;
 }
 body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text {
@@ -139,6 +147,8 @@ body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
 }
 
 body.str-reading.str-mode-theme.str-scroll-mode #chat {
+  height: 100% !important;
+  max-height: 100% !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   column-count: auto !important;
@@ -146,8 +156,11 @@ body.str-reading.str-mode-theme.str-scroll-mode #chat {
   column-gap: 0 !important;
   -webkit-overflow-scrolling: touch !important;
   touch-action: pan-y !important;
+  box-sizing: border-box !important;
 }
 body.str-reading.str-mode-theme.str-scroll-mode #chat > [data-str-active="1"] {
+  height: auto !important;
+  max-height: none !important;
   touch-action: pan-y !important;
 }
 
@@ -589,21 +602,17 @@ body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder > .drawe
 body.str-reading.str-mode-pure #top-settings-holder .drawer-icon {
   color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
 }
+/* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above fullscreen shell */
 body.str-reading.str-fullscreen-shell #top-bar .drawer-content.openDrawer,
 body.str-reading.str-fullscreen-shell #top-settings-holder .drawer-content.openDrawer,
 body.str-reading.str-fullscreen-shell #rightNavHolder .drawer-content.openDrawer {
-  display: block !important;
   pointer-events: auto !important;
-  position: fixed !important;
-  top: calc(var(--str-vtop, 0px) + var(--str-sat, 0px) + 46px) !important;
-  left: 0 !important;
-  right: 0 !important;
-  margin: 0 auto !important;
-  width: min(94vw, 760px) !important;
-  max-height: calc(var(--str-vh, 100dvh) - var(--str-sat, 0px) - var(--str-sab, 0px) - 58px) !important;
-  border-radius: 14px !important;
-  overflow-y: auto !important;
   z-index: 9580 !important;
+}
+body.str-reading.str-mode-pure #top-bar .drawer-content.openDrawer,
+body.str-reading.str-mode-pure #top-settings-holder .drawer-content.openDrawer,
+body.str-reading.str-mode-pure #rightNavHolder .drawer-content.openDrawer {
+  background: rgb(from var(--SmartThemeBlurTintColor, #1e1e24) r g b / 0.96) !important;
 }
 
 body.str-reading.str-fullscreen-shell:not(.str-bot-open) #form_sheld {

@@ -13,6 +13,7 @@ const readerPanel = (() => {
           <span class="str-title">翻页阅读</span>
           <div class="str-head-right">
             <button type="button" class="str-pill-toggle" data-act="toggle-enabled"></button>
+            <button type="button" class="str-icon-btn" data-act="open-input" title="输入框" style="display:none;"><i class="fa-solid fa-keyboard"></i></button>
             <button type="button" class="str-icon-btn" data-act="open-catalog" title="章节目录" style="display:none;"><i class="fa-solid fa-list"></i></button>
             <button type="button" class="str-icon-btn" data-act="reload" title="检查更新"><i class="fa-solid fa-rotate"></i></button>
             <button type="button" class="str-icon-btn" data-act="close" title="关闭"><i class="fa-solid fa-xmark"></i></button>
@@ -66,7 +67,8 @@ const readerPanel = (() => {
             <div class="str-card">
               <div class="str-row"><span>顶部留白</span><div class="str-stepper"><button type="button" data-step="themePadTop" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadTop"></span><button type="button" data-step="themePadTop" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>底部留白</span><div class="str-stepper"><button type="button" data-step="themePadBottom" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadBottom"></span><button type="button" data-step="themePadBottom" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
-              <div class="str-row"><span>左右留白</span><div class="str-stepper"><button type="button" data-step="themePadX" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadX"></span><button type="button" data-step="themePadX" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>左边距</span><div class="str-stepper"><button type="button" data-step="themePadLeft" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadLeft"></span><button type="button" data-step="themePadLeft" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>右边距</span><div class="str-stepper"><button type="button" data-step="themePadRight" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadRight"></span><button type="button" data-step="themePadRight" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
             </div>
             <div class="str-card">
               <label class="str-row"><span>覆盖排版</span><input type="checkbox" class="str-switch" data-bool="themeCustomTypo"></label>
@@ -221,6 +223,10 @@ const readerPanel = (() => {
     const isPure = prefs.visualMode === 'pure';
     root.setAttribute('data-str-ui-skin', isPure ? 'pure' : 'theme');
 
+    const inputBtn = root.querySelector('[data-act="open-input"]');
+    if (inputBtn) {
+      inputBtn.style.display = (prefs.enabled && (isPure || prefs.themeFullscreen)) ? '' : 'none';
+    }
     const catBtn = root.querySelector('[data-act="open-catalog"]');
     if (catBtn) {
       catBtn.style.display = typeof host.STCatalog?.open === 'function' ? '' : 'none';
@@ -318,7 +324,8 @@ const readerPanel = (() => {
       themeParaGap: `${Number(prefs.themeParaGap).toFixed(1)}em`,
       themePadTop: `${prefs.themePadTop}px`,
       themePadBottom: `${prefs.themePadBottom}px`,
-      themePadX: `${prefs.themePadX}px`,
+      themePadLeft: `${prefs.themePadLeft}px`,
+      themePadRight: `${prefs.themePadRight}px`,
     };
     root.querySelectorAll('[data-val]').forEach((el) => {
       el.textContent = valMap[el.dataset.val] || '';
@@ -425,6 +432,9 @@ const readerPanel = (() => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
+      } else if (act === 'open-input') {
+        close();
+        readerEngine.setBotBar(true);
       } else if (act === 'open-catalog') {
         close();
         try { host.STCatalog?.open?.(); } catch {}
@@ -442,7 +452,8 @@ const readerPanel = (() => {
           themeAlign: DEFAULT_PREFS.themeAlign,
           themePadTop: DEFAULT_PREFS.themePadTop,
           themePadBottom: DEFAULT_PREFS.themePadBottom,
-          themePadX: DEFAULT_PREFS.themePadX,
+          themePadLeft: DEFAULT_PREFS.themePadLeft,
+          themePadRight: DEFAULT_PREFS.themePadRight,
         });
         notify('success', '已恢复默认排版');
       } else if (act === 'reset-pure') {

@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 9cf06642 | 2026-12-07T08:27:10.669Z
+// ST-PageRed Bundle | build 0d2f5abb | 2026-12-07T08:38:14.851Z
 (function () {
   'use strict';
-  const BUILD_HASH = '9cf06642';
+  const BUILD_HASH = '0d2f5abb';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -104,7 +104,8 @@ const DEFAULT_PREFS = {
   themeAlign: 'left',
   themePadTop: 44,
   themePadBottom: 16,
-  themePadX: 0,
+  themePadLeft: 0,
+  themePadRight: 0,
   // Pure Book Mode independent settings
   pureFlipMode: 'curl',
   pureSwipeEnabled: true,
@@ -397,7 +398,8 @@ const store = (() => {
     out.themeParaGap = Math.min(2.4, Math.max(0, Number(out.themeParaGap) ?? 0.6));
     out.themePadTop = Math.min(120, Math.max(0, Number(out.themePadTop) ?? 44));
     out.themePadBottom = Math.min(120, Math.max(0, Number(out.themePadBottom) ?? 16));
-    out.themePadX = Math.min(48, Math.max(0, Number(out.themePadX) ?? 0));
+    out.themePadLeft = Math.min(48, Math.max(-24, Number(out.themePadLeft) || 0));
+    out.themePadRight = Math.min(48, Math.max(-24, Number(out.themePadRight) || 0));
 
     if (!out.pureBgColors || typeof out.pureBgColors !== 'object' || Array.isArray(out.pureBgColors)) {
       out.pureBgColors = {};
@@ -1041,20 +1043,28 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   box-sizing: border-box !important;
   touch-action: none !important;
 }
-/* Fullscreen Theme Mode: hard top barrier on #sheld so nothing (even negative margins) can enter the phone notch! */
+/* Fullscreen Theme Mode: flex column #sheld + hard top barrier so nothing enters the notch AND scroll mode works! */
 body.str-reading.str-mode-theme.str-fullscreen-shell #sheld {
+  display: flex !important;
+  flex-direction: column !important;
   padding-top: max(var(--str-t-pad-top, 44px), var(--str-sat, 0px)) !important;
   padding-bottom: max(var(--str-t-pad-bot, 16px), var(--str-sab, 0px)) !important;
   box-sizing: border-box !important;
+}
+body.str-reading.str-mode-theme.str-fullscreen-shell #chat {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
 }
 body.str-reading.str-mode-theme.str-show-badge:not(.str-scroll-mode) #chat {
   padding-bottom: calc(34px + var(--str-sab, 0px)) !important;
 }
 
-/* Optional independent typography & horizontal padding in Theme Mode */
+/* Optional independent typography & asymmetric left/right margin balancing in Theme Mode */
 body.str-reading.str-mode-theme.str-theme-pad-x #chat > [data-str-active="1"] .mes_text {
-  padding-left: var(--str-t-pad-x, 0px) !important;
-  padding-right: var(--str-t-pad-x, 0px) !important;
+  padding-left: max(0px, var(--str-t-pad-l, 0px)) !important;
+  padding-right: max(0px, var(--str-t-pad-r, 0px)) !important;
+  margin-left: min(0px, var(--str-t-pad-l, 0px)) !important;
+  margin-right: min(0px, var(--str-t-pad-r, 0px)) !important;
   box-sizing: border-box !important;
 }
 body.str-reading.str-mode-theme.str-theme-typo #chat > [data-str-active="1"] .mes_text {
@@ -1075,6 +1085,8 @@ body.str-reading.str-mode-theme #chat::-webkit-scrollbar {
 }
 
 body.str-reading.str-mode-theme.str-scroll-mode #chat {
+  height: 100% !important;
+  max-height: 100% !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   column-count: auto !important;
@@ -1082,8 +1094,11 @@ body.str-reading.str-mode-theme.str-scroll-mode #chat {
   column-gap: 0 !important;
   -webkit-overflow-scrolling: touch !important;
   touch-action: pan-y !important;
+  box-sizing: border-box !important;
 }
 body.str-reading.str-mode-theme.str-scroll-mode #chat > [data-str-active="1"] {
+  height: auto !important;
+  max-height: none !important;
   touch-action: pan-y !important;
 }
 
@@ -1525,21 +1540,17 @@ body.str-reading.str-fullscreen-shell.str-top-open #top-settings-holder > .drawe
 body.str-reading.str-mode-pure #top-settings-holder .drawer-icon {
   color: var(--str-top-ink, var(--str-ink, #322d26)) !important;
 }
+/* Keep ST native top-bar drawer UI & background intact; only ensure z-index & pointer-events above fullscreen shell */
 body.str-reading.str-fullscreen-shell #top-bar .drawer-content.openDrawer,
 body.str-reading.str-fullscreen-shell #top-settings-holder .drawer-content.openDrawer,
 body.str-reading.str-fullscreen-shell #rightNavHolder .drawer-content.openDrawer {
-  display: block !important;
   pointer-events: auto !important;
-  position: fixed !important;
-  top: calc(var(--str-vtop, 0px) + var(--str-sat, 0px) + 46px) !important;
-  left: 0 !important;
-  right: 0 !important;
-  margin: 0 auto !important;
-  width: min(94vw, 760px) !important;
-  max-height: calc(var(--str-vh, 100dvh) - var(--str-sat, 0px) - var(--str-sab, 0px) - 58px) !important;
-  border-radius: 14px !important;
-  overflow-y: auto !important;
   z-index: 9580 !important;
+}
+body.str-reading.str-mode-pure #top-bar .drawer-content.openDrawer,
+body.str-reading.str-mode-pure #top-settings-holder .drawer-content.openDrawer,
+body.str-reading.str-mode-pure #rightNavHolder .drawer-content.openDrawer {
+  background: rgb(from var(--SmartThemeBlurTintColor, #1e1e24) r g b / 0.96) !important;
 }
 
 body.str-reading.str-fullscreen-shell:not(.str-bot-open) #form_sheld {
@@ -1692,39 +1703,53 @@ body.str-reading.str-mode-pure.str-turning #chat {
 }
 
 // === src/core/animator.js ===
-// Pure-GPU Zero-Clone Pooled Page-Turn Animator
-// Pure Mode: reuses a single pre-built snapshot layer per chapter (zero cloneNode/stripIds on same-chapter flips!)
-// Theme Mode: snappy direct GPU scrollLeft/fade transitions (zero blur)
+// Ultra-light Zero-VRAM-Idle GPU Page-Turn Animator
+// Keeps ONLY a detached JS memory clone of .mes_block (0 GPU VRAM when idle!).
+// Mounts only the 1 minimal layer needed during an active turn and removes it immediately after.
 
 const pageAnimator = (() => {
   let activeTurn = null;
-  let pool = null;
+  let memCache = null; // { source, frontBlock, backBlock }
 
   function stripIds(el) {
     if (el.hasAttribute && el.hasAttribute('id')) el.removeAttribute('id');
     el.querySelectorAll?.('[id]').forEach((n) => n.removeAttribute('id'));
   }
 
-  function destroyPool() {
-    if (!pool) return;
-    pool.layer?.remove();
-    pool = null;
-  }
-
   function invalidateCache() {
-    destroyPool();
+    memCache = null;
   }
 
-  function buildChatClone(headerEl, footerEl, mesEl, slotBlock) {
+  function getCachedBlock(mesEl, slot = 'front') {
+    const srcBlock = mesEl?.querySelector('.mes_block');
+    if (!srcBlock) return null;
+    if (!memCache || memCache.source !== mesEl) {
+      const c = srcBlock.cloneNode(true);
+      c.querySelectorAll('script, iframe, video, audio, object, embed, .mes_reasoning_details, .mes_reasoning_header, .mes_reasoning_content').forEach((n) => n.remove());
+      stripIds(c);
+      c.scrollLeft = 0;
+      memCache = { source: mesEl, frontBlock: c, backBlock: null };
+    }
+    if (slot === 'back') {
+      if (!memCache.backBlock) memCache.backBlock = memCache.frontBlock.cloneNode(true);
+      return memCache.backBlock;
+    }
+    return memCache.frontBlock;
+  }
+
+  function prewarm(_sheldEl, _headerEl, _footerEl, mesEl) {
+    if (!mesEl) return;
+    getCachedBlock(mesEl, 'front');
+  }
+
+  function buildChatClone(headerEl, footerEl, mesEl, colW, exactScroll, slot = 'front') {
     const cloneChat = doc.createElement('div');
     cloneChat.className = 'str-chat-clone';
 
-    let hHeading = null;
     if (headerEl) {
       const hClone = headerEl.cloneNode(true);
       hClone.className = 'str-header-clone';
-      hHeading = hClone.querySelector('#str-heading');
-      hHeading?.classList.add('str-heading-clone');
+      hClone.querySelector('#str-heading')?.classList.add('str-heading-clone');
       hClone.querySelectorAll('.str-head-btn').forEach((b) => {
         b.classList.remove('str-head-btn');
         b.classList.add('str-head-btn-clone');
@@ -1735,168 +1760,30 @@ const pageAnimator = (() => {
 
     const mClone = doc.createElement('div');
     mClone.className = mesEl.className;
-    if (slotBlock) mClone.appendChild(slotBlock);
+    const cBlock = getCachedBlock(mesEl, slot);
+    if (cBlock) {
+      const colStr = `${colW}px`;
+      if (cBlock.style.getPropertyValue('--str-vp-w') !== colStr) cBlock.style.setProperty('--str-vp-w', colStr);
+      cBlock.scrollLeft = 0;
+      const cText = cBlock.querySelector('.mes_text');
+      if (cText) {
+        if (cText.style.getPropertyValue('--str-col-w') !== colStr) cText.style.setProperty('--str-col-w', colStr);
+        if (exactScroll > 0) cText.style.setProperty('transform', `translate3d(${-Math.round(exactScroll)}px, 0, 0)`, 'important');
+        else cText.style.removeProperty('transform');
+      }
+      mClone.appendChild(cBlock);
+    }
     cloneChat.appendChild(mClone);
 
-    let fLeft = null;
-    let fRight = null;
     if (footerEl) {
       const fClone = footerEl.cloneNode(true);
       fClone.className = 'str-footer-clone';
       fClone.querySelector('#str-scroll-nav')?.remove();
-      const spans = fClone.querySelectorAll('span');
-      fLeft = spans[0] || null;
-      fRight = spans[spans.length - 1] || null;
       stripIds(fClone);
       cloneChat.appendChild(fClone);
     }
 
-    return { cloneChat, hHeading, fLeft, fRight };
-  }
-
-  function ensurePurePool(sheldEl, headerEl, footerEl, mesEl, needBack) {
-    if (!sheldEl || !mesEl) return null;
-    const srcBlock = mesEl.querySelector('.mes_block');
-    if (!srcBlock) return null;
-
-    const textLen = (mesEl.querySelector('.mes_text')?.textContent || '').length;
-    const wantBack = Boolean(needBack && textLen < 5000);
-
-    if (pool && pool.source === mesEl && (!wantBack || pool.backText)) {
-      if (!pool.layer.isConnected) sheldEl.appendChild(pool.layer);
-      return pool;
-    }
-
-    destroyPool();
-
-    const frontBlock = srcBlock.cloneNode(true);
-    frontBlock.querySelectorAll('script, iframe, video, audio, object, embed, .mes_reasoning_details, .mes_reasoning_header, .mes_reasoning_content').forEach((n) => n.remove());
-    stripIds(frontBlock);
-    frontBlock.scrollLeft = 0;
-
-    const layer = doc.createElement('div');
-    layer.className = 'str-turn-layer';
-    layer.style.visibility = 'hidden';
-    layer.style.opacity = '0';
-
-    const mask = doc.createElement('div');
-    mask.className = 'str-curl-mask';
-
-    const leaf = doc.createElement('div');
-    leaf.className = 'str-turn-leaf';
-
-    const frontParts = buildChatClone(headerEl, footerEl, mesEl, frontBlock);
-    leaf.appendChild(frontParts.cloneChat);
-    mask.appendChild(leaf);
-    layer.appendChild(mask);
-
-    // Pre-build curl flap nodes once (kept in visibility:hidden so Blink never rebuilds render tree)
-    const flapOuter = doc.createElement('div');
-    flapOuter.className = 'str-curl-flap-outer';
-    flapOuter.style.visibility = 'hidden';
-    const flapInner = doc.createElement('div');
-    flapInner.className = 'str-curl-flap-inner';
-    const backPaper = doc.createElement('div');
-    backPaper.className = 'str-curl-back-paper';
-    const backContent = doc.createElement('div');
-    backContent.className = 'str-curl-back-content';
-    let backBlock = null;
-    let backText = null;
-    let backParts = null;
-    if (wantBack) {
-      backBlock = frontBlock.cloneNode(true);
-      backText = backBlock.querySelector('.mes_text');
-      backParts = buildChatClone(headerEl, footerEl, mesEl, backBlock);
-      backContent.appendChild(backParts.cloneChat);
-    }
-    const backSheen = doc.createElement('div');
-    backSheen.className = 'str-curl-back-sheen';
-    flapInner.append(backPaper, backContent, backSheen);
-    flapOuter.appendChild(flapInner);
-    layer.appendChild(flapOuter);
-
-    const fold = doc.createElement('div');
-    fold.className = 'str-curl-fold';
-    fold.style.visibility = 'hidden';
-    fold.innerHTML = '<div class="str-curl-back-shadow"></div><div class="str-curl-shadow"></div>';
-    layer.appendChild(fold);
-
-    sheldEl.appendChild(layer);
-
-    pool = {
-      source: mesEl,
-      layer,
-      mask,
-      leaf,
-      frontBlock,
-      frontText: frontBlock.querySelector('.mes_text'),
-      frontParts,
-      flapOuter,
-      flapInner,
-      backContent,
-      backSheen,
-      backBlock,
-      backText,
-      backParts,
-      fold,
-      backShadow: fold.children[0],
-      castShadow: fold.children[1],
-    };
-    return pool;
-  }
-
-  function syncPoolFrame(p, headerEl, footerEl, colW, exactScroll) {
-    const colStr = `${colW}px`;
-    const scrollShift = exactScroll > 0 ? `translate3d(${-Math.round(exactScroll)}px, 0, 0)` : '';
-
-    if (p.frontBlock.style.getPropertyValue('--str-vp-w') !== colStr) {
-      p.frontBlock.style.setProperty('--str-vp-w', colStr);
-    }
-    if (p.frontText) {
-      if (p.frontText.style.getPropertyValue('--str-col-w') !== colStr) {
-        p.frontText.style.setProperty('--str-col-w', colStr);
-      }
-      if (scrollShift) p.frontText.style.setProperty('transform', scrollShift, 'important');
-      else p.frontText.style.removeProperty('transform');
-    }
-
-    const headTxt = headerEl?.querySelector('#str-heading')?.textContent || '';
-    const fSpans = footerEl ? footerEl.querySelectorAll('span') : [];
-    const flTxt = fSpans[0]?.textContent || '';
-    const frTxt = fSpans[fSpans.length - 1]?.textContent || '';
-
-    if (p.frontParts.hHeading && p.frontParts.hHeading.textContent !== headTxt) p.frontParts.hHeading.textContent = headTxt;
-    if (p.frontParts.fLeft && p.frontParts.fLeft.textContent !== flTxt) p.frontParts.fLeft.textContent = flTxt;
-    if (p.frontParts.fRight && p.frontParts.fRight.textContent !== frTxt) p.frontParts.fRight.textContent = frTxt;
-
-    if (p.backBlock && p.backText) {
-      if (p.backBlock.style.getPropertyValue('--str-vp-w') !== colStr) {
-        p.backBlock.style.setProperty('--str-vp-w', colStr);
-      }
-      if (p.backText.style.getPropertyValue('--str-col-w') !== colStr) {
-        p.backText.style.setProperty('--str-col-w', colStr);
-      }
-      if (scrollShift) p.backText.style.setProperty('transform', scrollShift, 'important');
-      else p.backText.style.removeProperty('transform');
-      if (p.backParts?.fRight && p.backParts.fRight.textContent !== frTxt) p.backParts.fRight.textContent = frTxt;
-    }
-  }
-
-  function prewarm(sheldEl, headerEl, footerEl, mesEl, needBack) {
-    if (!sheldEl || !mesEl) return;
-    ensurePurePool(sheldEl, headerEl, footerEl, mesEl, needBack);
-  }
-
-  function resetPoolTransforms(p) {
-    if (!p) return;
-    p.layer.style.visibility = 'hidden';
-    p.layer.style.opacity = '0';
-    p.layer.classList.remove('is-under');
-    p.mask.style.transform = 'translate3d(0,0,0)';
-    p.leaf.style.transform = 'translate3d(0,0,0)';
-    p.leaf.classList.remove('is-cover-shadow');
-    p.flapOuter.style.visibility = 'hidden';
-    p.fold.style.visibility = 'hidden';
+    return cloneChat;
   }
 
   function resetChatTransform(chatEl) {
@@ -1914,7 +1801,7 @@ const pageAnimator = (() => {
     activeTurn = null;
     cur.cancel();
     cur.rollback = null;
-    resetPoolTransforms(cur.poolRef);
+    cur.layer?.remove();
     resetChatTransform(cur.chatEl);
     cur.onDone?.();
   }
@@ -1924,7 +1811,7 @@ const pageAnimator = (() => {
     const cur = activeTurn;
     activeTurn = null;
     cur.cancel();
-    resetPoolTransforms(cur.poolRef);
+    cur.layer?.remove();
     resetChatTransform(cur.chatEl);
     cur.rollback?.();
   }
@@ -1944,7 +1831,6 @@ const pageAnimator = (() => {
       beforeMes,
       beforeScrollLeft,
       beforeColW,
-      sameChapter,
       visualMode,
       applyTarget,
       rollback,
@@ -1960,264 +1846,141 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // Theme Mode: ultra-snappy 'slide' or 'fade'
+    // === Theme Mode: zero per-frame scrollLeft repaints! ===
     if (visualMode === 'theme') {
-      if (mode === 'fade') {
-        const doFade = () => {
-          applyTarget();
-          const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
-          if (!tEl) { onDone?.(); return; }
-          let rafId = 0;
-          const dur = 135;
-          let t0 = 0;
-          const cur = {
-            poolRef: null,
-            chatEl,
-            rollback: null,
-            onDone,
-            cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } tEl.style.removeProperty('opacity'); },
-          };
-          activeTurn = cur;
-          const step = (now) => {
-            if (!t0) t0 = now;
-            const t = Math.min(1, (now - t0) / dur);
-            tEl.style.opacity = String((0.25 + 0.75 * t).toFixed(3));
-            if (t < 1) rafId = host.requestAnimationFrame(step);
-            else {
-              tEl.style.removeProperty('opacity');
-              if (activeTurn === cur) activeTurn = null;
-              onDone?.();
-            }
-          };
-          rafId = host.requestAnimationFrame(step);
+      const runThemeTransition = () => {
+        applyTarget();
+        const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
+        if (!tEl) { onDone?.(); return; }
+        let timer = null;
+        const clean = () => {
+          if (timer) { host.clearTimeout(timer); timer = null; }
+          tEl.style.removeProperty('transition');
+          tEl.style.removeProperty('transform');
+          tEl.style.removeProperty('opacity');
         };
-        if (interactive) {
-          const cur = {
-            poolRef: null, chatEl, rollback: null, onDone,
-            cancel: () => {}, dragTo: () => {},
-            finish: (_f, commit) => {
-              if (activeTurn === cur) activeTurn = null;
-              if (commit) doFade();
-              else onDone?.();
-            },
-          };
-          activeTurn = cur;
-          return cur;
+        const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
+        activeTurn = cur;
+        if (mode === 'fade') {
+          tEl.style.opacity = '0.25';
+          void tEl.offsetWidth;
+          tEl.style.transition = 'opacity 120ms ease-out';
+          tEl.style.opacity = '1';
+        } else {
+          tEl.style.transform = `translate3d(${dir * 26}px, 0, 0)`;
+          void tEl.offsetWidth;
+          tEl.style.transition = 'transform 135ms cubic-bezier(0.22, 1, 0.36, 1)';
+          tEl.style.transform = 'translate3d(0, 0, 0)';
         }
-        doFade();
-        return null;
-      }
+        timer = host.setTimeout(() => {
+          clean();
+          if (activeTurn === cur) activeTurn = null;
+          onDone?.();
+        }, 145);
+      };
 
-      if (sameChapter && beforeColW > 0) {
-        const startX = beforeScrollLeft;
-        const targetX = Math.max(0, startX + dir * beforeColW);
-        let rafId = 0;
-        const easeOut = (t) => 1 - Math.pow(1 - t, 2.8);
-
-        if (interactive) {
-          const cur = {
-            poolRef: null,
-            chatEl,
-            rollback: null,
-            onDone,
-            cancel: () => { if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; } },
-            dragTo: (v) => {
-              const c = Math.max(0, Math.min(1, v));
-              chatEl.scrollLeft = Math.round(startX + dir * c * beforeColW);
-            },
-            finish: (_from, commit, velocity = 0) => {
-              const curX = chatEl.scrollLeft;
-              const endX = commit ? targetX : startX;
-              const span = endX - curX;
-              if (Math.abs(span) < 2) {
-                if (commit) applyTarget();
-                else chatEl.scrollLeft = startX;
-                if (activeTurn === cur) activeTurn = null;
-                onDone?.();
-                return;
-              }
-              const trim = 1 - Math.min(0.3, Math.max(0, velocity - 0.3) * 0.15);
-              const dur = Math.max(90, Math.round((95 + 115 * (Math.abs(span) / beforeColW)) * trim));
-              let t0 = 0;
-              const step = (now) => {
-                if (!t0) t0 = now;
-                const t = Math.min(1, (now - t0) / dur);
-                chatEl.scrollLeft = Math.round(curX + span * easeOut(t));
-                if (t < 1) rafId = host.requestAnimationFrame(step);
-                else {
-                  if (commit) applyTarget();
-                  else chatEl.scrollLeft = startX;
-                  if (activeTurn === cur) activeTurn = null;
-                  onDone?.();
-                }
-              };
-              rafId = host.requestAnimationFrame(step);
-            },
-          };
-          activeTurn = cur;
-          return cur;
-        }
-
-        // Tap flip in theme mode (same chapter): native C++ compositor smooth scroll (zero JS RAF overhead)
-        let doneTimer = null;
+      if (interactive) {
+        const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
         const cur = {
-          poolRef: null,
+          layer: null,
           chatEl,
           rollback: null,
           onDone,
-          cancel: () => { if (doneTimer) { host.clearTimeout(doneTimer); doneTimer = null; } },
-        };
-        activeTurn = cur;
-        try {
-          chatEl.scrollTo({ left: targetX, behavior: 'smooth' });
-        } catch {
-          chatEl.scrollLeft = targetX;
-        }
-        doneTimer = host.setTimeout(() => {
-          doneTimer = null;
-          applyTarget();
-          if (activeTurn === cur) activeTurn = null;
-          onDone?.();
-        }, 210);
-        return cur;
-      }
-
-      if (interactive) {
-        const cur = {
-          poolRef: null, chatEl, rollback: null, onDone,
-          cancel: () => {}, dragTo: () => {},
+          cancel: () => { if (tEl) { tEl.style.removeProperty('transform'); tEl.style.removeProperty('transition'); } },
+          dragTo: (v) => {
+            if (!tEl) return;
+            const c = Math.max(0, Math.min(1, v));
+            tEl.style.transform = `translate3d(${Math.round(-dir * c * 42)}px, 0, 0)`;
+          },
           finish: (_f, commit) => {
-            if (commit) applyTarget();
+            if (tEl) tEl.style.removeProperty('transform');
             if (activeTurn === cur) activeTurn = null;
-            onDone?.();
+            if (commit) runThemeTransition();
+            else onDone?.();
           },
         };
         activeTurn = cur;
         return cur;
       }
-      applyTarget();
-      onDone?.();
+
+      runThemeTransition();
       return null;
     }
 
-    // Pure Book Mode: fast-path for same-chapter 'slide' (direct GPU translate3d on .mes_text, ZERO snapshot layer!)
-    if (mode === 'slide' && sameChapter && beforeMes) {
-      const mt = beforeMes.querySelector('.mes_text');
-      const mb = beforeMes.querySelector('.mes_block');
-      const stepPx = beforeColW + COL_GAP;
-      if (mt && mb && stepPx > 40) {
-        let timer = null;
-        let rafId = 0;
-        const cleanupDirect = () => {
-          if (timer) { host.clearTimeout(timer); timer = null; }
-          if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; }
-          mt.style.removeProperty('transition');
-          mt.style.removeProperty('transform');
-          doc.body.classList.remove('str-turning');
-        };
-        doc.body.classList.add('str-turning');
-
-        if (interactive) {
-          const cur = {
-            poolRef: null,
-            chatEl,
-            rollback: null,
-            onDone,
-            cancel: cleanupDirect,
-            dragTo: (v) => {
-              const c = Math.max(0, Math.min(1, v));
-              mt.style.transform = `translate3d(${Math.round(-dir * c * stepPx)}px, 0, 0)`;
-            },
-            finish: (_from, commit) => {
-              mt.style.transition = 'transform 165ms cubic-bezier(0.22, 1, 0.36, 1)';
-              mt.style.transform = commit ? `translate3d(${-dir * stepPx}px, 0, 0)` : 'translate3d(0, 0, 0)';
-              timer = host.setTimeout(() => {
-                cleanupDirect();
-                if (commit) applyTarget();
-                if (activeTurn === cur) activeTurn = null;
-                onDone?.();
-              }, 170);
-            },
-          };
-          activeTurn = cur;
-          return cur;
-        }
-
-        // Tap slide: pure CSS GPU compositor transition
-        const cur = { poolRef: null, chatEl, rollback: null, onDone, cancel: cleanupDirect };
-        activeTurn = cur;
-        mt.style.transition = 'transform 175ms cubic-bezier(0.22, 1, 0.36, 1)';
-        mt.style.transform = `translate3d(${-dir * stepPx}px, 0, 0)`;
-        timer = host.setTimeout(() => {
-          cleanupDirect();
-          applyTarget();
-          if (activeTurn === cur) activeTurn = null;
-          onDone?.();
-        }, 180);
-        return cur;
-      }
-    }
-
-    // Pure Book Mode: Zero-clone pooled GPU turn (curl / cover / vertical / cross-chapter slide)
-    const p = ensurePurePool(sheldEl, headerEl, footerEl, beforeMes, mode === 'curl');
-    if (!p) {
-      applyTarget();
-      onDone?.();
-      return null;
-    }
-
-    syncPoolFrame(p, headerEl, footerEl, beforeColW, beforeScrollLeft);
-    applyTarget();
-
+    // === Pure Book Mode: minimal 1-layer GPU snapshot, removed immediately on finish ===
     const w = sheldEl.clientWidth || host.innerWidth || 375;
     const h = sheldEl.clientHeight || host.innerHeight || 720;
+
+    const layer = doc.createElement('div');
+    layer.className = 'str-turn-layer';
+    const leaf = doc.createElement('div');
+    leaf.className = 'str-turn-leaf';
+    leaf.appendChild(buildChatClone(headerEl, footerEl, beforeMes, beforeColW, beforeScrollLeft, 'front'));
+    layer.appendChild(leaf);
+    sheldEl.appendChild(layer);
+
+    applyTarget();
+    doc.body.classList.add('str-turning');
+
     const isVert = mode === 'vertical';
     const dist = isVert ? h : w;
     const mv = (px) => (isVert ? `translate3d(0,${Math.round(px)}px,0)` : `translate3d(${Math.round(px)}px,0,0)`);
 
-    doc.body.classList.add('str-turning');
-    p.layer.classList.remove('is-under');
-    p.leaf.classList.remove('is-cover-shadow');
-    p.mask.style.transform = 'translate3d(0,0,0)';
-    p.leaf.style.transform = 'translate3d(0,0,0)';
-    p.flapOuter.style.visibility = mode === 'curl' ? 'visible' : 'hidden';
-    p.fold.style.visibility = mode === 'curl' ? 'visible' : 'hidden';
-    p.layer.style.visibility = 'visible';
-    p.layer.style.opacity = '1';
-
     let paint;
     if (mode === 'curl') {
+      const mask = doc.createElement('div');
+      mask.className = 'str-curl-mask';
+      leaf.before(mask);
+      mask.appendChild(leaf);
+
+      const flapOuter = doc.createElement('div');
+      flapOuter.className = 'str-curl-flap-outer';
+      const flapInner = doc.createElement('div');
+      flapInner.className = 'str-curl-flap-inner';
+      const backPaper = doc.createElement('div');
+      backPaper.className = 'str-curl-back-paper';
+      const backSheen = doc.createElement('div');
+      backSheen.className = 'str-curl-back-sheen';
+      flapInner.append(backPaper, backSheen);
+      flapOuter.appendChild(flapInner);
+      layer.appendChild(flapOuter);
+
+      const fold = doc.createElement('div');
+      fold.className = 'str-curl-fold';
+      fold.innerHTML = '<div class="str-curl-back-shadow"></div><div class="str-curl-shadow"></div>';
+      layer.appendChild(fold);
+      const [backShadow, castShadow] = fold.children;
+
       paint = (val) => {
         const c = Math.max(0, Math.min(1, val));
         const x = Math.round(w * (dir > 0 ? 1 - c : c));
         const shift = dir > 0 ? x - w : x;
-        p.mask.style.transform = `translate3d(${shift}px, 0, 0)`;
-        p.leaf.style.transform = `translate3d(${-shift}px, 0, 0)`;
+        mask.style.transform = `translate3d(${shift}px, 0, 0)`;
+        leaf.style.transform = `translate3d(${-shift}px, 0, 0)`;
         const flapW = Math.min(x, w - x);
         const activeFold = c > 0.004 && c < 0.996 && flapW >= 2;
-        p.flapOuter.style.visibility = activeFold ? 'visible' : 'hidden';
-        p.fold.style.visibility = activeFold ? 'visible' : 'hidden';
+        flapOuter.style.visibility = activeFold ? 'visible' : 'hidden';
+        fold.style.visibility = activeFold ? 'visible' : 'hidden';
         if (activeFold) {
-          p.flapOuter.style.transform = `translate3d(${x - w}px, 0, 0)`;
-          p.flapInner.style.transform = `translate3d(${w - flapW}px, 0, 0)`;
-          p.backContent.style.transform = `translate3d(${x + flapW}px, 0, 0) scaleX(-1)`;
-          p.backSheen.style.transform = `scaleX(${(flapW / 100).toFixed(4)})`;
-          p.fold.style.transform = `translate3d(${x}px, 0, 0)`;
-          p.backShadow.style.transform = `translate3d(${-flapW}px, 0, 0)`;
+          flapOuter.style.transform = `translate3d(${x - w}px, 0, 0)`;
+          flapInner.style.transform = `translate3d(${w - flapW}px, 0, 0)`;
+          backSheen.style.transform = `scaleX(${(flapW / 100).toFixed(4)})`;
+          fold.style.transform = `translate3d(${x}px, 0, 0)`;
+          backShadow.style.transform = `translate3d(${-flapW}px, 0, 0)`;
           const edgeFade = Math.min(1, c * 8, (1 - c) * 6);
           const arch = Math.sin(Math.PI * c);
-          p.backShadow.style.opacity = (x - flapW) > 2 ? (edgeFade * (0.35 + 0.65 * arch)).toFixed(3) : '0';
-          p.castShadow.style.opacity = (edgeFade * (0.45 + 0.55 * arch)).toFixed(3);
+          backShadow.style.opacity = (x - flapW) > 2 ? (edgeFade * (0.35 + 0.65 * arch)).toFixed(3) : '0';
+          castShadow.style.opacity = (edgeFade * (0.45 + 0.55 * arch)).toFixed(3);
         }
       };
     } else if (mode === 'cover') {
       if (dir > 0) {
-        p.leaf.classList.add('is-cover-shadow');
+        leaf.classList.add('is-cover-shadow');
         paint = (val) => {
-          p.leaf.style.transform = mv(-Math.max(0, Math.min(1, val)) * dist);
+          leaf.style.transform = mv(-Math.max(0, Math.min(1, val)) * dist);
         };
       } else {
-        p.layer.classList.add('is-under');
+        layer.classList.add('is-under');
         chatEl.style.setProperty('z-index', '5', 'important');
         chatEl.style.setProperty('box-shadow', '6px 0 22px rgba(0,0,0,0.16)', 'important');
         paint = (val) => {
@@ -2225,21 +1988,20 @@ const pageAnimator = (() => {
         };
       }
     } else {
-      p.layer.classList.add('is-under');
+      layer.classList.add('is-under');
       chatEl.style.setProperty('z-index', '5', 'important');
       paint = (val) => {
         const shift = Math.round(dir * Math.max(0, Math.min(1, val)) * dist);
-        p.leaf.style.transform = mv(-shift);
+        leaf.style.transform = mv(-shift);
         chatEl.style.setProperty('transform', mv(dir * dist - shift), 'important');
       };
     }
 
     let rafId = 0;
-    const easeSoft = (t) => 1 - Math.pow(1 - t, 2.6);
-    const easeTap = (t) => 0.4 * (0.5 - 0.5 * Math.cos(Math.PI * t)) + 0.6 * (1 - Math.pow(1 - t, 2.6));
+    const easeSoft = (t) => 1 - Math.pow(1 - t, 2.5);
 
     const cur = {
-      poolRef: p,
+      layer,
       chatEl,
       rollback,
       onDone,
@@ -2250,8 +2012,8 @@ const pageAnimator = (() => {
 
     const cleanup = () => {
       cur.cancel();
-      resetPoolTransforms(p);
       resetChatTransform(chatEl);
+      layer.remove();
       if (activeTurn === cur) activeTurn = null;
       onDone?.();
     };
@@ -2270,9 +2032,9 @@ const pageAnimator = (() => {
           cleanup();
           return;
         }
-        const trim = 1 - Math.min(0.28, Math.max(0, velocity - 0.3) * 0.15);
-        const minDur = mode === 'curl' ? 140 : 105;
-        const rawDur = mode === 'curl' ? (135 + 150 * Math.abs(span)) : (105 + 120 * Math.abs(span));
+        const trim = 1 - Math.min(0.28, Math.max(0, velocity - 0.3) * 0.14);
+        const minDur = mode === 'curl' ? 140 : 110;
+        const rawDur = mode === 'curl' ? (140 + 160 * Math.abs(span)) : (110 + 130 * Math.abs(span));
         const dur = Math.max(minDur, Math.round(rawDur * trim));
         let t0 = 0;
         const step = (now) => {
@@ -2289,12 +2051,12 @@ const pageAnimator = (() => {
         rafId = host.requestAnimationFrame(step);
       };
     } else {
-      const dur = mode === 'curl' ? 230 : 175;
+      const dur = mode === 'curl' ? 240 : 185;
       let t0 = 0;
       const step = (now) => {
         if (!t0) t0 = now;
         const t = Math.min(1, (now - t0) / dur);
-        paint(easeTap(t));
+        paint(easeSoft(t));
         if (t < 1) rafId = host.requestAnimationFrame(step);
         else {
           cur.rollback = null;
@@ -2309,7 +2071,7 @@ const pageAnimator = (() => {
 
   addCleanup(() => {
     cancel();
-    destroyPool();
+    invalidateCache();
   });
 
   return { start, finishImmediate, cancel, isTurning, invalidateCache, prewarm };
@@ -2623,7 +2385,7 @@ const readerEngine = (() => {
     body.classList.toggle('str-scroll-mode', isEnabled && getActiveFlipMode() === 'scroll');
     body.classList.toggle('str-show-badge', isEnabled && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-theme-typo', isEnabled && !pure && Boolean(prefs.themeCustomTypo));
-    body.classList.toggle('str-theme-pad-x', isEnabled && !pure && Number(prefs.themePadX) > 0);
+    body.classList.toggle('str-theme-pad-x', isEnabled && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', isEnabled && pure && !prefs.pureShowHeader);
     body.classList.toggle('str-hide-footer', isEnabled && pure && !prefs.pureShowFooter);
     body.classList.toggle('str-tc-compact', isEnabled && prefs.toolCallMode === 'compact');
@@ -2654,7 +2416,8 @@ const readerEngine = (() => {
     s.setProperty('--str-t-align', prefs.themeAlign);
     s.setProperty('--str-t-pad-top', `${prefs.themePadTop}px`);
     s.setProperty('--str-t-pad-bot', `${prefs.themePadBottom}px`);
-    s.setProperty('--str-t-pad-x', `${prefs.themePadX}px`);
+    s.setProperty('--str-t-pad-l', `${prefs.themePadLeft}px`);
+    s.setProperty('--str-t-pad-r', `${prefs.themePadRight}px`);
 
     const wp = prefs.pureBgEnabled && prefs.pureBgId ? wallpaperDB.getById(prefs.pureBgId) : null;
     if (wp && wp.url) s.setProperty('--str-bg-img', `url("${wp.url}")`);
@@ -3350,8 +3113,8 @@ const readerEngine = (() => {
       const ry = py / rect.height;
 
       if (isFullscreenShell()) {
-        if (py <= 52) { setTopBar(true); return; }
-        if (py >= rect.height - 68) { setBotBar(true); return; }
+        if (py <= 72) { setTopBar(true); return; }
+        if (py >= rect.height - 110) { setBotBar(true); return; }
       }
 
       const curFlip = getActiveFlipMode();
@@ -3575,7 +3338,7 @@ const readerEngine = (() => {
       '--str-top-ink', '--str-bot-ink', '--str-font-size', '--str-line-height', '--str-para-gap',
       '--str-text-indent', '--str-text-align', '--str-pad-x', '--str-pad-y', '--str-bg-img',
       '--str-t-font-size', '--str-t-line-height', '--str-t-para-gap', '--str-t-indent',
-      '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot', '--str-t-pad-x',
+      '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot', '--str-t-pad-l', '--str-t-pad-r',
     ].forEach((k) => doc.body.style.removeProperty(k));
     ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   });
@@ -3589,6 +3352,8 @@ const readerEngine = (() => {
     jumpToMessage,
     focusMark,
     goEdge,
+    setBotBar,
+    setTopBar,
     getStatus,
     getActiveMessage,
     onChange,
@@ -4490,6 +4255,7 @@ const readerPanel = (() => {
           <span class="str-title">翻页阅读</span>
           <div class="str-head-right">
             <button type="button" class="str-pill-toggle" data-act="toggle-enabled"></button>
+            <button type="button" class="str-icon-btn" data-act="open-input" title="输入框" style="display:none;"><i class="fa-solid fa-keyboard"></i></button>
             <button type="button" class="str-icon-btn" data-act="open-catalog" title="章节目录" style="display:none;"><i class="fa-solid fa-list"></i></button>
             <button type="button" class="str-icon-btn" data-act="reload" title="检查更新"><i class="fa-solid fa-rotate"></i></button>
             <button type="button" class="str-icon-btn" data-act="close" title="关闭"><i class="fa-solid fa-xmark"></i></button>
@@ -4543,7 +4309,8 @@ const readerPanel = (() => {
             <div class="str-card">
               <div class="str-row"><span>顶部留白</span><div class="str-stepper"><button type="button" data-step="themePadTop" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadTop"></span><button type="button" data-step="themePadTop" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
               <div class="str-row"><span>底部留白</span><div class="str-stepper"><button type="button" data-step="themePadBottom" data-d="-4"><i class="fa-solid fa-minus"></i></button><span data-val="themePadBottom"></span><button type="button" data-step="themePadBottom" data-d="4"><i class="fa-solid fa-plus"></i></button></div></div>
-              <div class="str-row"><span>左右留白</span><div class="str-stepper"><button type="button" data-step="themePadX" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadX"></span><button type="button" data-step="themePadX" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>左边距</span><div class="str-stepper"><button type="button" data-step="themePadLeft" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadLeft"></span><button type="button" data-step="themePadLeft" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
+              <div class="str-row"><span>右边距</span><div class="str-stepper"><button type="button" data-step="themePadRight" data-d="-2"><i class="fa-solid fa-minus"></i></button><span data-val="themePadRight"></span><button type="button" data-step="themePadRight" data-d="2"><i class="fa-solid fa-plus"></i></button></div></div>
             </div>
             <div class="str-card">
               <label class="str-row"><span>覆盖排版</span><input type="checkbox" class="str-switch" data-bool="themeCustomTypo"></label>
@@ -4698,6 +4465,10 @@ const readerPanel = (() => {
     const isPure = prefs.visualMode === 'pure';
     root.setAttribute('data-str-ui-skin', isPure ? 'pure' : 'theme');
 
+    const inputBtn = root.querySelector('[data-act="open-input"]');
+    if (inputBtn) {
+      inputBtn.style.display = (prefs.enabled && (isPure || prefs.themeFullscreen)) ? '' : 'none';
+    }
     const catBtn = root.querySelector('[data-act="open-catalog"]');
     if (catBtn) {
       catBtn.style.display = typeof host.STCatalog?.open === 'function' ? '' : 'none';
@@ -4795,7 +4566,8 @@ const readerPanel = (() => {
       themeParaGap: `${Number(prefs.themeParaGap).toFixed(1)}em`,
       themePadTop: `${prefs.themePadTop}px`,
       themePadBottom: `${prefs.themePadBottom}px`,
-      themePadX: `${prefs.themePadX}px`,
+      themePadLeft: `${prefs.themePadLeft}px`,
+      themePadRight: `${prefs.themePadRight}px`,
     };
     root.querySelectorAll('[data-val]').forEach((el) => {
       el.textContent = valMap[el.dataset.val] || '';
@@ -4902,6 +4674,9 @@ const readerPanel = (() => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
+      } else if (act === 'open-input') {
+        close();
+        readerEngine.setBotBar(true);
       } else if (act === 'open-catalog') {
         close();
         try { host.STCatalog?.open?.(); } catch {}
@@ -4919,7 +4694,8 @@ const readerPanel = (() => {
           themeAlign: DEFAULT_PREFS.themeAlign,
           themePadTop: DEFAULT_PREFS.themePadTop,
           themePadBottom: DEFAULT_PREFS.themePadBottom,
-          themePadX: DEFAULT_PREFS.themePadX,
+          themePadLeft: DEFAULT_PREFS.themePadLeft,
+          themePadRight: DEFAULT_PREFS.themePadRight,
         });
         notify('success', '已恢复默认排版');
       } else if (act === 'reset-pure') {

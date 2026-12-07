@@ -98,7 +98,8 @@ const DEFAULT_PREFS = {
   themeAlign: 'left',
   themePadTop: 44,
   themePadBottom: 16,
-  themePadX: 0,
+  themePadLeft: 0,
+  themePadRight: 0,
   // Pure Book Mode independent settings
   pureFlipMode: 'curl',
   pureSwipeEnabled: true,
