@@ -89,25 +89,37 @@ const store = (() => {
   }
 
   let posSaveTimer = null;
-  function persistPositions() {
-    if (posSaveTimer) host.clearTimeout(posSaveTimer);
-    posSaveTimer = host.setTimeout(() => {
-      posSaveTimer = null;
-      const entries = Object.entries(positions);
-      if (entries.length > MAX_SAVED_CHATS) {
-        entries.sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
-        positions = Object.fromEntries(entries.slice(0, MAX_SAVED_CHATS));
-      }
-      idbSet(KEY_POSITIONS, positions).catch(() => {});
-      try { host.localStorage?.setItem(LS_POS_KEY, JSON.stringify(positions)); } catch {}
-    }, 300);
+  function prunePositions() {
+    const entries = Object.entries(positions);
+    if (entries.length > MAX_SAVED_CHATS) {
+      entries.sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
+      positions = Object.fromEntries(entries.slice(0, MAX_SAVED_CHATS));
+    }
   }
 
-  addCleanup(() => {
+  function flushPositions(writeIdb = true) {
     if (posSaveTimer) {
       host.clearTimeout(posSaveTimer);
       posSaveTimer = null;
     }
+    prunePositions();
+    try { host.localStorage?.setItem(LS_POS_KEY, JSON.stringify(positions)); } catch {}
+    if (writeIdb) idbSet(KEY_POSITIONS, positions).catch(() => {});
+  }
+
+  function persistPositions() {
+    // Sync localStorage immediately so rapid chat-switch/refresh never loses the latest chapter
+    prunePositions();
+    try { host.localStorage?.setItem(LS_POS_KEY, JSON.stringify(positions)); } catch {}
+    if (posSaveTimer) host.clearTimeout(posSaveTimer);
+    posSaveTimer = host.setTimeout(() => {
+      posSaveTimer = null;
+      idbSet(KEY_POSITIONS, positions).catch(() => {});
+    }, 300);
+  }
+
+  addCleanup(() => {
+    if (posSaveTimer) flushPositions(true);
   });
 
   async function hydrateFromIDB() {
@@ -125,7 +137,15 @@ const store = (() => {
       }
     }
     if (savedPos && typeof savedPos === 'object') {
-      positions = Object.assign({}, savedPos, positions);
+      const merged = Object.assign({}, positions);
+      for (const [k, v] of Object.entries(savedPos)) {
+        if (!v || typeof v !== 'object') continue;
+        const cur = merged[k];
+        if (!cur || (Number(v.updatedAt) || 0) > (Number(cur.updatedAt) || 0)) {
+          merged[k] = v;
+        }
+      }
+      positions = merged;
     }
     if (changed) emit(PERSIST_KEYS);
   }

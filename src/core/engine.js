@@ -6,6 +6,7 @@ const readerEngine = (() => {
   let chatEl = null;
   let sheldEl = null;
   let activeMes = null;
+  let lastActiveMesId = null;
   let page = 0;
   let totalPages = 1;
   let colW = 300;
@@ -211,6 +212,7 @@ const readerEngine = (() => {
       chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
     }
     activeMes = null;
+    lastActiveMesId = null;
   }
 
   function suspendToWelcome() {
@@ -406,9 +408,18 @@ const readerEngine = (() => {
     });
   }
 
+  function cancelRestoreGuard() {
+    isRestoring = false;
+    if (restoreSettleTimer) {
+      host.clearTimeout(restoreSettleTimer);
+      restoreSettleTimer = null;
+    }
+  }
+
   function selectMessage(mesEl, goLast = false, initialPage = null) {
     if (!mesEl) {
       activeMes = null;
+      lastActiveMesId = null;
       updateIndicators();
       return;
     }
@@ -419,6 +430,7 @@ const readerEngine = (() => {
       pageAnimator.invalidateCache();
     }
     activeMes = mesEl;
+    lastActiveMesId = activeMes.getAttribute('mesid');
     activeMes.classList.toggle('str-is-toolcall', isToolCallMessage(activeMes));
     if (Number.isFinite(initialPage) && initialPage >= 0) {
       page = Math.floor(initialPage);
@@ -533,6 +545,7 @@ const readerEngine = (() => {
         const newest = list[list.length - 1];
         const newestId = Number(newest?.getAttribute('mesid'));
         if (newest && Number.isFinite(newestId) && newestId > pendingFollowAfterId) {
+          cancelRestoreGuard();
           pageAnimator.cancel();
           selectMessage(newest, false);
           if (newest.getAttribute('is_user') === 'true') {
@@ -548,9 +561,20 @@ const readerEngine = (() => {
     }
 
     const curKey = getChatKey();
-    if (curKey !== lastChatKey || !activeMes || !list.includes(activeMes)) {
+    if (curKey !== lastChatKey) {
       pageAnimator.cancel();
       restoreOrPickInitialMessage();
+    } else if (!activeMes || !list.includes(activeMes)) {
+      pageAnimator.cancel();
+      // Same chat DOM re-rendered (e.g. message edit/redraw): stay on the same mesId instead of jumping back!
+      const sameMes = lastActiveMesId != null
+        ? list.find((m) => m.getAttribute('mesid') === String(lastActiveMesId))
+        : null;
+      if (sameMes) {
+        selectMessage(sameMes, false, page);
+      } else {
+        restoreOrPickInitialMessage();
+      }
     } else {
       activeMes.setAttribute('data-str-active', '1');
       layout();
@@ -575,10 +599,7 @@ const readerEngine = (() => {
 
   function turn(dir, interactive = false, initialGrabY = 0.5) {
     if (!isReadingActive() || !chatEl) return null;
-    if (isRestoring) {
-      isRestoring = false;
-      if (restoreSettleTimer) { host.clearTimeout(restoreSettleTimer); restoreSettleTimer = null; }
-    }
+    cancelRestoreGuard();
     if (pageAnimator.isTurning()) pageAnimator.finishImmediate();
     if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) {
       fullscreenShell.closeBars();
@@ -686,6 +707,7 @@ const readerEngine = (() => {
     if (!isReadingActive() || !chatEl) return false;
     const target = chatEl.querySelector(`:scope > .mes[mesid="${CSS.escape(String(mesId))}"]`);
     if (!target) return false;
+    cancelRestoreGuard();
     pageAnimator.cancel();
     fullscreenShell.closeBars();
     selectMessage(target, false);
@@ -703,6 +725,7 @@ const readerEngine = (() => {
 
   function focusMark(mesEl, markEl) {
     if (!isReadingActive() || !mesEl || !markEl) return false;
+    cancelRestoreGuard();
     pageAnimator.cancel();
     if (activeMes !== mesEl) selectMessage(mesEl, false);
     if (getActiveFlipMode() === 'scroll') {
@@ -725,6 +748,7 @@ const readerEngine = (() => {
 
   function goEdge(edge, scope = 'message') {
     if (!isReadingActive()) return false;
+    cancelRestoreGuard();
     pageAnimator.cancel();
     if (scope === 'chat') {
       const list = getNavigableMessages();
@@ -815,6 +839,8 @@ const readerEngine = (() => {
         pageAnimator.cancel();
         fullscreenShell.closeBars();
         activeMes = null;
+        lastActiveMesId = null;
+        lastChatKey = null;
         page = 0;
         if (isEnabled) {
           if (!hasChatMessages()) suspendToWelcome();
@@ -822,8 +848,10 @@ const readerEngine = (() => {
             if (!lifecycle.disposed && isEnabled) {
               if (hasChatMessages()) {
                 if (!doc.body.classList.contains('str-reading')) applyAppearance();
-                restoreOrPickInitialMessage();
-                antilag.scheduleSweep(600);
+                if (lastChatKey !== getChatKey() || !activeMes || !activeMes.isConnected) {
+                  restoreOrPickInitialMessage();
+                  antilag.scheduleSweep(600);
+                }
               } else {
                 suspendToWelcome();
               }
@@ -844,6 +872,7 @@ const readerEngine = (() => {
           const list = getNavigableMessages();
           const latest = list[list.length - 1];
           if (latest && latest !== activeMes) {
+            cancelRestoreGuard();
             pageAnimator.cancel();
             selectMessage(latest, false);
             return;
