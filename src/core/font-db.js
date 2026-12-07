@@ -1,58 +1,24 @@
 // On-demand Font Manager (Builtin ZeoSeven fonts + IndexedDB local fonts + Custom URL/@font-face)
 
 const fontManager = (() => {
-  let dbPromise = null;
+  const fontStore = createIDBStore(FONT_DB_NAME, FONT_DB_STORE, 'id');
   let applySeq = 0;
   let lastAppliedSig = null;
   const activeBlobUrls = new Map();
 
-  function openDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      try {
-        const idb = host.indexedDB || window.indexedDB;
-        if (!idb) return reject(new Error('IndexedDB unavailable'));
-        const req = idb.open(FONT_DB_NAME, 1);
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(FONT_DB_STORE)) {
-            req.result.createObjectStore(FONT_DB_STORE, { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      } catch (e) {
-        reject(e);
-      }
-    });
-    return dbPromise;
-  }
-
   async function saveLocalFont(id, arrayBuffer, mime = 'font/ttf') {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(FONT_DB_STORE, 'readwrite');
-      tx.objectStore(FONT_DB_STORE).put({ id, data: arrayBuffer, mime, updatedAt: Date.now() });
-      tx.oncomplete = () => {
-        if (activeBlobUrls.has(id)) {
-          try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
-          activeBlobUrls.delete(id);
-        }
-        resolve(true);
-      };
-      tx.onerror = () => reject(tx.error);
-    });
+    await fontStore.put({ id, data: arrayBuffer, mime, updatedAt: Date.now() });
+    if (activeBlobUrls.has(id)) {
+      try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
+      activeBlobUrls.delete(id);
+    }
+    return true;
   }
 
   async function getLocalFontBlobUrl(id) {
     if (activeBlobUrls.has(id)) return activeBlobUrls.get(id);
     try {
-      const db = await openDB();
-      const record = await new Promise((resolve, reject) => {
-        const tx = db.transaction(FONT_DB_STORE, 'readonly');
-        const req = tx.objectStore(FONT_DB_STORE).get(id);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-      });
+      const record = await fontStore.get(id);
       if (!record || !record.data) return null;
       const blob = record.data instanceof Blob
         ? record.data
@@ -70,15 +36,7 @@ const fontManager = (() => {
       try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
       activeBlobUrls.delete(id);
     }
-    try {
-      const db = await openDB();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(FONT_DB_STORE, 'readwrite');
-        tx.objectStore(FONT_DB_STORE).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } catch {}
+    try { await fontStore.del(id); } catch {}
   }
 
   function parseFontSnippet(raw) {

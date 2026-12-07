@@ -1,50 +1,12 @@
 // IndexedDB local wallpaper storage for Pure Book Mode (max 6 wallpapers, smart compression)
 
 const wallpaperDB = (() => {
-  let dbPromise = null;
+  const assetStore = createIDBStore(ASSET_DB_NAME, ASSET_DB_STORE);
   let list = [];
   const activeUrls = new Set();
 
-  function openDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      try {
-        const idb = host.indexedDB || window.indexedDB;
-        if (!idb) return reject(new Error('IndexedDB unavailable'));
-        const req = idb.open(ASSET_DB_NAME, 1);
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(ASSET_DB_STORE)) {
-            req.result.createObjectStore(ASSET_DB_STORE);
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      } catch (e) {
-        reject(e);
-      }
-    });
-    return dbPromise;
-  }
-
-  async function dbGet(key) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(ASSET_DB_STORE, 'readonly');
-      const req = tx.objectStore(ASSET_DB_STORE).get(key);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function dbPut(key, val) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(ASSET_DB_STORE, 'readwrite');
-      tx.objectStore(ASSET_DB_STORE).put(val, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
+  const dbGet = (key) => assetStore.get(key);
+  const dbPut = (key, val) => assetStore.put(val, key);
 
   function extractPalette(img) {
     try {

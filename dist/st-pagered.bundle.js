@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 81d35aec | 2026-12-07T09:38:11.057Z
+// ST-PageRed Bundle | build ceec2634 | 2026-12-07T09:42:15.848Z
 (function () {
   'use strict';
-  const BUILD_HASH = '81d35aec';
+  const BUILD_HASH = 'ceec2634';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -328,32 +328,20 @@ function getChatKey() {
   return 'default';
 }
 
-// === src/store.js ===
-// Persistent preferences & per-chat reading positions (IndexedDB primary + localStorage sync)
-
-const store = (() => {
+function createIDBStore(dbName, storeName, keyPath = null) {
   let dbPromise = null;
-  let state = Object.assign({}, DEFAULT_PREFS);
-  let positions = {};
-  let hasLocalMutation = false;
-  const listeners = new Set();
 
-  function clampNum(val, min, max, fallback) {
-    if (val === null || val === undefined || val === '') return fallback;
-    const n = Number(val);
-    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
-  }
-
-  function openKV() {
+  function open() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
       try {
         const idb = host.indexedDB || window.indexedDB;
-        if (!idb) return reject(new Error('No IDB'));
-        const req = idb.open(IDB_NAME, 1);
+        if (!idb) return reject(new Error('IndexedDB unavailable'));
+        const req = idb.open(dbName, 1);
         req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-            req.result.createObjectStore(IDB_STORE);
+          if (!req.result.objectStoreNames.contains(storeName)) {
+            if (keyPath) req.result.createObjectStore(storeName, { keyPath });
+            else req.result.createObjectStore(storeName);
           }
         };
         req.onsuccess = () => resolve(req.result);
@@ -365,30 +353,63 @@ const store = (() => {
     return dbPromise;
   }
 
+  async function get(key) {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function put(val, key) {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const os = tx.objectStore(storeName);
+      if (keyPath) os.put(val);
+      else os.put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function del(key) {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  return { get, put, del };
+}
+
+// === src/store.js ===
+// Persistent preferences & per-chat reading positions (IndexedDB primary + localStorage sync)
+
+const store = (() => {
+  const kv = createIDBStore(IDB_NAME, IDB_STORE);
+  let state = Object.assign({}, DEFAULT_PREFS);
+  let positions = {};
+  let hasLocalMutation = false;
+  const listeners = new Set();
+
+  function clampNum(val, min, max, fallback) {
+    if (val === null || val === undefined || val === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  }
+
   async function idbGet(key) {
-    try {
-      const db = await openKV();
-      return await new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(req.result ?? null);
-        req.onerror = () => reject(req.error);
-      });
-    } catch {
-      return null;
-    }
+    try { return await kv.get(key); } catch { return null; }
   }
 
   async function idbSet(key, val) {
-    try {
-      const db = await openKV();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(val, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } catch {}
+    try { await kv.put(val, key); } catch {}
   }
 
   function sanitizePrefs(raw) {
@@ -600,50 +621,12 @@ const store = (() => {
 // IndexedDB local wallpaper storage for Pure Book Mode (max 6 wallpapers, smart compression)
 
 const wallpaperDB = (() => {
-  let dbPromise = null;
+  const assetStore = createIDBStore(ASSET_DB_NAME, ASSET_DB_STORE);
   let list = [];
   const activeUrls = new Set();
 
-  function openDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      try {
-        const idb = host.indexedDB || window.indexedDB;
-        if (!idb) return reject(new Error('IndexedDB unavailable'));
-        const req = idb.open(ASSET_DB_NAME, 1);
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(ASSET_DB_STORE)) {
-            req.result.createObjectStore(ASSET_DB_STORE);
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      } catch (e) {
-        reject(e);
-      }
-    });
-    return dbPromise;
-  }
-
-  async function dbGet(key) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(ASSET_DB_STORE, 'readonly');
-      const req = tx.objectStore(ASSET_DB_STORE).get(key);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function dbPut(key, val) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(ASSET_DB_STORE, 'readwrite');
-      tx.objectStore(ASSET_DB_STORE).put(val, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
+  const dbGet = (key) => assetStore.get(key);
+  const dbPut = (key, val) => assetStore.put(val, key);
 
   function extractPalette(img) {
     try {
@@ -804,58 +787,24 @@ const wallpaperDB = (() => {
 // On-demand Font Manager (Builtin ZeoSeven fonts + IndexedDB local fonts + Custom URL/@font-face)
 
 const fontManager = (() => {
-  let dbPromise = null;
+  const fontStore = createIDBStore(FONT_DB_NAME, FONT_DB_STORE, 'id');
   let applySeq = 0;
   let lastAppliedSig = null;
   const activeBlobUrls = new Map();
 
-  function openDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      try {
-        const idb = host.indexedDB || window.indexedDB;
-        if (!idb) return reject(new Error('IndexedDB unavailable'));
-        const req = idb.open(FONT_DB_NAME, 1);
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(FONT_DB_STORE)) {
-            req.result.createObjectStore(FONT_DB_STORE, { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      } catch (e) {
-        reject(e);
-      }
-    });
-    return dbPromise;
-  }
-
   async function saveLocalFont(id, arrayBuffer, mime = 'font/ttf') {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(FONT_DB_STORE, 'readwrite');
-      tx.objectStore(FONT_DB_STORE).put({ id, data: arrayBuffer, mime, updatedAt: Date.now() });
-      tx.oncomplete = () => {
-        if (activeBlobUrls.has(id)) {
-          try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
-          activeBlobUrls.delete(id);
-        }
-        resolve(true);
-      };
-      tx.onerror = () => reject(tx.error);
-    });
+    await fontStore.put({ id, data: arrayBuffer, mime, updatedAt: Date.now() });
+    if (activeBlobUrls.has(id)) {
+      try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
+      activeBlobUrls.delete(id);
+    }
+    return true;
   }
 
   async function getLocalFontBlobUrl(id) {
     if (activeBlobUrls.has(id)) return activeBlobUrls.get(id);
     try {
-      const db = await openDB();
-      const record = await new Promise((resolve, reject) => {
-        const tx = db.transaction(FONT_DB_STORE, 'readonly');
-        const req = tx.objectStore(FONT_DB_STORE).get(id);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-      });
+      const record = await fontStore.get(id);
       if (!record || !record.data) return null;
       const blob = record.data instanceof Blob
         ? record.data
@@ -873,15 +822,7 @@ const fontManager = (() => {
       try { host.URL.revokeObjectURL(activeBlobUrls.get(id)); } catch {}
       activeBlobUrls.delete(id);
     }
-    try {
-      const db = await openDB();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(FONT_DB_STORE, 'readwrite');
-        tx.objectStore(FONT_DB_STORE).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } catch {}
+    try { await fontStore.del(id); } catch {}
   }
 
   function parseFontSnippet(raw) {
@@ -1513,7 +1454,6 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="line
   border: 0 !important;
   background: transparent !important;
   opacity: 0.78 !important;
-  position: fixed !important;
 }
 body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="line"]::before {
   content: "" !important;
@@ -1578,17 +1518,17 @@ body.str-reading.str-fullscreen-shell #sheld {
   height: 100dvh !important;
   max-height: none !important;
   margin: 0 !important;
-  padding: 0 !important;
   border: 0 !important;
   transform: none !important;
   clip-path: none !important;
   overflow: hidden !important;
   z-index: 40 !important;
-  display: block !important;
   box-sizing: border-box !important;
 }
 
 body.str-reading.str-mode-pure #sheld {
+  display: block !important;
+  padding: 0 !important;
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
 }
 
@@ -2678,9 +2618,9 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // === Theme Mode: TwT-grade native scrollLeft rAF slide + WAAPI #chat fade (NEVER transform giant .mes_text!) ===
+    // === Theme Mode: native scrollLeft rAF slide + WAAPI #chat fade (NEVER transform giant .mes_text!) ===
     if (visualMode === 'theme') {
-      const runFade = () => {
+      const runChatWaapi = (keyframes, options) => {
         applyTarget();
         if (typeof chatEl.animate !== 'function') {
           onDone?.();
@@ -2695,7 +2635,7 @@ const pageAnimator = (() => {
         activeTurn = cur;
         doc.body.classList.add('str-turning');
         try {
-          anim = chatEl.animate([{ opacity: 0.28 }, { opacity: 1 }], { duration: 185, easing: 'ease-out' });
+          anim = chatEl.animate(keyframes, options);
           anim.onfinish = () => {
             anim = null;
             doc.body.classList.remove('str-turning');
@@ -2713,44 +2653,17 @@ const pageAnimator = (() => {
         }
       };
 
-      const runCrossChapterSlide = () => {
-        applyTarget();
-        if (typeof chatEl.animate !== 'function') {
-          onDone?.();
-          return;
-        }
-        let anim = null;
-        const clean = () => {
-          doc.body.classList.remove('str-turning');
-          if (anim) { try { anim.cancel(); } catch {} anim = null; }
-        };
-        const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
-        activeTurn = cur;
-        doc.body.classList.add('str-turning');
-        try {
-          anim = chatEl.animate(
-            [
-              { transform: `translate3d(${dir * 28}px, 0, 0)`, opacity: 0.72 },
-              { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-            ],
-            { duration: 185, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-          );
-          anim.onfinish = () => {
-            anim = null;
-            doc.body.classList.remove('str-turning');
-            if (activeTurn === cur) activeTurn = null;
-            onDone?.();
-          };
-          anim.oncancel = () => {
-            anim = null;
-            doc.body.classList.remove('str-turning');
-          };
-        } catch {
-          clean();
-          if (activeTurn === cur) activeTurn = null;
-          onDone?.();
-        }
-      };
+      const runFade = () => runChatWaapi(
+        [{ opacity: 0.28 }, { opacity: 1 }],
+        { duration: 185, easing: 'ease-out' }
+      );
+      const runCrossChapterSlide = () => runChatWaapi(
+        [
+          { transform: `translate3d(${dir * 28}px, 0, 0)`, opacity: 0.72 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: 185, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
 
       // Same-chapter slide: 1:1 native scrollLeft pan + cubic ease-out rAF (matches original TwT read extension!)
       if (mode === 'slide' && sameChapter && Number.isFinite(targetScrollLeft)) {
@@ -3310,8 +3223,8 @@ const fullscreenShell = (() => {
   let formResizeObserver = null;
 
   const isFullscreen = () => doc.body.classList.contains('str-fullscreen-shell');
-  const isTopOpen = () => doc.body.classList.contains('str-top-open');
-  const isBotOpen = () => doc.body.classList.contains('str-bot-open');
+  const isTopOpen = () => isFullscreen() && doc.body.classList.contains('str-top-open');
+  const isBotOpen = () => isFullscreen() && doc.body.classList.contains('str-bot-open');
   const isLocked = () => Boolean(lockedSheldH);
   const isRecentlyClosed = (ms = 350) => (Date.now() - lastBarCloseAt) < ms;
   const hasOpenDrawer = () => Boolean(
@@ -3323,8 +3236,9 @@ const fullscreenShell = (() => {
       host.clearTimeout(unlockTimer);
       unlockTimer = null;
     }
-    if (!sheldEl || !isFullscreen()) return;
+    if (!sheldEl) return;
     if (lock) {
+      if (!isFullscreen()) return;
       const h = lockedSheldH || sheldEl.clientHeight || host.innerHeight;
       if (h > 200) {
         lockedSheldH = h;
@@ -3359,18 +3273,18 @@ const fullscreenShell = (() => {
   }
 
   function setTopBar(open) {
-    if (!isFullscreen()) return;
     const show = Boolean(open);
-    const was = isTopOpen();
+    if (show && !isFullscreen()) return;
+    const was = doc.body.classList.contains('str-top-open');
     doc.body.classList.toggle('str-top-open', show);
     if (show) setBotBar(false);
     else if (was) lastBarCloseAt = Date.now();
   }
 
   function setBotBar(open) {
-    if (!isFullscreen()) return;
     const show = Boolean(open);
-    const was = isBotOpen();
+    if (show && !isFullscreen()) return;
+    const was = doc.body.classList.contains('str-bot-open');
     doc.body.classList.toggle('str-bot-open', show);
     if (show) {
       doc.body.classList.remove('str-top-open');
@@ -3385,6 +3299,10 @@ const fullscreenShell = (() => {
         try { doc.activeElement.blur(); } catch {}
       }
       if (unlockTimer) host.clearTimeout(unlockTimer);
+      if (!isFullscreen()) {
+        lockSheldHeight(false);
+        return;
+      }
       unlockTimer = host.setTimeout(() => {
         unlockTimer = null;
         if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
@@ -3437,7 +3355,9 @@ const fullscreenShell = (() => {
   function reset() {
     lockSheldHeight(false);
     clearBottomInline();
+    wasKbOpen = false;
     doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
+    ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   }
 
   function init(sheld, relayoutCb) {
@@ -3716,7 +3636,6 @@ const readerEngine = (() => {
   let chatEl = null;
   let sheldEl = null;
   let activeMes = null;
-  let activeIndex = 0;
   let page = 0;
   let totalPages = 1;
   let colW = 300;
@@ -3911,8 +3830,7 @@ const readerEngine = (() => {
     if (mt) mt.style.removeProperty('--str-col-w');
   }
 
-  function suspendToWelcome() {
-    pageAnimator.cancel();
+  function deactivateReadingDom() {
     pendingSync = false;
     fullscreenShell.reset();
     readerChrome.unmount();
@@ -3923,6 +3841,11 @@ const readerEngine = (() => {
       chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
     }
     activeMes = null;
+  }
+
+  function suspendToWelcome() {
+    pageAnimator.cancel();
+    deactivateReadingDom();
     applyAppearance();
   }
 
@@ -3936,6 +3859,11 @@ const readerEngine = (() => {
 
     pageAnimator.invalidateCache();
 
+    // Always release fullscreen height lock & top/bottom bar states when leaving fullscreen
+    if (!isFullscreen) {
+      fullscreenShell.reset();
+    }
+
     html.classList.toggle('str-lock', isFullscreen);
     body.classList.toggle('str-reading', active);
     body.classList.toggle('str-mode-pure', active && pure);
@@ -3943,13 +3871,8 @@ const readerEngine = (() => {
     body.classList.toggle('str-fullscreen-shell', isFullscreen);
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
-    const pureFontStack = fontManager.buildFontStack(prefs.pureFontFamily);
-    const themeFontStack = fontManager.buildFontStack(prefs.themeFontFamily);
-
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-theme-typo', active && !pure && Boolean(prefs.themeCustomTypo));
-    body.classList.toggle('str-theme-font', active && !pure && Boolean(themeFontStack));
-    body.classList.toggle('str-pure-font', active && pure && Boolean(pureFontStack));
     body.classList.toggle('str-theme-pad-x', active && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', active && pure && !prefs.pureShowHeader);
     body.classList.toggle('str-hide-footer', active && pure && !prefs.pureShowFooter);
@@ -3976,8 +3899,6 @@ const readerEngine = (() => {
     s.setProperty('--str-pad-x', `${prefs.purePadX}px`);
     s.setProperty('--str-pad-y', `${prefs.purePadY}px`);
     s.setProperty('--str-status-scale', String(prefs.statusScale));
-    if (pureFontStack) s.setProperty('--str-pure-font-family', pureFontStack);
-    else s.removeProperty('--str-pure-font-family');
 
     s.setProperty('--str-t-font-size', `${prefs.themeFontSize}px`);
     s.setProperty('--str-t-line-height', String(prefs.themeLineHeight));
@@ -3990,8 +3911,6 @@ const readerEngine = (() => {
     s.setProperty('--str-t-pad-bot', `${prefs.themePadBottom}px`);
     s.setProperty('--str-t-pad-l', `${prefs.themePadLeft}px`);
     s.setProperty('--str-t-pad-r', `${prefs.themePadRight}px`);
-    if (themeFontStack) s.setProperty('--str-t-font-family', themeFontStack);
-    else s.removeProperty('--str-t-font-family');
 
     fontManager.applyActiveFont().catch(() => {});
 
@@ -4087,9 +4006,6 @@ const readerEngine = (() => {
         }
       }
 
-      const list = getNavigableMessages();
-      const idx = list.indexOf(activeMes);
-      if (idx >= 0) activeIndex = idx;
       saveCurrentProgress();
     }
 
@@ -4474,16 +4390,7 @@ const readerEngine = (() => {
         antilag.scheduleSweep(500);
       }
     } else {
-      pendingSync = false;
-      fullscreenShell.reset();
-      readerChrome.unmount();
-      if (chatEl) {
-        chatEl.style.removeProperty('--str-col-w');
-        chatEl.style.removeProperty('--str-vp-h');
-        chatEl.scrollLeft = 0;
-        chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
-      }
-      activeMes = null;
+      deactivateReadingDom();
       applyAppearance();
       antilag.wakeRecentAndLazyOld();
       host.requestAnimationFrame(() => {
@@ -4657,7 +4564,7 @@ const readerEngine = (() => {
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-fullscreen-shell',
-      'str-scroll-mode', 'str-show-badge', 'str-theme-typo', 'str-theme-font', 'str-pure-font',
+      'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );
@@ -4665,10 +4572,10 @@ const readerEngine = (() => {
       '--str-paper', '--str-ink', '--str-quote', '--str-top-bg', '--str-mid-bg', '--str-bot-bg',
       '--str-top-ink', '--str-bot-ink', '--str-font-size', '--str-line-height', '--str-para-gap',
       '--str-letter-spacing', '--str-font-weight', '--str-text-indent', '--str-text-align',
-      '--str-pad-x', '--str-pad-y', '--str-status-scale', '--str-pure-font-family', '--str-bg-img',
+      '--str-pad-x', '--str-pad-y', '--str-status-scale', '--str-bg-img',
       '--str-t-font-size', '--str-t-line-height', '--str-t-para-gap', '--str-t-letter-spacing',
       '--str-t-font-weight', '--str-t-indent', '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot',
-      '--str-t-pad-l', '--str-t-pad-r', '--str-t-font-family',
+      '--str-t-pad-l', '--str-t-pad-r',
     ].forEach((k) => doc.body.style.removeProperty(k));
   });
 
@@ -5689,6 +5596,17 @@ const readerPanel = (() => {
   let activeTab = 'read';
   let bgBusy = false;
 
+  const SEG_BINDINGS = [
+    ['vmode', 'visualMode'],
+    ['tcmode', 'toolCallMode'],
+    ['align', 'pureAlign'],
+    ['talign', 'themeAlign'],
+    ['pweight', 'pureFontWeight'],
+    ['tweight', 'themeFontWeight'],
+    ['bstyle', 'themeBadgeStyle'],
+    ['ctap', 'centerTapAction'],
+  ];
+
   function buildMarkup() {
     return `
       <div class="str-sheet" role="dialog" aria-modal="true">
@@ -5949,7 +5867,7 @@ const readerPanel = (() => {
 
     const inputBtn = root.querySelector('[data-act="open-input"]');
     if (inputBtn) {
-      inputBtn.style.display = (prefs.enabled && (isPure || prefs.themeFullscreen)) ? '' : 'none';
+      inputBtn.style.display = (readerEngine.getStatus().active && (isPure || prefs.themeFullscreen)) ? '' : 'none';
     }
     const catBtn = root.querySelector('[data-act="open-catalog"]');
     if (catBtn) {
@@ -5966,33 +5884,14 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-flip-group]').forEach((g) => {
       g.style.display = (g.dataset.flipGroup === (isPure ? 'pure' : 'theme')) ? 'grid' : 'none';
     });
-    root.querySelectorAll('[data-vmode]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
-    });
     root.querySelectorAll('[data-flip]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.flip === curFlip);
     });
-    root.querySelectorAll('[data-tcmode]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.tcmode === prefs.toolCallMode);
-    });
-    root.querySelectorAll('[data-align]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
-    });
-    root.querySelectorAll('[data-talign]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.talign === prefs.themeAlign);
-    });
-    root.querySelectorAll('[data-pweight]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.pweight === prefs.pureFontWeight);
-    });
-    root.querySelectorAll('[data-tweight]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.tweight === prefs.themeFontWeight);
-    });
-    root.querySelectorAll('[data-bstyle]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
-    });
-    root.querySelectorAll('[data-ctap]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.ctap === prefs.centerTapAction);
-    });
+    for (const [attr, prefKey] of SEG_BINDINGS) {
+      root.querySelectorAll(`[data-${attr}]`).forEach((b) => {
+        b.classList.toggle('is-active', b.dataset[attr] === prefs[prefKey]);
+      });
+    }
 
     const fontOpts = fontManager.getFontOptions();
     root.querySelectorAll('[data-font-select]').forEach((sel) => {
@@ -6106,12 +6005,6 @@ const readerPanel = (() => {
         return;
       }
 
-      const vBtn = e.target.closest('[data-vmode]');
-      if (vBtn) {
-        store.update({ visualMode: vBtn.dataset.vmode });
-        return;
-      }
-
       const fBtn = e.target.closest('[data-flip]');
       if (fBtn) {
         const isPure = store.get().visualMode === 'pure';
@@ -6119,46 +6012,12 @@ const readerPanel = (() => {
         return;
       }
 
-      const tcBtn = e.target.closest('[data-tcmode]');
-      if (tcBtn) {
-        store.update({ toolCallMode: tcBtn.dataset.tcmode });
-        return;
-      }
-
-      const aBtn = e.target.closest('[data-align]');
-      if (aBtn) {
-        store.update({ pureAlign: aBtn.dataset.align });
-        return;
-      }
-
-      const taBtn = e.target.closest('[data-talign]');
-      if (taBtn) {
-        store.update({ themeAlign: taBtn.dataset.talign });
-        return;
-      }
-
-      const pwBtn = e.target.closest('[data-pweight]');
-      if (pwBtn) {
-        store.update({ pureFontWeight: pwBtn.dataset.pweight });
-        return;
-      }
-
-      const twBtn = e.target.closest('[data-tweight]');
-      if (twBtn) {
-        store.update({ themeFontWeight: twBtn.dataset.tweight });
-        return;
-      }
-
-      const bsBtn = e.target.closest('[data-bstyle]');
-      if (bsBtn) {
-        store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
-        return;
-      }
-
-      const ctBtn = e.target.closest('[data-ctap]');
-      if (ctBtn) {
-        store.update({ centerTapAction: ctBtn.dataset.ctap });
-        return;
+      for (const [attr, prefKey] of SEG_BINDINGS) {
+        const segBtn = e.target.closest(`[data-${attr}]`);
+        if (segBtn) {
+          store.update({ [prefKey]: segBtn.dataset[attr] });
+          return;
+        }
       }
 
       const pCard = e.target.closest('[data-paper-id]');

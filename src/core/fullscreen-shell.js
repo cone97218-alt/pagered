@@ -11,8 +11,8 @@ const fullscreenShell = (() => {
   let formResizeObserver = null;
 
   const isFullscreen = () => doc.body.classList.contains('str-fullscreen-shell');
-  const isTopOpen = () => doc.body.classList.contains('str-top-open');
-  const isBotOpen = () => doc.body.classList.contains('str-bot-open');
+  const isTopOpen = () => isFullscreen() && doc.body.classList.contains('str-top-open');
+  const isBotOpen = () => isFullscreen() && doc.body.classList.contains('str-bot-open');
   const isLocked = () => Boolean(lockedSheldH);
   const isRecentlyClosed = (ms = 350) => (Date.now() - lastBarCloseAt) < ms;
   const hasOpenDrawer = () => Boolean(
@@ -24,8 +24,9 @@ const fullscreenShell = (() => {
       host.clearTimeout(unlockTimer);
       unlockTimer = null;
     }
-    if (!sheldEl || !isFullscreen()) return;
+    if (!sheldEl) return;
     if (lock) {
+      if (!isFullscreen()) return;
       const h = lockedSheldH || sheldEl.clientHeight || host.innerHeight;
       if (h > 200) {
         lockedSheldH = h;
@@ -60,18 +61,18 @@ const fullscreenShell = (() => {
   }
 
   function setTopBar(open) {
-    if (!isFullscreen()) return;
     const show = Boolean(open);
-    const was = isTopOpen();
+    if (show && !isFullscreen()) return;
+    const was = doc.body.classList.contains('str-top-open');
     doc.body.classList.toggle('str-top-open', show);
     if (show) setBotBar(false);
     else if (was) lastBarCloseAt = Date.now();
   }
 
   function setBotBar(open) {
-    if (!isFullscreen()) return;
     const show = Boolean(open);
-    const was = isBotOpen();
+    if (show && !isFullscreen()) return;
+    const was = doc.body.classList.contains('str-bot-open');
     doc.body.classList.toggle('str-bot-open', show);
     if (show) {
       doc.body.classList.remove('str-top-open');
@@ -86,6 +87,10 @@ const fullscreenShell = (() => {
         try { doc.activeElement.blur(); } catch {}
       }
       if (unlockTimer) host.clearTimeout(unlockTimer);
+      if (!isFullscreen()) {
+        lockSheldHeight(false);
+        return;
+      }
       unlockTimer = host.setTimeout(() => {
         unlockTimer = null;
         if (!isBotOpen() && !doc.body.classList.contains('str-kb-open')) {
@@ -138,7 +143,9 @@ const fullscreenShell = (() => {
   function reset() {
     lockSheldHeight(false);
     clearBottomInline();
+    wasKbOpen = false;
     doc.body.classList.remove('str-top-open', 'str-bot-open', 'str-kb-open');
+    ['--str-vh', '--str-vtop'].forEach((k) => doc.documentElement.style.removeProperty(k));
   }
 
   function init(sheld, relayoutCb) {

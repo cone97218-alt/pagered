@@ -6,7 +6,6 @@ const readerEngine = (() => {
   let chatEl = null;
   let sheldEl = null;
   let activeMes = null;
-  let activeIndex = 0;
   let page = 0;
   let totalPages = 1;
   let colW = 300;
@@ -201,8 +200,7 @@ const readerEngine = (() => {
     if (mt) mt.style.removeProperty('--str-col-w');
   }
 
-  function suspendToWelcome() {
-    pageAnimator.cancel();
+  function deactivateReadingDom() {
     pendingSync = false;
     fullscreenShell.reset();
     readerChrome.unmount();
@@ -213,6 +211,11 @@ const readerEngine = (() => {
       chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
     }
     activeMes = null;
+  }
+
+  function suspendToWelcome() {
+    pageAnimator.cancel();
+    deactivateReadingDom();
     applyAppearance();
   }
 
@@ -226,6 +229,11 @@ const readerEngine = (() => {
 
     pageAnimator.invalidateCache();
 
+    // Always release fullscreen height lock & top/bottom bar states when leaving fullscreen
+    if (!isFullscreen) {
+      fullscreenShell.reset();
+    }
+
     html.classList.toggle('str-lock', isFullscreen);
     body.classList.toggle('str-reading', active);
     body.classList.toggle('str-mode-pure', active && pure);
@@ -233,13 +241,8 @@ const readerEngine = (() => {
     body.classList.toggle('str-fullscreen-shell', isFullscreen);
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
-    const pureFontStack = fontManager.buildFontStack(prefs.pureFontFamily);
-    const themeFontStack = fontManager.buildFontStack(prefs.themeFontFamily);
-
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-theme-typo', active && !pure && Boolean(prefs.themeCustomTypo));
-    body.classList.toggle('str-theme-font', active && !pure && Boolean(themeFontStack));
-    body.classList.toggle('str-pure-font', active && pure && Boolean(pureFontStack));
     body.classList.toggle('str-theme-pad-x', active && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', active && pure && !prefs.pureShowHeader);
     body.classList.toggle('str-hide-footer', active && pure && !prefs.pureShowFooter);
@@ -266,8 +269,6 @@ const readerEngine = (() => {
     s.setProperty('--str-pad-x', `${prefs.purePadX}px`);
     s.setProperty('--str-pad-y', `${prefs.purePadY}px`);
     s.setProperty('--str-status-scale', String(prefs.statusScale));
-    if (pureFontStack) s.setProperty('--str-pure-font-family', pureFontStack);
-    else s.removeProperty('--str-pure-font-family');
 
     s.setProperty('--str-t-font-size', `${prefs.themeFontSize}px`);
     s.setProperty('--str-t-line-height', String(prefs.themeLineHeight));
@@ -280,8 +281,6 @@ const readerEngine = (() => {
     s.setProperty('--str-t-pad-bot', `${prefs.themePadBottom}px`);
     s.setProperty('--str-t-pad-l', `${prefs.themePadLeft}px`);
     s.setProperty('--str-t-pad-r', `${prefs.themePadRight}px`);
-    if (themeFontStack) s.setProperty('--str-t-font-family', themeFontStack);
-    else s.removeProperty('--str-t-font-family');
 
     fontManager.applyActiveFont().catch(() => {});
 
@@ -377,9 +376,6 @@ const readerEngine = (() => {
         }
       }
 
-      const list = getNavigableMessages();
-      const idx = list.indexOf(activeMes);
-      if (idx >= 0) activeIndex = idx;
       saveCurrentProgress();
     }
 
@@ -764,16 +760,7 @@ const readerEngine = (() => {
         antilag.scheduleSweep(500);
       }
     } else {
-      pendingSync = false;
-      fullscreenShell.reset();
-      readerChrome.unmount();
-      if (chatEl) {
-        chatEl.style.removeProperty('--str-col-w');
-        chatEl.style.removeProperty('--str-vp-h');
-        chatEl.scrollLeft = 0;
-        chatEl.querySelectorAll('.mes[data-str-active="1"]').forEach(clearActiveAttr);
-      }
-      activeMes = null;
+      deactivateReadingDom();
       applyAppearance();
       antilag.wakeRecentAndLazyOld();
       host.requestAnimationFrame(() => {
@@ -947,7 +934,7 @@ const readerEngine = (() => {
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-fullscreen-shell',
-      'str-scroll-mode', 'str-show-badge', 'str-theme-typo', 'str-theme-font', 'str-pure-font',
+      'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );
@@ -955,10 +942,10 @@ const readerEngine = (() => {
       '--str-paper', '--str-ink', '--str-quote', '--str-top-bg', '--str-mid-bg', '--str-bot-bg',
       '--str-top-ink', '--str-bot-ink', '--str-font-size', '--str-line-height', '--str-para-gap',
       '--str-letter-spacing', '--str-font-weight', '--str-text-indent', '--str-text-align',
-      '--str-pad-x', '--str-pad-y', '--str-status-scale', '--str-pure-font-family', '--str-bg-img',
+      '--str-pad-x', '--str-pad-y', '--str-status-scale', '--str-bg-img',
       '--str-t-font-size', '--str-t-line-height', '--str-t-para-gap', '--str-t-letter-spacing',
       '--str-t-font-weight', '--str-t-indent', '--str-t-align', '--str-t-pad-top', '--str-t-pad-bot',
-      '--str-t-pad-l', '--str-t-pad-r', '--str-t-font-family',
+      '--str-t-pad-l', '--str-t-pad-r',
     ].forEach((k) => doc.body.style.removeProperty(k));
   });
 

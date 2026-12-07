@@ -246,7 +246,6 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="line
   border: 0 !important;
   background: transparent !important;
   opacity: 0.78 !important;
-  position: fixed !important;
 }
 body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="line"]::before {
   content: "" !important;
@@ -311,17 +310,17 @@ body.str-reading.str-fullscreen-shell #sheld {
   height: 100dvh !important;
   max-height: none !important;
   margin: 0 !important;
-  padding: 0 !important;
   border: 0 !important;
   transform: none !important;
   clip-path: none !important;
   overflow: hidden !important;
   z-index: 40 !important;
-  display: block !important;
   box-sizing: border-box !important;
 }
 
 body.str-reading.str-mode-pure #sheld {
+  display: block !important;
+  padding: 0 !important;
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
 }
 

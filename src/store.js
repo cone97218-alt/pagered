@@ -1,7 +1,7 @@
 // Persistent preferences & per-chat reading positions (IndexedDB primary + localStorage sync)
 
 const store = (() => {
-  let dbPromise = null;
+  const kv = createIDBStore(IDB_NAME, IDB_STORE);
   let state = Object.assign({}, DEFAULT_PREFS);
   let positions = {};
   let hasLocalMutation = false;
@@ -13,51 +13,12 @@ const store = (() => {
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
   }
 
-  function openKV() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      try {
-        const idb = host.indexedDB || window.indexedDB;
-        if (!idb) return reject(new Error('No IDB'));
-        const req = idb.open(IDB_NAME, 1);
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-            req.result.createObjectStore(IDB_STORE);
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      } catch (e) {
-        reject(e);
-      }
-    });
-    return dbPromise;
-  }
-
   async function idbGet(key) {
-    try {
-      const db = await openKV();
-      return await new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(req.result ?? null);
-        req.onerror = () => reject(req.error);
-      });
-    } catch {
-      return null;
-    }
+    try { return await kv.get(key); } catch { return null; }
   }
 
   async function idbSet(key, val) {
-    try {
-      const db = await openKV();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(val, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } catch {}
+    try { await kv.put(val, key); } catch {}
   }
 
   function sanitizePrefs(raw) {

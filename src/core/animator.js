@@ -140,9 +140,9 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // === Theme Mode: TwT-grade native scrollLeft rAF slide + WAAPI #chat fade (NEVER transform giant .mes_text!) ===
+    // === Theme Mode: native scrollLeft rAF slide + WAAPI #chat fade (NEVER transform giant .mes_text!) ===
     if (visualMode === 'theme') {
-      const runFade = () => {
+      const runChatWaapi = (keyframes, options) => {
         applyTarget();
         if (typeof chatEl.animate !== 'function') {
           onDone?.();
@@ -157,7 +157,7 @@ const pageAnimator = (() => {
         activeTurn = cur;
         doc.body.classList.add('str-turning');
         try {
-          anim = chatEl.animate([{ opacity: 0.28 }, { opacity: 1 }], { duration: 185, easing: 'ease-out' });
+          anim = chatEl.animate(keyframes, options);
           anim.onfinish = () => {
             anim = null;
             doc.body.classList.remove('str-turning');
@@ -175,44 +175,17 @@ const pageAnimator = (() => {
         }
       };
 
-      const runCrossChapterSlide = () => {
-        applyTarget();
-        if (typeof chatEl.animate !== 'function') {
-          onDone?.();
-          return;
-        }
-        let anim = null;
-        const clean = () => {
-          doc.body.classList.remove('str-turning');
-          if (anim) { try { anim.cancel(); } catch {} anim = null; }
-        };
-        const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
-        activeTurn = cur;
-        doc.body.classList.add('str-turning');
-        try {
-          anim = chatEl.animate(
-            [
-              { transform: `translate3d(${dir * 28}px, 0, 0)`, opacity: 0.72 },
-              { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-            ],
-            { duration: 185, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-          );
-          anim.onfinish = () => {
-            anim = null;
-            doc.body.classList.remove('str-turning');
-            if (activeTurn === cur) activeTurn = null;
-            onDone?.();
-          };
-          anim.oncancel = () => {
-            anim = null;
-            doc.body.classList.remove('str-turning');
-          };
-        } catch {
-          clean();
-          if (activeTurn === cur) activeTurn = null;
-          onDone?.();
-        }
-      };
+      const runFade = () => runChatWaapi(
+        [{ opacity: 0.28 }, { opacity: 1 }],
+        { duration: 185, easing: 'ease-out' }
+      );
+      const runCrossChapterSlide = () => runChatWaapi(
+        [
+          { transform: `translate3d(${dir * 28}px, 0, 0)`, opacity: 0.72 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: 185, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
 
       // Same-chapter slide: 1:1 native scrollLeft pan + cubic ease-out rAF (matches original TwT read extension!)
       if (mode === 'slide' && sameChapter && Number.isFinite(targetScrollLeft)) {

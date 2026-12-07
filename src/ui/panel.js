@@ -5,6 +5,17 @@ const readerPanel = (() => {
   let activeTab = 'read';
   let bgBusy = false;
 
+  const SEG_BINDINGS = [
+    ['vmode', 'visualMode'],
+    ['tcmode', 'toolCallMode'],
+    ['align', 'pureAlign'],
+    ['talign', 'themeAlign'],
+    ['pweight', 'pureFontWeight'],
+    ['tweight', 'themeFontWeight'],
+    ['bstyle', 'themeBadgeStyle'],
+    ['ctap', 'centerTapAction'],
+  ];
+
   function buildMarkup() {
     return `
       <div class="str-sheet" role="dialog" aria-modal="true">
@@ -265,7 +276,7 @@ const readerPanel = (() => {
 
     const inputBtn = root.querySelector('[data-act="open-input"]');
     if (inputBtn) {
-      inputBtn.style.display = (prefs.enabled && (isPure || prefs.themeFullscreen)) ? '' : 'none';
+      inputBtn.style.display = (readerEngine.getStatus().active && (isPure || prefs.themeFullscreen)) ? '' : 'none';
     }
     const catBtn = root.querySelector('[data-act="open-catalog"]');
     if (catBtn) {
@@ -282,33 +293,14 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-flip-group]').forEach((g) => {
       g.style.display = (g.dataset.flipGroup === (isPure ? 'pure' : 'theme')) ? 'grid' : 'none';
     });
-    root.querySelectorAll('[data-vmode]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.vmode === prefs.visualMode);
-    });
     root.querySelectorAll('[data-flip]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.flip === curFlip);
     });
-    root.querySelectorAll('[data-tcmode]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.tcmode === prefs.toolCallMode);
-    });
-    root.querySelectorAll('[data-align]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
-    });
-    root.querySelectorAll('[data-talign]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.talign === prefs.themeAlign);
-    });
-    root.querySelectorAll('[data-pweight]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.pweight === prefs.pureFontWeight);
-    });
-    root.querySelectorAll('[data-tweight]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.tweight === prefs.themeFontWeight);
-    });
-    root.querySelectorAll('[data-bstyle]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
-    });
-    root.querySelectorAll('[data-ctap]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.ctap === prefs.centerTapAction);
-    });
+    for (const [attr, prefKey] of SEG_BINDINGS) {
+      root.querySelectorAll(`[data-${attr}]`).forEach((b) => {
+        b.classList.toggle('is-active', b.dataset[attr] === prefs[prefKey]);
+      });
+    }
 
     const fontOpts = fontManager.getFontOptions();
     root.querySelectorAll('[data-font-select]').forEach((sel) => {
@@ -422,12 +414,6 @@ const readerPanel = (() => {
         return;
       }
 
-      const vBtn = e.target.closest('[data-vmode]');
-      if (vBtn) {
-        store.update({ visualMode: vBtn.dataset.vmode });
-        return;
-      }
-
       const fBtn = e.target.closest('[data-flip]');
       if (fBtn) {
         const isPure = store.get().visualMode === 'pure';
@@ -435,46 +421,12 @@ const readerPanel = (() => {
         return;
       }
 
-      const tcBtn = e.target.closest('[data-tcmode]');
-      if (tcBtn) {
-        store.update({ toolCallMode: tcBtn.dataset.tcmode });
-        return;
-      }
-
-      const aBtn = e.target.closest('[data-align]');
-      if (aBtn) {
-        store.update({ pureAlign: aBtn.dataset.align });
-        return;
-      }
-
-      const taBtn = e.target.closest('[data-talign]');
-      if (taBtn) {
-        store.update({ themeAlign: taBtn.dataset.talign });
-        return;
-      }
-
-      const pwBtn = e.target.closest('[data-pweight]');
-      if (pwBtn) {
-        store.update({ pureFontWeight: pwBtn.dataset.pweight });
-        return;
-      }
-
-      const twBtn = e.target.closest('[data-tweight]');
-      if (twBtn) {
-        store.update({ themeFontWeight: twBtn.dataset.tweight });
-        return;
-      }
-
-      const bsBtn = e.target.closest('[data-bstyle]');
-      if (bsBtn) {
-        store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
-        return;
-      }
-
-      const ctBtn = e.target.closest('[data-ctap]');
-      if (ctBtn) {
-        store.update({ centerTapAction: ctBtn.dataset.ctap });
-        return;
+      for (const [attr, prefKey] of SEG_BINDINGS) {
+        const segBtn = e.target.closest(`[data-${attr}]`);
+        if (segBtn) {
+          store.update({ [prefKey]: segBtn.dataset[attr] });
+          return;
+        }
       }
 
       const pCard = e.target.closest('[data-paper-id]');
