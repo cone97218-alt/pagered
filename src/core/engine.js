@@ -240,8 +240,18 @@ const readerEngine = (() => {
     }
 
     if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
-    const badgeTxt = `${mesId} · ${rightTxt}`;
-    if (badgeEl && badgeEl.textContent !== badgeTxt) badgeEl.textContent = badgeTxt;
+    if (badgeEl) {
+      const bStyle = prefs.themeBadgeStyle || 'pill';
+      if (badgeEl.getAttribute('data-badge-style') !== bStyle) {
+        badgeEl.setAttribute('data-badge-style', bStyle);
+      }
+      const badgeTxt = bStyle === 'minimal' ? rightTxt : `${mesId} · ${rightTxt}`;
+      if (badgeEl.textContent !== badgeTxt) badgeEl.textContent = badgeTxt;
+      const pct = getActiveFlipMode() === 'scroll'
+        ? rightTxt
+        : `${Math.round(((page + 1) / Math.max(1, totalPages)) * 100)}%`;
+      badgeEl.style.setProperty('--str-progress', pct);
+    }
   }
 
   function getActivePalette() {
@@ -474,11 +484,12 @@ const readerEngine = (() => {
     antilag.scheduleSweep(600);
     if (isPureMode() && getActiveFlipMode() !== 'none' && getActiveFlipMode() !== 'scroll') {
       const targetForWarm = activeMes;
+      const needBack = getActiveFlipMode() === 'curl';
       host.setTimeout(() => {
         if (!lifecycle.disposed && activeMes === targetForWarm) {
-          pageAnimator.prewarm(targetForWarm);
+          pageAnimator.prewarm(sheldEl, headerEl, footerEl, targetForWarm, needBack);
         }
-      }, 120);
+      }, 90);
     }
     emitChange('chapter');
   }
@@ -967,12 +978,17 @@ const readerEngine = (() => {
         drag.lastTime = now;
       }
       drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
-      if (drag.turnHandle && !drag.raf) {
-        drag.raf = host.requestAnimationFrame(() => {
-          if (!drag) return;
-          drag.raf = 0;
-          drag.turnHandle?.dragTo?.(drag.val);
-        });
+      if (drag.turnHandle) {
+        if (!drag.paintedOnce) {
+          drag.paintedOnce = true;
+          drag.turnHandle.dragTo?.(drag.val);
+        } else if (!drag.raf) {
+          drag.raf = host.requestAnimationFrame(() => {
+            if (!drag) return;
+            drag.raf = 0;
+            drag.turnHandle?.dragTo?.(drag.val);
+          });
+        }
       }
     });
 
@@ -1084,6 +1100,10 @@ const readerEngine = (() => {
     if (typeof host.MutationObserver === 'function') {
       chatObserver = new host.MutationObserver((mutations) => {
         if (!isEnabled || lifecycle.disposed) return;
+        if (pageAnimator.isTurning()) {
+          pendingSync = true;
+          return;
+        }
         let needsLayout = false;
         for (const m of mutations) {
           const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;

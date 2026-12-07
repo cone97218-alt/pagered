@@ -73,6 +73,13 @@ const TOOL_CALL_MODES = [
   { id: 'normal', label: '正常显示' },
 ];
 
+const BADGE_STYLES = [
+  { id: 'pill', label: '胶囊' },
+  { id: 'minimal', label: '极简' },
+  { id: 'line', label: '底线' },
+  { id: 'tag', label: '书签' },
+];
+
 const DEFAULT_PREFS = {
   enabled: true,
   visualMode: 'theme', // 'theme' | 'pure'
@@ -82,6 +89,7 @@ const DEFAULT_PREFS = {
   themeTapFlipEnabled: true,
   themeFullscreen: false,
   themeShowBadge: true,
+  themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   // Pure Book Mode independent settings
   pureFlipMode: 'curl',
   pureSwipeEnabled: true,

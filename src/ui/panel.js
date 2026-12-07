@@ -49,6 +49,12 @@ const readerPanel = (() => {
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <label class="str-row" data-theme-only><span>全屏沉浸</span><input type="checkbox" class="str-switch" data-bool="themeFullscreen"></label>
               <label class="str-row" data-theme-only><span>页码角标</span><input type="checkbox" class="str-switch" data-bool="themeShowBadge"></label>
+              <div class="str-row" data-badge-style-row>
+                <span>角标样式</span>
+                <div class="str-inline-seg">
+                  ${BADGE_STYLES.map((b) => `<button type="button" data-bstyle="${b.id}">${b.label}</button>`).join('')}
+                </div>
+              </div>
               <label class="str-row" data-pure-only><span>显示页眉</span><input type="checkbox" class="str-switch" data-bool="pureShowHeader"></label>
               <label class="str-row" data-pure-only><span>显示页脚</span><input type="checkbox" class="str-switch" data-bool="pureShowFooter"></label>
             </div>
@@ -218,6 +224,9 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-align]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.align === prefs.pureAlign);
     });
+    root.querySelectorAll('[data-bstyle]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.bstyle === prefs.themeBadgeStyle);
+    });
 
     root.querySelectorAll('[data-bool]').forEach((cb) => {
       cb.checked = Boolean(prefs[cb.dataset.bool]);
@@ -241,6 +250,10 @@ const readerPanel = (() => {
     root.querySelectorAll('[data-theme-only]').forEach((row) => {
       row.style.display = !isPure ? 'flex' : 'none';
     });
+    const badgeStyleRow = root.querySelector('[data-badge-style-row]');
+    if (badgeStyleRow) {
+      badgeStyleRow.style.display = (!isPure && prefs.themeShowBadge) ? 'flex' : 'none';
+    }
     root.querySelectorAll('[data-pure-only]').forEach((row) => {
       row.style.display = isPure ? 'flex' : 'none';
     });
@@ -327,6 +340,12 @@ const readerPanel = (() => {
       const aBtn = e.target.closest('[data-align]');
       if (aBtn) {
         store.update({ pureAlign: aBtn.dataset.align });
+        return;
+      }
+
+      const bsBtn = e.target.closest('[data-bstyle]');
+      if (bsBtn) {
+        store.update({ themeBadgeStyle: bsBtn.dataset.bstyle });
         return;
       }
 

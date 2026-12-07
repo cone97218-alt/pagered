@@ -156,21 +156,76 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
-  padding: 3px 10px !important;
-  border-radius: 999px !important;
-  background: rgb(from var(--SmartThemeChatTintColor, #1e1e24) r g b / 0.88) !important;
-  border: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.14)) !important;
   color: var(--SmartThemeBodyColor, #e8e8e8) !important;
   font-size: 11px !important;
-  line-height: 1.4 !important;
+  line-height: 1.35 !important;
   font-variant-numeric: tabular-nums !important;
-  opacity: 0.78 !important;
   cursor: pointer !important;
   user-select: none !important;
   -webkit-user-select: none !important;
 }
 body.str-reading.str-mode-theme.str-fullscreen-shell.str-show-badge #str-badge {
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Badge Style 1: 胶囊 (Pill) */
+body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="pill"] {
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  background: rgb(from var(--SmartThemeChatTintColor, #1e1e24) r g b / 0.86) !important;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.16)) !important;
+  opacity: 0.82 !important;
+}
+
+/* Badge Style 2: 极简 (Minimal paper-corner numerals) */
+body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="minimal"] {
+  padding: 2px 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+  letter-spacing: 0.06em !important;
+  opacity: 0.54 !important;
+}
+
+/* Badge Style 3: 底线 (Progress hairline + subtle text) */
+body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="line"] {
+  right: 14px !important;
+  padding: 2px 2px 5px !important;
+  border: 0 !important;
+  background: transparent !important;
+  opacity: 0.78 !important;
+  position: fixed !important;
+}
+body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="line"]::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: 2px !important;
+  border-radius: 99px !important;
+  background: color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 18%, transparent) !important;
+}
+body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="line"]::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  height: 2px !important;
+  width: var(--str-progress, 100%) !important;
+  border-radius: 99px !important;
+  background: var(--SmartThemeUnderlineColor, var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, #ffffff))) !important;
+}
+
+/* Badge Style 4: 书签 (Bookmark edge tab) */
+body.str-reading.str-mode-theme.str-show-badge #str-badge[data-badge-style="tag"] {
+  right: 0 !important;
+  padding: 4px 10px 4px 11px !important;
+  border-radius: 999px 0 0 999px !important;
+  background: rgb(from var(--SmartThemeChatTintColor, #1e1e24) r g b / 0.90) !important;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.16)) !important;
+  border-right: 0 !important;
+  box-shadow: inset 3px 0 0 var(--SmartThemeUnderlineColor, var(--SmartThemeQuoteColor, #9aa8b8)) !important;
+  opacity: 0.86 !important;
 }
 
 /* === Mode 2: Pure Book Mode (纯净书页) & Theme Fullscreen === */
