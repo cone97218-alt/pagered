@@ -902,15 +902,9 @@ const readerEngine = (() => {
     let drag = null;
     let suppressTapUntil = 0;
 
-    onHost(chatEl, 'touchstart', (e) => {
-      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
-    }, { passive: true });
-    onHost(chatEl, 'touchend', (e) => {
-      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
-    }, { passive: true });
+    // Never stopPropagation on touchstart/touchend/touchmove so external long-press menus on document receive events!
     onHost(chatEl, 'touchmove', (e) => {
       if (!isEnabled) return;
-      e.stopPropagation();
       if (getActiveFlipMode() === 'scroll' || isInsideScrollableSubcard(e.target)) return;
       if (drag && drag.dir && e.cancelable) e.preventDefault();
     }, { passive: false });
@@ -1011,6 +1005,9 @@ const readerEngine = (() => {
         } else {
           drag.turnHandle?.finish?.(drag.val, commit, peakV);
         }
+      } else if (totalDt >= 340) {
+        // Long-press release: suppress accidental tap-flip so external long-press menu stays open
+        suppressTapUntil = now + 350;
       }
       drag = null;
     };

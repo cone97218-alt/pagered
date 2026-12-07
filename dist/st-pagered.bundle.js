@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 25dcc06f | 2026-12-07T08:11:57.774Z
+// ST-PageRed Bundle | build c531acaa | 2026-12-07T08:13:17.471Z
 (function () {
   'use strict';
-  const BUILD_HASH = '25dcc06f';
+  const BUILD_HASH = 'c531acaa';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -3125,15 +3125,9 @@ const readerEngine = (() => {
     let drag = null;
     let suppressTapUntil = 0;
 
-    onHost(chatEl, 'touchstart', (e) => {
-      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
-    }, { passive: true });
-    onHost(chatEl, 'touchend', (e) => {
-      if (isEnabled && !isInteractiveTarget(e.target)) e.stopPropagation();
-    }, { passive: true });
+    // Never stopPropagation on touchstart/touchend/touchmove so external long-press menus on document receive events!
     onHost(chatEl, 'touchmove', (e) => {
       if (!isEnabled) return;
-      e.stopPropagation();
       if (getActiveFlipMode() === 'scroll' || isInsideScrollableSubcard(e.target)) return;
       if (drag && drag.dir && e.cancelable) e.preventDefault();
     }, { passive: false });
@@ -3234,6 +3228,9 @@ const readerEngine = (() => {
         } else {
           drag.turnHandle?.finish?.(drag.val, commit, peakV);
         }
+      } else if (totalDt >= 340) {
+        // Long-press release: suppress accidental tap-flip so external long-press menu stays open
+        suppressTapUntil = now + 350;
       }
       drag = null;
     };
