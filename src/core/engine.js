@@ -24,6 +24,50 @@ const readerEngine = (() => {
   let chatObserver = null;
   let formResizeObserver = null;
   let unbindST = null;
+  let isScrollTopLocked = false;
+
+  function lockChatScrollTop(lock) {
+    if (!chatEl) return;
+    if (lock) {
+      if (isScrollTopLocked) return;
+      try {
+        const proto = host.Element?.prototype || Element.prototype;
+        const descTop = Object.getOwnPropertyDescriptor(proto, 'scrollTop');
+        const descHeight = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+        if (!descTop) return;
+        Object.defineProperty(chatEl, 'scrollTop', {
+          get() { return 0; },
+          set(val) {
+            if (doc.body.classList.contains('str-reading') && !doc.body.classList.contains('str-scroll-mode')) {
+              if (descTop.get.call(chatEl) !== 0) descTop.set.call(chatEl, 0);
+              return;
+            }
+            descTop.set.call(chatEl, val);
+          },
+          configurable: true,
+        });
+        if (descHeight) {
+          Object.defineProperty(chatEl, 'scrollHeight', {
+            get() {
+              if (doc.body.classList.contains('str-reading') && !doc.body.classList.contains('str-scroll-mode')) {
+                return chatEl.clientHeight || 0;
+              }
+              return descHeight.get.call(chatEl);
+            },
+            configurable: true,
+          });
+        }
+        isScrollTopLocked = true;
+        if (descTop.get.call(chatEl) !== 0) descTop.set.call(chatEl, 0);
+      } catch {}
+    } else if (isScrollTopLocked) {
+      try {
+        delete chatEl.scrollTop;
+        delete chatEl.scrollHeight;
+      } catch {}
+      isScrollTopLocked = false;
+    }
+  }
 
   const wordCountCache = new WeakMap();
   const scrollBoundSet = new WeakSet();
@@ -422,6 +466,7 @@ const readerEngine = (() => {
     else s.removeProperty('--str-bg-img');
 
     syncStatusBarColor(active && pure);
+    lockChatScrollTop(active && !pure && getActiveFlipMode() !== 'scroll');
     antilag.apply();
 
     if (active) {
@@ -862,6 +907,7 @@ const readerEngine = (() => {
       beforeScrollLeft: curScroll,
       beforeColW: curColW,
       sameChapter,
+      targetScrollLeft: sameChapter ? Math.round((origPage + dir) * getColumnStep()) : NaN,
       visualMode: prefs.visualMode,
       applyTarget,
       rollback,
@@ -1040,7 +1086,9 @@ const readerEngine = (() => {
         lastPos: vertical ? e.clientY : e.clientX,
         lastTime: now,
         velocity: 0,
-        span: vertical ? Math.max(200, rect.height * 0.7) : Math.max(180, rect.width * 0.78),
+        span: vertical
+          ? Math.max(200, rect.height * 0.7)
+          : (!isPureMode() && getActiveFlipMode() === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
         vertical,
         val: 0,
         dir: 0,
@@ -1358,6 +1406,7 @@ const readerEngine = (() => {
     if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
     if (isEnabled) setEnabled(false);
+    lockChatScrollTop(false);
     unmountChrome();
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(

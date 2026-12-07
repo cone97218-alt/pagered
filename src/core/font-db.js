@@ -119,7 +119,7 @@ const fontManager = (() => {
   function buildFontStack(familyVal) {
     if (!familyVal || familyVal === 'inherit') return '';
     const clean = String(familyVal).replace(/['"]/g, '').trim();
-    const isSerif = /mincho|serif|song|ming|kai|明朝|宋体|楷体/i.test(clean);
+    const isSerif = /mincho|serif|song|ming|kai|fangsong|oldsong|wenkai|扁舟|明朝|宋体|楷体|仿宋/i.test(clean);
     const fb = isSerif
       ? '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif'
       : '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -146,35 +146,22 @@ const fontManager = (() => {
 
   const NOT_ICON = ':not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.material-icons):not([class*="material-symbols"]):not(.glyphicon)';
 
-  function buildFontOverrideCss(isPure, fontStack) {
+  function buildFontOverrideCss(_isPure, fontStack) {
     if (!fontStack) return '';
-    if (isPure) {
-      return `
-html body.str-reading.str-mode-pure.str-pure-font {
-  --mainFontFamily: ${fontStack} !important;
-}
-html body.str-reading.str-mode-pure.str-pure-font,
-html body.str-reading.str-mode-pure.str-pure-font ${NOT_ICON},
-html body.str-reading.str-mode-pure.str-pure-font #sheld,
-html body.str-reading.str-mode-pure.str-pure-font #sheld #chat,
-html body.str-reading.str-mode-pure.str-pure-font #sheld #chat ${NOT_ICON},
-html body.str-reading.str-mode-pure.str-pure-font #sheld .str-chat-clone,
-html body.str-reading.str-mode-pure.str-pure-font #sheld .str-chat-clone ${NOT_ICON},
-html body.str-reading.str-mode-pure.str-pure-font #sheld .str-turn-layer ${NOT_ICON} {
-  font-family: ${fontStack} !important;
-}
-`;
-    }
+    // Apply globally (including Welcome Page, chat, status cards, menus, panels) while strictly preserving icon fonts
     return `
-html body.str-reading.str-mode-theme.str-theme-font {
+html, body {
   --mainFontFamily: ${fontStack} !important;
 }
-html body.str-reading.str-mode-theme.str-theme-font,
-html body.str-reading.str-mode-theme.str-theme-font ${NOT_ICON},
-html body.str-reading.str-mode-theme.str-theme-font #sheld,
-html body.str-reading.str-mode-theme.str-theme-font #sheld #chat,
-html body.str-reading.str-mode-theme.str-theme-font #sheld #chat ${NOT_ICON},
-html body.str-reading.str-mode-theme.str-theme-font #str-badge {
+html body,
+html body ${NOT_ICON},
+html body #sheld,
+html body #sheld #chat,
+html body #sheld #chat ${NOT_ICON},
+html body #sheld .str-chat-clone,
+html body #sheld .str-chat-clone ${NOT_ICON},
+html body #sheld .str-turn-layer ${NOT_ICON},
+html body #str-badge {
   font-family: ${fontStack} !important;
 }
 `;

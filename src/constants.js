@@ -81,6 +81,16 @@ const LINK_FONT_ID = 'str-font-link';
 const BUILTIN_FONTS = {
   'Huiwen-mincho': { name: '汇文明朝', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
   'Noto Serif CJK': { name: '思源宋体', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
+  'Noto Sans CJK': { name: '思源黑体', family: 'Noto Sans CJK', url: 'https://fontsapi.zeoseven.com/69/main/result.css' },
+  'LXGW WenKai': { name: '霞鹜文楷', family: 'LXGW WenKai', url: 'https://fontsapi.zeoseven.com/292/main/result.css' },
+  'KingHwaOldSong': { name: '京华老宋', family: 'KingHwaOldSong', url: 'https://fontsapi.zeoseven.com/309/main/result.css' },
+  'Zhuque Fangsong (technical preview)': { name: '朱雀仿宋', family: 'Zhuque Fangsong (technical preview)', url: 'https://fontsapi.zeoseven.com/7/main/result.css' },
+  'Nowar Rounded TW Wc': { name: '圆体无衬', family: 'Nowar Rounded TW Wc', url: 'https://fontsapi.zeoseven.com/387/main/result.css' },
+  'ZQKNLT': { name: '小可奶酪', family: 'ZQKNLT', url: 'https://fontsapi.zeoseven.com/242/main/result.css' },
+  '快看世界体': { name: '快看世界', family: '快看世界体', url: 'https://fontsapi.zeoseven.com/862/main/result.css' },
+  '戏墨扁舟体': { name: '戏墨扁舟', family: '戏墨扁舟体', url: 'https://fontsapi.zeoseven.com/2452/main/result.css' },
+  'Sarasa Mono SC': { name: '更纱黑体', family: 'Sarasa Mono SC', url: 'https://fontsapi.zeoseven.com/159/main/result.css' },
+  'Maple Mono NF CN': { name: '枫叶等宽', family: 'Maple Mono NF CN', url: 'https://fontsapi.zeoseven.com/442/main/result.css' },
 };
 
 const FONT_WEIGHTS = [

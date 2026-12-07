@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build fcfff2a0 | 2026-12-07T09:09:03.030Z
+// ST-PageRed Bundle | build a0794a93 | 2026-12-07T09:18:58.750Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'fcfff2a0';
+  const BUILD_HASH = 'a0794a93';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -87,6 +87,16 @@ const LINK_FONT_ID = 'str-font-link';
 const BUILTIN_FONTS = {
   'Huiwen-mincho': { name: '汇文明朝', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
   'Noto Serif CJK': { name: '思源宋体', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
+  'Noto Sans CJK': { name: '思源黑体', family: 'Noto Sans CJK', url: 'https://fontsapi.zeoseven.com/69/main/result.css' },
+  'LXGW WenKai': { name: '霞鹜文楷', family: 'LXGW WenKai', url: 'https://fontsapi.zeoseven.com/292/main/result.css' },
+  'KingHwaOldSong': { name: '京华老宋', family: 'KingHwaOldSong', url: 'https://fontsapi.zeoseven.com/309/main/result.css' },
+  'Zhuque Fangsong (technical preview)': { name: '朱雀仿宋', family: 'Zhuque Fangsong (technical preview)', url: 'https://fontsapi.zeoseven.com/7/main/result.css' },
+  'Nowar Rounded TW Wc': { name: '圆体无衬', family: 'Nowar Rounded TW Wc', url: 'https://fontsapi.zeoseven.com/387/main/result.css' },
+  'ZQKNLT': { name: '小可奶酪', family: 'ZQKNLT', url: 'https://fontsapi.zeoseven.com/242/main/result.css' },
+  '快看世界体': { name: '快看世界', family: '快看世界体', url: 'https://fontsapi.zeoseven.com/862/main/result.css' },
+  '戏墨扁舟体': { name: '戏墨扁舟', family: '戏墨扁舟体', url: 'https://fontsapi.zeoseven.com/2452/main/result.css' },
+  'Sarasa Mono SC': { name: '更纱黑体', family: 'Sarasa Mono SC', url: 'https://fontsapi.zeoseven.com/159/main/result.css' },
+  'Maple Mono NF CN': { name: '枫叶等宽', family: 'Maple Mono NF CN', url: 'https://fontsapi.zeoseven.com/442/main/result.css' },
 };
 
 const FONT_WEIGHTS = [
@@ -923,7 +933,7 @@ const fontManager = (() => {
   function buildFontStack(familyVal) {
     if (!familyVal || familyVal === 'inherit') return '';
     const clean = String(familyVal).replace(/['"]/g, '').trim();
-    const isSerif = /mincho|serif|song|ming|kai|明朝|宋体|楷体/i.test(clean);
+    const isSerif = /mincho|serif|song|ming|kai|fangsong|oldsong|wenkai|扁舟|明朝|宋体|楷体|仿宋/i.test(clean);
     const fb = isSerif
       ? '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif'
       : '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -950,35 +960,22 @@ const fontManager = (() => {
 
   const NOT_ICON = ':not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.material-icons):not([class*="material-symbols"]):not(.glyphicon)';
 
-  function buildFontOverrideCss(isPure, fontStack) {
+  function buildFontOverrideCss(_isPure, fontStack) {
     if (!fontStack) return '';
-    if (isPure) {
-      return `
-html body.str-reading.str-mode-pure.str-pure-font {
-  --mainFontFamily: ${fontStack} !important;
-}
-html body.str-reading.str-mode-pure.str-pure-font,
-html body.str-reading.str-mode-pure.str-pure-font ${NOT_ICON},
-html body.str-reading.str-mode-pure.str-pure-font #sheld,
-html body.str-reading.str-mode-pure.str-pure-font #sheld #chat,
-html body.str-reading.str-mode-pure.str-pure-font #sheld #chat ${NOT_ICON},
-html body.str-reading.str-mode-pure.str-pure-font #sheld .str-chat-clone,
-html body.str-reading.str-mode-pure.str-pure-font #sheld .str-chat-clone ${NOT_ICON},
-html body.str-reading.str-mode-pure.str-pure-font #sheld .str-turn-layer ${NOT_ICON} {
-  font-family: ${fontStack} !important;
-}
-`;
-    }
+    // Apply globally (including Welcome Page, chat, status cards, menus, panels) while strictly preserving icon fonts
     return `
-html body.str-reading.str-mode-theme.str-theme-font {
+html, body {
   --mainFontFamily: ${fontStack} !important;
 }
-html body.str-reading.str-mode-theme.str-theme-font,
-html body.str-reading.str-mode-theme.str-theme-font ${NOT_ICON},
-html body.str-reading.str-mode-theme.str-theme-font #sheld,
-html body.str-reading.str-mode-theme.str-theme-font #sheld #chat,
-html body.str-reading.str-mode-theme.str-theme-font #sheld #chat ${NOT_ICON},
-html body.str-reading.str-mode-theme.str-theme-font #str-badge {
+html body,
+html body ${NOT_ICON},
+html body #sheld,
+html body #sheld #chat,
+html body #sheld #chat ${NOT_ICON},
+html body #sheld .str-chat-clone,
+html body #sheld .str-chat-clone ${NOT_ICON},
+html body #sheld .str-turn-layer ${NOT_ICON},
+html body #str-badge {
   font-family: ${fontStack} !important;
 }
 `;
@@ -1329,15 +1326,20 @@ body.str-reading #chat .mes_text[aria-busy="true"]:empty::before {
   display: none;
 }
 
-/* Prevent status bars, code blocks (<pre>), tables, details & iframes from clipping in multi-column */
+/* Prevent status bars, code blocks (<pre>), tables, details, media wrappers & iframes from clipping in multi-column */
 body.str-reading #chat > [data-str-active="1"] .mes_text img,
 body.str-reading #chat > [data-str-active="1"] .mes_text video,
-body.str-reading #chat > [data-str-active="1"] .mes_text iframe {
+body.str-reading #chat > [data-str-active="1"] .mes_text iframe,
+body.str-reading #chat > [data-str-active="1"] .mes_media_wrapper,
+body.str-reading #chat > [data-str-active="1"] .mes_media_container {
   max-width: 100% !important;
   break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
+  box-sizing: border-box !important;
 }
-body.str-reading #chat > [data-str-active="1"] .mes_text img {
+body.str-reading #chat > [data-str-active="1"] .mes_text img,
+body.str-reading #chat > [data-str-active="1"] .mes_img,
+body.str-reading #chat > [data-str-active="1"] .mes_video {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
@@ -1407,6 +1409,7 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   border-left: none !important;
   border-right: none !important;
   box-sizing: border-box !important;
+  transform: translateZ(0);
   touch-action: none !important;
 }
 /* Fullscreen Theme Mode: flex column #sheld + hard top barrier so nothing enters the notch AND scroll mode works! */
@@ -1490,6 +1493,7 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="
   overflow: visible !important;
   break-inside: auto !important;
   -webkit-column-break-inside: auto !important;
+  text-align-last: left !important;
 }
 
 body.str-reading.str-mode-theme.str-show-badge #str-badge {
@@ -2700,6 +2704,8 @@ const pageAnimator = (() => {
       beforeMes,
       beforeScrollLeft,
       beforeColW,
+      sameChapter,
+      targetScrollLeft,
       visualMode,
       applyTarget,
       rollback,
@@ -2716,64 +2722,179 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // === Theme Mode: zero per-frame scrollLeft repaints! ===
+    // === Theme Mode: TwT-grade native scrollLeft rAF slide + WAAPI #chat fade (NEVER transform giant .mes_text!) ===
     if (visualMode === 'theme') {
-      const runThemeTransition = () => {
+      const runFade = () => {
         applyTarget();
-        const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
-        if (!tEl) { onDone?.(); return; }
-        let timer = null;
+        if (typeof chatEl.animate !== 'function') {
+          onDone?.();
+          return;
+        }
+        let anim = null;
         const clean = () => {
-          if (timer) { host.clearTimeout(timer); timer = null; }
-          tEl.style.removeProperty('transition');
-          tEl.style.removeProperty('transform');
-          tEl.style.removeProperty('opacity');
+          doc.body.classList.remove('str-turning');
+          if (anim) { try { anim.cancel(); } catch {} anim = null; }
         };
         const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
         activeTurn = cur;
-        if (mode === 'fade') {
-          tEl.style.opacity = '0.25';
-          void tEl.offsetWidth;
-          tEl.style.transition = 'opacity 120ms ease-out';
-          tEl.style.opacity = '1';
-        } else {
-          tEl.style.transform = `translate3d(${dir * 26}px, 0, 0)`;
-          void tEl.offsetWidth;
-          tEl.style.transition = 'transform 135ms cubic-bezier(0.22, 1, 0.36, 1)';
-          tEl.style.transform = 'translate3d(0, 0, 0)';
-        }
-        timer = host.setTimeout(() => {
+        doc.body.classList.add('str-turning');
+        try {
+          anim = chatEl.animate([{ opacity: 0.28 }, { opacity: 1 }], { duration: 185, easing: 'ease-out' });
+          anim.onfinish = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          };
+          anim.oncancel = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+          };
+        } catch {
           clean();
           if (activeTurn === cur) activeTurn = null;
           onDone?.();
-        }, 145);
+        }
       };
 
+      const runCrossChapterSlide = () => {
+        applyTarget();
+        if (typeof chatEl.animate !== 'function') {
+          onDone?.();
+          return;
+        }
+        let anim = null;
+        const clean = () => {
+          doc.body.classList.remove('str-turning');
+          if (anim) { try { anim.cancel(); } catch {} anim = null; }
+        };
+        const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
+        activeTurn = cur;
+        doc.body.classList.add('str-turning');
+        try {
+          anim = chatEl.animate(
+            [
+              { transform: `translate3d(${dir * 28}px, 0, 0)`, opacity: 0.72 },
+              { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+            ],
+            { duration: 185, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+          anim.onfinish = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          };
+          anim.oncancel = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+          };
+        } catch {
+          clean();
+          if (activeTurn === cur) activeTurn = null;
+          onDone?.();
+        }
+      };
+
+      // Same-chapter slide: 1:1 native scrollLeft pan + cubic ease-out rAF (matches original TwT read extension!)
+      if (mode === 'slide' && sameChapter && Number.isFinite(targetScrollLeft)) {
+        const animateScrollTo = (to, commit) => {
+          const from = chatEl.scrollLeft;
+          const dist = Math.abs(to - from);
+          if (dist < 1.5 || beforeColW <= 0) {
+            doc.body.classList.remove('str-turning');
+            if (commit) applyTarget();
+            else chatEl.scrollLeft = beforeScrollLeft;
+            onDone?.();
+            return;
+          }
+          const dur = Math.round(Math.max(110, Math.min(1, dist / beforeColW) * 210));
+          const startTime = host.performance.now();
+          let rafId = 0;
+          const clean = () => {
+            if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; }
+            doc.body.classList.remove('str-turning');
+            if (commit) applyTarget();
+            else chatEl.scrollLeft = beforeScrollLeft;
+          };
+          const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
+          activeTurn = cur;
+          doc.body.classList.add('str-turning');
+          const step = (now) => {
+            if (activeTurn !== cur) return;
+            const t = Math.min(1, (now - startTime) / dur);
+            const ease = 1 - Math.pow(1 - t, 3);
+            if (t >= 1) {
+              rafId = 0;
+              activeTurn = null;
+              doc.body.classList.remove('str-turning');
+              if (commit) applyTarget();
+              else chatEl.scrollLeft = beforeScrollLeft;
+              onDone?.();
+              return;
+            }
+            chatEl.scrollLeft = from + (to - from) * ease;
+            rafId = host.requestAnimationFrame(step);
+          };
+          rafId = host.requestAnimationFrame(step);
+        };
+
+        if (interactive) {
+          doc.body.classList.add('str-turning');
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback: () => { chatEl.scrollLeft = beforeScrollLeft; },
+            onDone,
+            cancel: () => { doc.body.classList.remove('str-turning'); },
+            dragTo: (v) => {
+              const c = Math.max(0, Math.min(1, v));
+              chatEl.scrollLeft = beforeScrollLeft + dir * c * beforeColW;
+            },
+            finish: (_f, commit) => {
+              if (activeTurn === cur) activeTurn = null;
+              animateScrollTo(commit ? targetScrollLeft : beforeScrollLeft, commit);
+            },
+          };
+          activeTurn = cur;
+          return cur;
+        }
+
+        animateScrollTo(targetScrollLeft, true);
+        return null;
+      }
+
+      // Fade mode or cross-chapter slide in Theme Mode
       if (interactive) {
-        const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
+        doc.body.classList.add('str-turning');
         const cur = {
           layer: null,
           chatEl,
           rollback: null,
           onDone,
-          cancel: () => { if (tEl) { tEl.style.removeProperty('transform'); tEl.style.removeProperty('transition'); } },
+          cancel: () => {
+            doc.body.classList.remove('str-turning');
+            chatEl.style.removeProperty('transform');
+          },
           dragTo: (v) => {
-            if (!tEl) return;
             const c = Math.max(0, Math.min(1, v));
-            tEl.style.transform = `translate3d(${Math.round(-dir * c * 42)}px, 0, 0)`;
+            chatEl.style.transform = `translate3d(${Math.round(-dir * c * 32)}px, 0, 0)`;
           },
           finish: (_f, commit) => {
-            if (tEl) tEl.style.removeProperty('transform');
+            chatEl.style.removeProperty('transform');
+            doc.body.classList.remove('str-turning');
             if (activeTurn === cur) activeTurn = null;
-            if (commit) runThemeTransition();
-            else onDone?.();
+            if (!commit) { onDone?.(); return; }
+            if (mode === 'fade') runFade();
+            else runCrossChapterSlide();
           },
         };
         activeTurn = cur;
         return cur;
       }
 
-      runThemeTransition();
+      if (mode === 'fade') runFade();
+      else runCrossChapterSlide();
       return null;
     }
 
@@ -3084,6 +3205,50 @@ const readerEngine = (() => {
   let chatObserver = null;
   let formResizeObserver = null;
   let unbindST = null;
+  let isScrollTopLocked = false;
+
+  function lockChatScrollTop(lock) {
+    if (!chatEl) return;
+    if (lock) {
+      if (isScrollTopLocked) return;
+      try {
+        const proto = host.Element?.prototype || Element.prototype;
+        const descTop = Object.getOwnPropertyDescriptor(proto, 'scrollTop');
+        const descHeight = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+        if (!descTop) return;
+        Object.defineProperty(chatEl, 'scrollTop', {
+          get() { return 0; },
+          set(val) {
+            if (doc.body.classList.contains('str-reading') && !doc.body.classList.contains('str-scroll-mode')) {
+              if (descTop.get.call(chatEl) !== 0) descTop.set.call(chatEl, 0);
+              return;
+            }
+            descTop.set.call(chatEl, val);
+          },
+          configurable: true,
+        });
+        if (descHeight) {
+          Object.defineProperty(chatEl, 'scrollHeight', {
+            get() {
+              if (doc.body.classList.contains('str-reading') && !doc.body.classList.contains('str-scroll-mode')) {
+                return chatEl.clientHeight || 0;
+              }
+              return descHeight.get.call(chatEl);
+            },
+            configurable: true,
+          });
+        }
+        isScrollTopLocked = true;
+        if (descTop.get.call(chatEl) !== 0) descTop.set.call(chatEl, 0);
+      } catch {}
+    } else if (isScrollTopLocked) {
+      try {
+        delete chatEl.scrollTop;
+        delete chatEl.scrollHeight;
+      } catch {}
+      isScrollTopLocked = false;
+    }
+  }
 
   const wordCountCache = new WeakMap();
   const scrollBoundSet = new WeakSet();
@@ -3482,6 +3647,7 @@ const readerEngine = (() => {
     else s.removeProperty('--str-bg-img');
 
     syncStatusBarColor(active && pure);
+    lockChatScrollTop(active && !pure && getActiveFlipMode() !== 'scroll');
     antilag.apply();
 
     if (active) {
@@ -3922,6 +4088,7 @@ const readerEngine = (() => {
       beforeScrollLeft: curScroll,
       beforeColW: curColW,
       sameChapter,
+      targetScrollLeft: sameChapter ? Math.round((origPage + dir) * getColumnStep()) : NaN,
       visualMode: prefs.visualMode,
       applyTarget,
       rollback,
@@ -4100,7 +4267,9 @@ const readerEngine = (() => {
         lastPos: vertical ? e.clientY : e.clientX,
         lastTime: now,
         velocity: 0,
-        span: vertical ? Math.max(200, rect.height * 0.7) : Math.max(180, rect.width * 0.78),
+        span: vertical
+          ? Math.max(200, rect.height * 0.7)
+          : (!isPureMode() && getActiveFlipMode() === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
         vertical,
         val: 0,
         dir: 0,
@@ -4418,6 +4587,7 @@ const readerEngine = (() => {
     if (formResizeObserver) { try { formResizeObserver.disconnect(); } catch {} formResizeObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
     if (isEnabled) setEnabled(false);
+    lockChatScrollTop(false);
     unmountChrome();
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(

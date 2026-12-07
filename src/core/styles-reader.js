@@ -37,15 +37,20 @@ body.str-reading #chat .mes_text[aria-busy="true"]:empty::before {
   display: none;
 }
 
-/* Prevent status bars, code blocks (<pre>), tables, details & iframes from clipping in multi-column */
+/* Prevent status bars, code blocks (<pre>), tables, details, media wrappers & iframes from clipping in multi-column */
 body.str-reading #chat > [data-str-active="1"] .mes_text img,
 body.str-reading #chat > [data-str-active="1"] .mes_text video,
-body.str-reading #chat > [data-str-active="1"] .mes_text iframe {
+body.str-reading #chat > [data-str-active="1"] .mes_text iframe,
+body.str-reading #chat > [data-str-active="1"] .mes_media_wrapper,
+body.str-reading #chat > [data-str-active="1"] .mes_media_container {
   max-width: 100% !important;
   break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
+  box-sizing: border-box !important;
 }
-body.str-reading #chat > [data-str-active="1"] .mes_text img {
+body.str-reading #chat > [data-str-active="1"] .mes_text img,
+body.str-reading #chat > [data-str-active="1"] .mes_img,
+body.str-reading #chat > [data-str-active="1"] .mes_video {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
@@ -115,6 +120,7 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat {
   border-left: none !important;
   border-right: none !important;
   box-sizing: border-box !important;
+  transform: translateZ(0);
   touch-action: none !important;
 }
 /* Fullscreen Theme Mode: flex column #sheld + hard top barrier so nothing enters the notch AND scroll mode works! */
@@ -198,6 +204,7 @@ body.str-reading.str-mode-theme:not(.str-scroll-mode) #chat > [data-str-active="
   overflow: visible !important;
   break-inside: auto !important;
   -webkit-column-break-inside: auto !important;
+  text-align-last: left !important;
 }
 
 body.str-reading.str-mode-theme.str-show-badge #str-badge {

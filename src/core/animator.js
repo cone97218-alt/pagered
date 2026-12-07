@@ -126,6 +126,8 @@ const pageAnimator = (() => {
       beforeMes,
       beforeScrollLeft,
       beforeColW,
+      sameChapter,
+      targetScrollLeft,
       visualMode,
       applyTarget,
       rollback,
@@ -142,64 +144,179 @@ const pageAnimator = (() => {
       return null;
     }
 
-    // === Theme Mode: zero per-frame scrollLeft repaints! ===
+    // === Theme Mode: TwT-grade native scrollLeft rAF slide + WAAPI #chat fade (NEVER transform giant .mes_text!) ===
     if (visualMode === 'theme') {
-      const runThemeTransition = () => {
+      const runFade = () => {
         applyTarget();
-        const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
-        if (!tEl) { onDone?.(); return; }
-        let timer = null;
+        if (typeof chatEl.animate !== 'function') {
+          onDone?.();
+          return;
+        }
+        let anim = null;
         const clean = () => {
-          if (timer) { host.clearTimeout(timer); timer = null; }
-          tEl.style.removeProperty('transition');
-          tEl.style.removeProperty('transform');
-          tEl.style.removeProperty('opacity');
+          doc.body.classList.remove('str-turning');
+          if (anim) { try { anim.cancel(); } catch {} anim = null; }
         };
         const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
         activeTurn = cur;
-        if (mode === 'fade') {
-          tEl.style.opacity = '0.25';
-          void tEl.offsetWidth;
-          tEl.style.transition = 'opacity 120ms ease-out';
-          tEl.style.opacity = '1';
-        } else {
-          tEl.style.transform = `translate3d(${dir * 26}px, 0, 0)`;
-          void tEl.offsetWidth;
-          tEl.style.transition = 'transform 135ms cubic-bezier(0.22, 1, 0.36, 1)';
-          tEl.style.transform = 'translate3d(0, 0, 0)';
-        }
-        timer = host.setTimeout(() => {
+        doc.body.classList.add('str-turning');
+        try {
+          anim = chatEl.animate([{ opacity: 0.28 }, { opacity: 1 }], { duration: 185, easing: 'ease-out' });
+          anim.onfinish = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          };
+          anim.oncancel = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+          };
+        } catch {
           clean();
           if (activeTurn === cur) activeTurn = null;
           onDone?.();
-        }, 145);
+        }
       };
 
+      const runCrossChapterSlide = () => {
+        applyTarget();
+        if (typeof chatEl.animate !== 'function') {
+          onDone?.();
+          return;
+        }
+        let anim = null;
+        const clean = () => {
+          doc.body.classList.remove('str-turning');
+          if (anim) { try { anim.cancel(); } catch {} anim = null; }
+        };
+        const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
+        activeTurn = cur;
+        doc.body.classList.add('str-turning');
+        try {
+          anim = chatEl.animate(
+            [
+              { transform: `translate3d(${dir * 28}px, 0, 0)`, opacity: 0.72 },
+              { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+            ],
+            { duration: 185, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+          anim.onfinish = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+            if (activeTurn === cur) activeTurn = null;
+            onDone?.();
+          };
+          anim.oncancel = () => {
+            anim = null;
+            doc.body.classList.remove('str-turning');
+          };
+        } catch {
+          clean();
+          if (activeTurn === cur) activeTurn = null;
+          onDone?.();
+        }
+      };
+
+      // Same-chapter slide: 1:1 native scrollLeft pan + cubic ease-out rAF (matches original TwT read extension!)
+      if (mode === 'slide' && sameChapter && Number.isFinite(targetScrollLeft)) {
+        const animateScrollTo = (to, commit) => {
+          const from = chatEl.scrollLeft;
+          const dist = Math.abs(to - from);
+          if (dist < 1.5 || beforeColW <= 0) {
+            doc.body.classList.remove('str-turning');
+            if (commit) applyTarget();
+            else chatEl.scrollLeft = beforeScrollLeft;
+            onDone?.();
+            return;
+          }
+          const dur = Math.round(Math.max(110, Math.min(1, dist / beforeColW) * 210));
+          const startTime = host.performance.now();
+          let rafId = 0;
+          const clean = () => {
+            if (rafId) { host.cancelAnimationFrame(rafId); rafId = 0; }
+            doc.body.classList.remove('str-turning');
+            if (commit) applyTarget();
+            else chatEl.scrollLeft = beforeScrollLeft;
+          };
+          const cur = { layer: null, chatEl, rollback: null, onDone, cancel: clean };
+          activeTurn = cur;
+          doc.body.classList.add('str-turning');
+          const step = (now) => {
+            if (activeTurn !== cur) return;
+            const t = Math.min(1, (now - startTime) / dur);
+            const ease = 1 - Math.pow(1 - t, 3);
+            if (t >= 1) {
+              rafId = 0;
+              activeTurn = null;
+              doc.body.classList.remove('str-turning');
+              if (commit) applyTarget();
+              else chatEl.scrollLeft = beforeScrollLeft;
+              onDone?.();
+              return;
+            }
+            chatEl.scrollLeft = from + (to - from) * ease;
+            rafId = host.requestAnimationFrame(step);
+          };
+          rafId = host.requestAnimationFrame(step);
+        };
+
+        if (interactive) {
+          doc.body.classList.add('str-turning');
+          const cur = {
+            layer: null,
+            chatEl,
+            rollback: () => { chatEl.scrollLeft = beforeScrollLeft; },
+            onDone,
+            cancel: () => { doc.body.classList.remove('str-turning'); },
+            dragTo: (v) => {
+              const c = Math.max(0, Math.min(1, v));
+              chatEl.scrollLeft = beforeScrollLeft + dir * c * beforeColW;
+            },
+            finish: (_f, commit) => {
+              if (activeTurn === cur) activeTurn = null;
+              animateScrollTo(commit ? targetScrollLeft : beforeScrollLeft, commit);
+            },
+          };
+          activeTurn = cur;
+          return cur;
+        }
+
+        animateScrollTo(targetScrollLeft, true);
+        return null;
+      }
+
+      // Fade mode or cross-chapter slide in Theme Mode
       if (interactive) {
-        const tEl = chatEl.querySelector('[data-str-active="1"] .mes_text');
+        doc.body.classList.add('str-turning');
         const cur = {
           layer: null,
           chatEl,
           rollback: null,
           onDone,
-          cancel: () => { if (tEl) { tEl.style.removeProperty('transform'); tEl.style.removeProperty('transition'); } },
+          cancel: () => {
+            doc.body.classList.remove('str-turning');
+            chatEl.style.removeProperty('transform');
+          },
           dragTo: (v) => {
-            if (!tEl) return;
             const c = Math.max(0, Math.min(1, v));
-            tEl.style.transform = `translate3d(${Math.round(-dir * c * 42)}px, 0, 0)`;
+            chatEl.style.transform = `translate3d(${Math.round(-dir * c * 32)}px, 0, 0)`;
           },
           finish: (_f, commit) => {
-            if (tEl) tEl.style.removeProperty('transform');
+            chatEl.style.removeProperty('transform');
+            doc.body.classList.remove('str-turning');
             if (activeTurn === cur) activeTurn = null;
-            if (commit) runThemeTransition();
-            else onDone?.();
+            if (!commit) { onDone?.(); return; }
+            if (mode === 'fade') runFade();
+            else runCrossChapterSlide();
           },
         };
         activeTurn = cur;
         return cur;
       }
 
-      runThemeTransition();
+      if (mode === 'fade') runFade();
+      else runCrossChapterSlide();
       return null;
     }
 
