@@ -87,9 +87,16 @@ const fontManager = (() => {
   }
 
   function getFontOptions() {
-    const opts = [{ value: 'inherit', label: '系统默认', deletable: false }];
+    const opts = [{ value: 'inherit', label: '系统默认', cat: 'default', catLabel: '默认', deletable: false }];
+    const catMap = Object.fromEntries(FONT_CATEGORIES.map((c) => [c.id, c.label]));
     Object.values(BUILTIN_FONTS).forEach((f) => {
-      opts.push({ value: f.family, label: f.name, deletable: false });
+      opts.push({
+        value: f.family,
+        label: f.name,
+        cat: f.cat || 'serif',
+        catLabel: catMap[f.cat] || '字体',
+        deletable: false,
+      });
     });
     const custom = store.get().customFonts || {};
     Object.entries(custom).forEach(([key, data]) => {
@@ -97,11 +104,20 @@ const fontManager = (() => {
       opts.push({
         value: data.family || key,
         label: data.name || key,
+        cat: 'custom',
+        catLabel: data.storage === 'idb' ? '本地' : '网络',
         key,
         deletable: true,
       });
     });
     return opts;
+  }
+
+  function getFontDisplayMeta(familyVal) {
+    if (!familyVal || familyVal === 'inherit') return { label: '系统默认', catLabel: '默认' };
+    const found = getFontOptions().find((o) => o.value === familyVal);
+    if (found) return { label: found.label, catLabel: found.catLabel };
+    return { label: String(familyVal), catLabel: '自定' };
   }
 
   const NOT_ICON = ':not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.material-icons):not([class*="material-symbols"]):not(.glyphicon)';
@@ -259,6 +275,7 @@ html body #str-badge {
 
   return {
     getFontOptions,
+    getFontDisplayMeta,
     buildFontStack,
     parseFontSnippet,
     applyActiveFont,

@@ -78,19 +78,84 @@ const FONT_DB_STORE = 'fonts';
 const STYLE_FONT_ID = 'str-font-style';
 const LINK_FONT_ID = 'str-font-link';
 
+const FONT_CATEGORIES = [
+  { id: 'all', label: '全部' },
+  { id: 'serif', label: '宋体' },
+  { id: 'kai', label: '楷书' },
+  { id: 'sans', label: '黑体' },
+  { id: 'round', label: '圆体' },
+  { id: 'hand', label: '手写' },
+  { id: 'mono', label: '等宽' },
+  { id: 'custom', label: '自定' },
+];
+
 const BUILTIN_FONTS = {
-  'Huiwen-mincho': { name: '汇文明朝', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
-  'Noto Serif CJK': { name: '思源宋体', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
-  'Noto Sans CJK': { name: '思源黑体', family: 'Noto Sans CJK', url: 'https://fontsapi.zeoseven.com/69/main/result.css' },
-  'LXGW WenKai': { name: '霞鹜文楷', family: 'LXGW WenKai', url: 'https://fontsapi.zeoseven.com/292/main/result.css' },
-  'KingHwaOldSong': { name: '京华老宋', family: 'KingHwaOldSong', url: 'https://fontsapi.zeoseven.com/309/main/result.css' },
-  'Zhuque Fangsong (technical preview)': { name: '朱雀仿宋', family: 'Zhuque Fangsong (technical preview)', url: 'https://fontsapi.zeoseven.com/7/main/result.css' },
-  'Nowar Rounded TW Wc': { name: '圆体无衬', family: 'Nowar Rounded TW Wc', url: 'https://fontsapi.zeoseven.com/387/main/result.css' },
-  'ZQKNLT': { name: '小可奶酪', family: 'ZQKNLT', url: 'https://fontsapi.zeoseven.com/242/main/result.css' },
-  '快看世界体': { name: '快看世界', family: '快看世界体', url: 'https://fontsapi.zeoseven.com/862/main/result.css' },
-  '戏墨扁舟体': { name: '戏墨扁舟', family: '戏墨扁舟体', url: 'https://fontsapi.zeoseven.com/2452/main/result.css' },
-  'Sarasa Mono SC': { name: '更纱黑体', family: 'Sarasa Mono SC', url: 'https://fontsapi.zeoseven.com/159/main/result.css' },
-  'Maple Mono NF CN': { name: '枫叶等宽', family: 'Maple Mono NF CN', url: 'https://fontsapi.zeoseven.com/442/main/result.css' },
+  // === 宋体 / 明朝 / 仿宋 (17) ===
+  'KingHwaOldSong': { name: '京华老宋', cat: 'serif', family: 'KingHwaOldSong', url: 'https://fontsapi.zeoseven.com/309/main/result.css' },
+  'Huiwen-mincho': { name: '汇文明朝', cat: 'serif', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
+  'Noto Serif CJK': { name: '思源宋体', cat: 'serif', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
+  'Zhuque Fangsong (technical preview)': { name: '朱雀仿宋', cat: 'serif', family: 'Zhuque Fangsong (technical preview)', url: 'https://fontsapi.zeoseven.com/7/main/result.css' },
+  'ChillHuoSong_F': { name: '寒蝉活宋', cat: 'serif', family: 'ChillHuoSong_F', url: 'https://fontsapi.zeoseven.com/875/main/result.css' },
+  'Clear Han Serif': { name: '屏显臻宋', cat: 'serif', family: 'Clear Han Serif', url: 'https://fontsapi.zeoseven.com/79/main/result.css' },
+  'NanoOldSong-A': { name: '纳米老宋', cat: 'serif', family: 'NanoOldSong-A', url: 'https://fontsapi.zeoseven.com/467/main/result.css' },
+  'SiyinSong': { name: '思印宋', cat: 'serif', family: 'SiyinSong', url: 'https://fontsapi.zeoseven.com/892/main/result.css' },
+  'WenJin Mincho Plane 0': { name: '文津明朝', cat: 'serif', family: 'WenJin Mincho Plane 0', url: 'https://fontsapi.zeoseven.com/376/main/result.css' },
+  'WenYuan Serif SC VF': { name: '文源宋体', cat: 'serif', family: 'WenYuan Serif SC VF', url: 'https://fontsapi.zeoseven.com/415/main/result.css' },
+  'LXGW Neo ZhiSong': { name: '霞鹜致宋', cat: 'serif', family: 'LXGW Neo ZhiSong', url: 'https://fontsapi.zeoseven.com/22/main/result.css' },
+  'ChillHuoFangSong': { name: '寒蝉仿宋', cat: 'serif', family: 'ChillHuoFangSong', url: 'https://fontsapi.zeoseven.com/871/main/result.css' },
+  'Huiwen-Fangsong': { name: '汇文仿宋', cat: 'serif', family: 'Huiwen-Fangsong', url: 'https://fontsapi.zeoseven.com/440/main/result.css' },
+  'NanxiChuxiasong': { name: '南溪初夏宋', cat: 'serif', family: 'NanxiChuxiasong', url: 'https://fontsapi.zeoseven.com/880/main/result.css' },
+  'GenWanMin2 TC R': { name: '源云明体', cat: 'serif', family: 'GenWanMin2 TC R', url: 'https://fontsapi.zeoseven.com/301/main/result.css' },
+  '寒蝉端黑宋Pro': { name: '寒蝉端黑宋', cat: 'serif', family: '寒蝉端黑宋Pro', url: 'https://fontsapi.zeoseven.com/366/main/result.css' },
+  'Huiwen-MinchoGBK': { name: '汇文明朝大字', cat: 'serif', family: 'Huiwen-MinchoGBK', url: 'https://fontsapi.zeoseven.com/437/main/result.css' },
+
+  // === 楷书 / 文楷 (8) ===
+  'LXGW WenKai': { name: '霞鹜文楷', cat: 'kai', family: 'LXGW WenKai', url: 'https://fontsapi.zeoseven.com/292/main/result.css' },
+  'LXGW ZhenKai GB': { name: '霞鹜臻楷', cat: 'kai', family: 'LXGW ZhenKai GB', url: 'https://fontsapi.zeoseven.com/2/main/result.css' },
+  'ChillKai': { name: '寒蝉正楷', cat: 'kai', family: 'ChillKai', url: 'https://fontsapi.zeoseven.com/5/main/result.css' },
+  'Huiwen-ZhengKai': { name: '汇文正楷', cat: 'kai', family: 'Huiwen-ZhengKai', url: 'https://fontsapi.zeoseven.com/438/main/result.css' },
+  'ChillHuoKai': { name: '寒蝉活楷', cat: 'kai', family: 'ChillHuoKai', url: 'https://fontsapi.zeoseven.com/874/main/result.css' },
+  'jiangxizhuokai': { name: '江西拙楷', cat: 'kai', family: 'jiangxizhuokai', url: 'https://fontsapi.zeoseven.com/474/main/result.css' },
+  'TW-Kai': { name: '全字库楷体', cat: 'kai', family: 'TW-Kai', url: 'https://fontsapi.zeoseven.com/36/main/result.css' },
+  'CooperZhengKai': { name: '库珀正楷', cat: 'kai', family: 'CooperZhengKai', url: 'https://fontsapi.zeoseven.com/482/main/result.css' },
+
+  // === 黑体 / 无衬 (11) ===
+  'Noto Sans CJK': { name: '思源黑体', cat: 'sans', family: 'Noto Sans CJK', url: 'https://fontsapi.zeoseven.com/69/main/result.css' },
+  'Plangothic': { name: '遍黑体', cat: 'sans', family: 'Plangothic', url: 'https://fontsapi.zeoseven.com/150/main/result.css' },
+  'DouyinSans': { name: '抖音美好体', cat: 'sans', family: 'DouyinSans', url: 'https://fontsapi.zeoseven.com/84/main/result.css' },
+  'LXGW Neo XiHei': { name: '霞鹜新晰黑', cat: 'sans', family: 'LXGW Neo XiHei', url: 'https://fontsapi.zeoseven.com/19/main/result.css' },
+  'Sarasa Gothic SC': { name: '更纱黑体', cat: 'sans', family: 'Sarasa Gothic SC', url: 'https://fontsapi.zeoseven.com/161/main/result.css' },
+  'WenYuan Sans SC Flex VF': { name: '文源黑体', cat: 'sans', family: 'WenYuan Sans SC Flex VF', url: 'https://fontsapi.zeoseven.com/13/main/result.css' },
+  'Glow Sans SC': { name: '未来荧黑', cat: 'sans', family: 'Glow Sans SC', url: 'https://fontsapi.zeoseven.com/537/main/result.css' },
+  'Huiwen-HKHei': { name: '汇文港黑', cat: 'sans', family: 'Huiwen-HKHei', url: 'https://fontsapi.zeoseven.com/439/main/result.css' },
+  'TsangerYuYangT W03': { name: '仓耳渔阳', cat: 'sans', family: 'TsangerYuYangT W03', url: 'https://fontsapi.zeoseven.com/476/main/result.css' },
+  'Smiley Sans Oblique': { name: '得意黑', cat: 'sans', family: 'Smiley Sans Oblique', url: 'https://fontsapi.zeoseven.com/92/main/result.css' },
+  'zcool-gdh': { name: '站酷高端黑', cat: 'sans', family: 'zcool-gdh', url: 'https://fontsapi.zeoseven.com/632/main/result.css' },
+
+  // === 圆体 (8) ===
+  '寒蝉全圆体': { name: '寒蝉全圆', cat: 'round', family: '寒蝉全圆体', url: 'https://fontsapi.zeoseven.com/3/main/result.css' },
+  '寒蝉半圆体': { name: '寒蝉半圆', cat: 'round', family: '寒蝉半圆体', url: 'https://fontsapi.zeoseven.com/243/main/result.css' },
+  'Nowar Rounded TW Wc': { name: '有爱圆体', cat: 'round', family: 'Nowar Rounded TW Wc', url: 'https://fontsapi.zeoseven.com/387/main/result.css' },
+  'JiangChengYuanTi': { name: '江城圆体', cat: 'round', family: 'JiangChengYuanTi', url: 'https://fontsapi.zeoseven.com/59/main/result.css' },
+  'WenYuan Rounded SC VF': { name: '文源圆体', cat: 'round', family: 'WenYuan Rounded SC VF', url: 'https://fontsapi.zeoseven.com/414/main/result.css' },
+  'LXGW 975 Yuan SC 400W': { name: '霞鹜圆体', cat: 'round', family: 'LXGW 975 Yuan SC 400W', url: 'https://fontsapi.zeoseven.com/184/main/result.css' },
+  'GenSenRounded2 TC': { name: '源泉圆体', cat: 'round', family: 'GenSenRounded2 TC', url: 'https://fontsapi.zeoseven.com/303/main/result.css' },
+  'Kingnammm Maiyuan 2': { name: '荆南麦圆', cat: 'round', family: 'Kingnammm Maiyuan 2', url: 'https://fontsapi.zeoseven.com/116/main/result.css' },
+
+  // === 手写 / 艺术 (7) ===
+  '戏墨扁舟体': { name: '戏墨扁舟', cat: 'hand', family: '戏墨扁舟体', url: 'https://fontsapi.zeoseven.com/2452/main/result.css' },
+  '快看世界体': { name: '快看世界', cat: 'hand', family: '快看世界体', url: 'https://fontsapi.zeoseven.com/862/main/result.css' },
+  'ZQKNLT': { name: '小可奶酪', cat: 'hand', family: 'ZQKNLT', url: 'https://fontsapi.zeoseven.com/242/main/result.css' },
+  'DymonShouXieTi': { name: '呆萌手写', cat: 'hand', family: 'DymonShouXieTi', url: 'https://fontsapi.zeoseven.com/638/main/result.css' },
+  'huangkaihuaLawyerfont': { name: '律师手写', cat: 'hand', family: 'huangkaihuaLawyerfont', url: 'https://fontsapi.zeoseven.com/223/main/result.css' },
+  'PING FANG SHAO HUA': { name: '平方韶华', cat: 'hand', family: 'PING FANG SHAO HUA', url: 'https://fontsapi.zeoseven.com/157/main/result.css' },
+  '851LakeusNightWriting': { name: '远星夜行', cat: 'hand', family: '851LakeusNightWriting', url: 'https://fontsapi.zeoseven.com/2151/main/result.css' },
+
+  // === 等宽 (4) ===
+  'Maple Mono NF CN': { name: '枫叶等宽', cat: 'mono', family: 'Maple Mono NF CN', url: 'https://fontsapi.zeoseven.com/442/main/result.css' },
+  'Sarasa Mono SC': { name: '更纱等宽', cat: 'mono', family: 'Sarasa Mono SC', url: 'https://fontsapi.zeoseven.com/159/main/result.css' },
+  'LXGW WenKai Mono': { name: '文楷等宽', cat: 'mono', family: 'LXGW WenKai Mono', url: 'https://fontsapi.zeoseven.com/293/main/result.css' },
+  'JetBrains Maple Mono': { name: '捷脑枫叶', cat: 'mono', family: 'JetBrains Maple Mono', url: 'https://fontsapi.zeoseven.com/521/main/result.css' },
 };
 
 const FONT_WEIGHTS = [

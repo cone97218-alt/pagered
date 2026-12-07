@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 59b0a3a3 | 2026-12-07T18:20:52.090Z
+// ST-PageRed Bundle | build 0d2397f4 | 2026-12-07T18:35:12.508Z
 (function () {
   'use strict';
-  const BUILD_HASH = '59b0a3a3';
+  const BUILD_HASH = '0d2397f4';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -84,19 +84,84 @@ const FONT_DB_STORE = 'fonts';
 const STYLE_FONT_ID = 'str-font-style';
 const LINK_FONT_ID = 'str-font-link';
 
+const FONT_CATEGORIES = [
+  { id: 'all', label: '全部' },
+  { id: 'serif', label: '宋体' },
+  { id: 'kai', label: '楷书' },
+  { id: 'sans', label: '黑体' },
+  { id: 'round', label: '圆体' },
+  { id: 'hand', label: '手写' },
+  { id: 'mono', label: '等宽' },
+  { id: 'custom', label: '自定' },
+];
+
 const BUILTIN_FONTS = {
-  'Huiwen-mincho': { name: '汇文明朝', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
-  'Noto Serif CJK': { name: '思源宋体', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
-  'Noto Sans CJK': { name: '思源黑体', family: 'Noto Sans CJK', url: 'https://fontsapi.zeoseven.com/69/main/result.css' },
-  'LXGW WenKai': { name: '霞鹜文楷', family: 'LXGW WenKai', url: 'https://fontsapi.zeoseven.com/292/main/result.css' },
-  'KingHwaOldSong': { name: '京华老宋', family: 'KingHwaOldSong', url: 'https://fontsapi.zeoseven.com/309/main/result.css' },
-  'Zhuque Fangsong (technical preview)': { name: '朱雀仿宋', family: 'Zhuque Fangsong (technical preview)', url: 'https://fontsapi.zeoseven.com/7/main/result.css' },
-  'Nowar Rounded TW Wc': { name: '圆体无衬', family: 'Nowar Rounded TW Wc', url: 'https://fontsapi.zeoseven.com/387/main/result.css' },
-  'ZQKNLT': { name: '小可奶酪', family: 'ZQKNLT', url: 'https://fontsapi.zeoseven.com/242/main/result.css' },
-  '快看世界体': { name: '快看世界', family: '快看世界体', url: 'https://fontsapi.zeoseven.com/862/main/result.css' },
-  '戏墨扁舟体': { name: '戏墨扁舟', family: '戏墨扁舟体', url: 'https://fontsapi.zeoseven.com/2452/main/result.css' },
-  'Sarasa Mono SC': { name: '更纱黑体', family: 'Sarasa Mono SC', url: 'https://fontsapi.zeoseven.com/159/main/result.css' },
-  'Maple Mono NF CN': { name: '枫叶等宽', family: 'Maple Mono NF CN', url: 'https://fontsapi.zeoseven.com/442/main/result.css' },
+  // === 宋体 / 明朝 / 仿宋 (17) ===
+  'KingHwaOldSong': { name: '京华老宋', cat: 'serif', family: 'KingHwaOldSong', url: 'https://fontsapi.zeoseven.com/309/main/result.css' },
+  'Huiwen-mincho': { name: '汇文明朝', cat: 'serif', family: 'Huiwen-mincho', url: 'https://fontsapi.zeoseven.com/256/main/result.css' },
+  'Noto Serif CJK': { name: '思源宋体', cat: 'serif', family: 'Noto Serif CJK', url: 'https://fontsapi.zeoseven.com/285/main/result.css' },
+  'Zhuque Fangsong (technical preview)': { name: '朱雀仿宋', cat: 'serif', family: 'Zhuque Fangsong (technical preview)', url: 'https://fontsapi.zeoseven.com/7/main/result.css' },
+  'ChillHuoSong_F': { name: '寒蝉活宋', cat: 'serif', family: 'ChillHuoSong_F', url: 'https://fontsapi.zeoseven.com/875/main/result.css' },
+  'Clear Han Serif': { name: '屏显臻宋', cat: 'serif', family: 'Clear Han Serif', url: 'https://fontsapi.zeoseven.com/79/main/result.css' },
+  'NanoOldSong-A': { name: '纳米老宋', cat: 'serif', family: 'NanoOldSong-A', url: 'https://fontsapi.zeoseven.com/467/main/result.css' },
+  'SiyinSong': { name: '思印宋', cat: 'serif', family: 'SiyinSong', url: 'https://fontsapi.zeoseven.com/892/main/result.css' },
+  'WenJin Mincho Plane 0': { name: '文津明朝', cat: 'serif', family: 'WenJin Mincho Plane 0', url: 'https://fontsapi.zeoseven.com/376/main/result.css' },
+  'WenYuan Serif SC VF': { name: '文源宋体', cat: 'serif', family: 'WenYuan Serif SC VF', url: 'https://fontsapi.zeoseven.com/415/main/result.css' },
+  'LXGW Neo ZhiSong': { name: '霞鹜致宋', cat: 'serif', family: 'LXGW Neo ZhiSong', url: 'https://fontsapi.zeoseven.com/22/main/result.css' },
+  'ChillHuoFangSong': { name: '寒蝉仿宋', cat: 'serif', family: 'ChillHuoFangSong', url: 'https://fontsapi.zeoseven.com/871/main/result.css' },
+  'Huiwen-Fangsong': { name: '汇文仿宋', cat: 'serif', family: 'Huiwen-Fangsong', url: 'https://fontsapi.zeoseven.com/440/main/result.css' },
+  'NanxiChuxiasong': { name: '南溪初夏宋', cat: 'serif', family: 'NanxiChuxiasong', url: 'https://fontsapi.zeoseven.com/880/main/result.css' },
+  'GenWanMin2 TC R': { name: '源云明体', cat: 'serif', family: 'GenWanMin2 TC R', url: 'https://fontsapi.zeoseven.com/301/main/result.css' },
+  '寒蝉端黑宋Pro': { name: '寒蝉端黑宋', cat: 'serif', family: '寒蝉端黑宋Pro', url: 'https://fontsapi.zeoseven.com/366/main/result.css' },
+  'Huiwen-MinchoGBK': { name: '汇文明朝大字', cat: 'serif', family: 'Huiwen-MinchoGBK', url: 'https://fontsapi.zeoseven.com/437/main/result.css' },
+
+  // === 楷书 / 文楷 (8) ===
+  'LXGW WenKai': { name: '霞鹜文楷', cat: 'kai', family: 'LXGW WenKai', url: 'https://fontsapi.zeoseven.com/292/main/result.css' },
+  'LXGW ZhenKai GB': { name: '霞鹜臻楷', cat: 'kai', family: 'LXGW ZhenKai GB', url: 'https://fontsapi.zeoseven.com/2/main/result.css' },
+  'ChillKai': { name: '寒蝉正楷', cat: 'kai', family: 'ChillKai', url: 'https://fontsapi.zeoseven.com/5/main/result.css' },
+  'Huiwen-ZhengKai': { name: '汇文正楷', cat: 'kai', family: 'Huiwen-ZhengKai', url: 'https://fontsapi.zeoseven.com/438/main/result.css' },
+  'ChillHuoKai': { name: '寒蝉活楷', cat: 'kai', family: 'ChillHuoKai', url: 'https://fontsapi.zeoseven.com/874/main/result.css' },
+  'jiangxizhuokai': { name: '江西拙楷', cat: 'kai', family: 'jiangxizhuokai', url: 'https://fontsapi.zeoseven.com/474/main/result.css' },
+  'TW-Kai': { name: '全字库楷体', cat: 'kai', family: 'TW-Kai', url: 'https://fontsapi.zeoseven.com/36/main/result.css' },
+  'CooperZhengKai': { name: '库珀正楷', cat: 'kai', family: 'CooperZhengKai', url: 'https://fontsapi.zeoseven.com/482/main/result.css' },
+
+  // === 黑体 / 无衬 (11) ===
+  'Noto Sans CJK': { name: '思源黑体', cat: 'sans', family: 'Noto Sans CJK', url: 'https://fontsapi.zeoseven.com/69/main/result.css' },
+  'Plangothic': { name: '遍黑体', cat: 'sans', family: 'Plangothic', url: 'https://fontsapi.zeoseven.com/150/main/result.css' },
+  'DouyinSans': { name: '抖音美好体', cat: 'sans', family: 'DouyinSans', url: 'https://fontsapi.zeoseven.com/84/main/result.css' },
+  'LXGW Neo XiHei': { name: '霞鹜新晰黑', cat: 'sans', family: 'LXGW Neo XiHei', url: 'https://fontsapi.zeoseven.com/19/main/result.css' },
+  'Sarasa Gothic SC': { name: '更纱黑体', cat: 'sans', family: 'Sarasa Gothic SC', url: 'https://fontsapi.zeoseven.com/161/main/result.css' },
+  'WenYuan Sans SC Flex VF': { name: '文源黑体', cat: 'sans', family: 'WenYuan Sans SC Flex VF', url: 'https://fontsapi.zeoseven.com/13/main/result.css' },
+  'Glow Sans SC': { name: '未来荧黑', cat: 'sans', family: 'Glow Sans SC', url: 'https://fontsapi.zeoseven.com/537/main/result.css' },
+  'Huiwen-HKHei': { name: '汇文港黑', cat: 'sans', family: 'Huiwen-HKHei', url: 'https://fontsapi.zeoseven.com/439/main/result.css' },
+  'TsangerYuYangT W03': { name: '仓耳渔阳', cat: 'sans', family: 'TsangerYuYangT W03', url: 'https://fontsapi.zeoseven.com/476/main/result.css' },
+  'Smiley Sans Oblique': { name: '得意黑', cat: 'sans', family: 'Smiley Sans Oblique', url: 'https://fontsapi.zeoseven.com/92/main/result.css' },
+  'zcool-gdh': { name: '站酷高端黑', cat: 'sans', family: 'zcool-gdh', url: 'https://fontsapi.zeoseven.com/632/main/result.css' },
+
+  // === 圆体 (8) ===
+  '寒蝉全圆体': { name: '寒蝉全圆', cat: 'round', family: '寒蝉全圆体', url: 'https://fontsapi.zeoseven.com/3/main/result.css' },
+  '寒蝉半圆体': { name: '寒蝉半圆', cat: 'round', family: '寒蝉半圆体', url: 'https://fontsapi.zeoseven.com/243/main/result.css' },
+  'Nowar Rounded TW Wc': { name: '有爱圆体', cat: 'round', family: 'Nowar Rounded TW Wc', url: 'https://fontsapi.zeoseven.com/387/main/result.css' },
+  'JiangChengYuanTi': { name: '江城圆体', cat: 'round', family: 'JiangChengYuanTi', url: 'https://fontsapi.zeoseven.com/59/main/result.css' },
+  'WenYuan Rounded SC VF': { name: '文源圆体', cat: 'round', family: 'WenYuan Rounded SC VF', url: 'https://fontsapi.zeoseven.com/414/main/result.css' },
+  'LXGW 975 Yuan SC 400W': { name: '霞鹜圆体', cat: 'round', family: 'LXGW 975 Yuan SC 400W', url: 'https://fontsapi.zeoseven.com/184/main/result.css' },
+  'GenSenRounded2 TC': { name: '源泉圆体', cat: 'round', family: 'GenSenRounded2 TC', url: 'https://fontsapi.zeoseven.com/303/main/result.css' },
+  'Kingnammm Maiyuan 2': { name: '荆南麦圆', cat: 'round', family: 'Kingnammm Maiyuan 2', url: 'https://fontsapi.zeoseven.com/116/main/result.css' },
+
+  // === 手写 / 艺术 (7) ===
+  '戏墨扁舟体': { name: '戏墨扁舟', cat: 'hand', family: '戏墨扁舟体', url: 'https://fontsapi.zeoseven.com/2452/main/result.css' },
+  '快看世界体': { name: '快看世界', cat: 'hand', family: '快看世界体', url: 'https://fontsapi.zeoseven.com/862/main/result.css' },
+  'ZQKNLT': { name: '小可奶酪', cat: 'hand', family: 'ZQKNLT', url: 'https://fontsapi.zeoseven.com/242/main/result.css' },
+  'DymonShouXieTi': { name: '呆萌手写', cat: 'hand', family: 'DymonShouXieTi', url: 'https://fontsapi.zeoseven.com/638/main/result.css' },
+  'huangkaihuaLawyerfont': { name: '律师手写', cat: 'hand', family: 'huangkaihuaLawyerfont', url: 'https://fontsapi.zeoseven.com/223/main/result.css' },
+  'PING FANG SHAO HUA': { name: '平方韶华', cat: 'hand', family: 'PING FANG SHAO HUA', url: 'https://fontsapi.zeoseven.com/157/main/result.css' },
+  '851LakeusNightWriting': { name: '远星夜行', cat: 'hand', family: '851LakeusNightWriting', url: 'https://fontsapi.zeoseven.com/2151/main/result.css' },
+
+  // === 等宽 (4) ===
+  'Maple Mono NF CN': { name: '枫叶等宽', cat: 'mono', family: 'Maple Mono NF CN', url: 'https://fontsapi.zeoseven.com/442/main/result.css' },
+  'Sarasa Mono SC': { name: '更纱等宽', cat: 'mono', family: 'Sarasa Mono SC', url: 'https://fontsapi.zeoseven.com/159/main/result.css' },
+  'LXGW WenKai Mono': { name: '文楷等宽', cat: 'mono', family: 'LXGW WenKai Mono', url: 'https://fontsapi.zeoseven.com/293/main/result.css' },
+  'JetBrains Maple Mono': { name: '捷脑枫叶', cat: 'mono', family: 'JetBrains Maple Mono', url: 'https://fontsapi.zeoseven.com/521/main/result.css' },
 };
 
 const FONT_WEIGHTS = [
@@ -920,9 +985,16 @@ const fontManager = (() => {
   }
 
   function getFontOptions() {
-    const opts = [{ value: 'inherit', label: '系统默认', deletable: false }];
+    const opts = [{ value: 'inherit', label: '系统默认', cat: 'default', catLabel: '默认', deletable: false }];
+    const catMap = Object.fromEntries(FONT_CATEGORIES.map((c) => [c.id, c.label]));
     Object.values(BUILTIN_FONTS).forEach((f) => {
-      opts.push({ value: f.family, label: f.name, deletable: false });
+      opts.push({
+        value: f.family,
+        label: f.name,
+        cat: f.cat || 'serif',
+        catLabel: catMap[f.cat] || '字体',
+        deletable: false,
+      });
     });
     const custom = store.get().customFonts || {};
     Object.entries(custom).forEach(([key, data]) => {
@@ -930,11 +1002,20 @@ const fontManager = (() => {
       opts.push({
         value: data.family || key,
         label: data.name || key,
+        cat: 'custom',
+        catLabel: data.storage === 'idb' ? '本地' : '网络',
         key,
         deletable: true,
       });
     });
     return opts;
+  }
+
+  function getFontDisplayMeta(familyVal) {
+    if (!familyVal || familyVal === 'inherit') return { label: '系统默认', catLabel: '默认' };
+    const found = getFontOptions().find((o) => o.value === familyVal);
+    if (found) return { label: found.label, catLabel: found.catLabel };
+    return { label: String(familyVal), catLabel: '自定' };
   }
 
   const NOT_ICON = ':not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.material-icons):not([class*="material-symbols"]):not(.glyphicon)';
@@ -1092,6 +1173,7 @@ html body #str-badge {
 
   return {
     getFontOptions,
+    getFontDisplayMeta,
     buildFontStack,
     parseFontSnippet,
     applyActiveFont,
@@ -5525,10 +5607,44 @@ function buildUiCss() {
   gap: 6px;
   width: 100%;
 }
-.str-font-bar .str-select {
+.str-font-trigger {
   flex: 1;
   min-width: 0;
-  max-width: none;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-fg);
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+.str-font-trigger-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.str-font-trigger-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--str-ui-muted);
+  font-size: 11px;
+}
+.str-font-cat-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--str-ui-card);
+  border: 1px solid var(--str-ui-border);
+  color: var(--str-ui-fg2);
+  font-size: 10.5px;
+  line-height: 1.4;
 }
 .str-mini-btn {
   width: 28px;
@@ -5632,6 +5748,215 @@ function buildUiCss() {
   border: 0;
   background: var(--str-ui-danger);
   color: #ffffff;
+}
+
+/* Custom Themed Font Picker Modal */
+.str-fp-card {
+  width: min(440px, 94vw);
+  max-height: 78dvh;
+  background: var(--str-ui-bg);
+  color: var(--str-ui-fg);
+  border: 1px solid var(--str-ui-border);
+  border-radius: 20px;
+  padding: 14px 14px 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.30);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  transform: translate3d(0, 14px, 0) scale(0.97);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#${MODAL_ROOT_ID}.is-open .str-fp-card {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.str-fp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.str-fp-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.str-fp-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--str-ui-fg);
+}
+.str-fp-count {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.str-fp-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--str-ui-subtle);
+  border: 1px solid var(--str-ui-border);
+  color: var(--str-ui-muted);
+  font-size: 12px;
+}
+.str-fp-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--str-ui-fg) !important;
+  font-size: 12.5px !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.str-fp-cats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  flex-shrink: 0;
+}
+.str-fp-cats::-webkit-scrollbar {
+  display: none;
+}
+.str-fp-cat {
+  border: 1px solid var(--str-ui-border);
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg2);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.str-fp-cat.is-active {
+  border-color: var(--str-ui-accent);
+  background: var(--str-ui-accent);
+  color: var(--str-ui-accent-fg);
+  font-weight: 600;
+}
+.str-fp-grid {
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+  scrollbar-width: none;
+  padding: 2px 1px;
+}
+.str-fp-grid::-webkit-scrollbar {
+  display: none;
+}
+.str-fp-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg);
+  text-align: left;
+  cursor: pointer;
+  min-height: 56px;
+}
+.str-fp-item.is-active {
+  border-color: var(--str-ui-accent);
+  box-shadow: inset 0 0 0 1px var(--str-ui-accent);
+  background: color-mix(in srgb, var(--str-ui-accent) 10%, var(--str-ui-card));
+}
+.str-fp-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.str-fp-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-fp-check {
+  color: var(--str-ui-accent);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.str-fp-item-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.str-fp-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-muted);
+}
+.str-fp-item.is-active .str-fp-tag {
+  background: color-mix(in srgb, var(--str-ui-accent) 18%, transparent);
+  color: var(--str-ui-accent);
+}
+.str-fp-del {
+  border: 0;
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--str-ui-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.str-fp-del.is-armed {
+  background: var(--str-ui-danger);
+  color: #ffffff;
+}
+.str-fp-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 28px 10px;
+  font-size: 12.5px;
+  color: var(--str-ui-muted);
+}
+.str-fp-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+.str-fp-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--str-ui-border);
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
 }
 `;
 }
@@ -5761,6 +6086,147 @@ const readerModals = (() => {
     });
   }
 
+  function openFontPicker({ selectedValue = 'inherit', onSelect, onDelete, onImportFile, onImportUrl } = {}) {
+    settlePending();
+    cancelValue = null;
+    const el = ensureRoot();
+    el.setAttribute('data-str-ui-skin', resolvePanelSkin());
+
+    let activeCat = 'all';
+    let query = '';
+    let currentVal = selectedValue || 'inherit';
+    let armedKey = null;
+    let armTimer = null;
+
+    el.innerHTML = `
+      <div class="str-fp-card" role="dialog" aria-modal="true">
+        <div class="str-fp-head">
+          <div class="str-fp-title-wrap">
+            <span class="str-fp-title">选择字体</span>
+            <span class="str-fp-count" data-fp-count></span>
+          </div>
+          <button type="button" class="str-icon-btn" data-fp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="str-fp-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" data-fp-search placeholder="搜索字体" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="str-fp-cats" data-fp-cats>
+          ${FONT_CATEGORIES.map((c) => `<button type="button" class="str-fp-cat ${c.id === 'all' ? 'is-active' : ''}" data-fp-cat="${c.id}">${c.label}</button>`).join('')}
+        </div>
+        <div class="str-fp-grid" data-fp-grid></div>
+        <div class="str-fp-foot">
+          <button type="button" class="str-fp-foot-btn" data-fp-act="file"><i class="fa-solid fa-file-import"></i><span>本地字体</span></button>
+          <button type="button" class="str-fp-foot-btn" data-fp-act="url"><i class="fa-solid fa-code"></i><span>网络字体</span></button>
+        </div>
+      </div>
+    `;
+
+    const gridEl = el.querySelector('[data-fp-grid]');
+    const countEl = el.querySelector('[data-fp-count]');
+    const searchInp = el.querySelector('[data-fp-search]');
+
+    const renderGrid = () => {
+      const allOpts = fontManager.getFontOptions();
+      const q = query.trim().toLowerCase();
+      const filtered = allOpts.filter((o) => {
+        if (activeCat !== 'all') {
+          if (o.value === 'inherit') return false;
+          if (o.cat !== activeCat) return false;
+        }
+        if (q) {
+          return o.label.toLowerCase().includes(q)
+            || o.value.toLowerCase().includes(q)
+            || (o.catLabel && o.catLabel.toLowerCase().includes(q));
+        }
+        return true;
+      });
+      if (countEl) countEl.textContent = `${allOpts.length} 款`;
+      if (!filtered.length) {
+        gridEl.innerHTML = `<div class="str-fp-empty">${activeCat === 'custom' ? '暂无自定义字体' : '未找到匹配字体'}</div>`;
+        return;
+      }
+      gridEl.innerHTML = filtered.map((o) => {
+        const isAct = o.value === currentVal;
+        const isArmed = o.deletable && armedKey === o.value;
+        return `
+          <div class="str-fp-item ${isAct ? 'is-active' : ''}" role="button" tabindex="0" data-fp-val="${escapeHtml(o.value)}">
+            <div class="str-fp-item-top">
+              <span class="str-fp-name">${escapeHtml(o.label)}</span>
+              ${isAct ? '<i class="fa-solid fa-check str-fp-check"></i>' : ''}
+            </div>
+            <div class="str-fp-item-bot">
+              <span class="str-fp-tag">${escapeHtml(o.catLabel || '字体')}</span>
+              ${o.deletable
+                ? `<button type="button" class="str-fp-del ${isArmed ? 'is-armed' : ''}" data-fp-del="${escapeHtml(o.value)}">${isArmed ? '确认' : '<i class="fa-solid fa-trash"></i>'}</button>`
+                : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    renderGrid();
+
+    el.querySelector('[data-fp-close]')?.addEventListener('click', () => close(currentVal));
+    searchInp?.addEventListener('keydown', (e) => e.stopPropagation());
+    searchInp?.addEventListener('input', () => {
+      query = searchInp.value;
+      renderGrid();
+    });
+
+    el.querySelector('[data-fp-cats]')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fp-cat]');
+      if (!btn) return;
+      activeCat = btn.dataset.fpCat;
+      el.querySelectorAll('[data-fp-cat]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      renderGrid();
+    });
+
+    gridEl?.addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('[data-fp-del]');
+      if (delBtn) {
+        e.stopPropagation();
+        const val = delBtn.dataset.fpDel;
+        if (armedKey !== val) {
+          armedKey = val;
+          if (armTimer) host.clearTimeout(armTimer);
+          armTimer = host.setTimeout(() => { armedKey = null; renderGrid(); }, 3000);
+          renderGrid();
+          return;
+        }
+        armedKey = null;
+        if (armTimer) { host.clearTimeout(armTimer); armTimer = null; }
+        await onDelete?.(val);
+        if (currentVal === val) currentVal = 'inherit';
+        renderGrid();
+        return;
+      }
+      const item = e.target.closest('[data-fp-val]');
+      if (!item) return;
+      currentVal = item.dataset.fpVal;
+      onSelect?.(currentVal);
+      renderGrid();
+    });
+
+    el.querySelector('[data-fp-act="file"]')?.addEventListener('click', () => {
+      close(null);
+      onImportFile?.();
+    });
+    el.querySelector('[data-fp-act="url"]')?.addEventListener('click', () => {
+      close(null);
+      onImportUrl?.();
+    });
+
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+
+    return new Promise((resolve) => {
+      resolveCurrent = resolve;
+    });
+  }
+
   function isOpen() {
     return Boolean(root && root.classList.contains('is-open'));
   }
@@ -5779,7 +6245,7 @@ const readerModals = (() => {
     root = null;
   });
 
-  return { openConfirm, openFontImport, isOpen };
+  return { openConfirm, openFontImport, openFontPicker, isOpen };
 })();
 
 // === src/ui/panel.js ===
@@ -5880,10 +6346,15 @@ const readerPanel = (() => {
             <div class="str-card">
               <div class="str-sec-label" style="margin:0;">正文字体</div>
               <div class="str-font-bar">
-                <select class="str-select" data-font-select="theme"></select>
+                <button type="button" class="str-font-trigger" data-font-trigger="theme">
+                  <span class="str-font-trigger-name" data-font-name="theme">系统默认</span>
+                  <span class="str-font-trigger-right">
+                    <span class="str-font-cat-tag" data-font-cat="theme">默认</span>
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </span>
+                </button>
                 <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
                 <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
-                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
               </div>
             </div>
             <div class="str-card">
@@ -5937,10 +6408,15 @@ const readerPanel = (() => {
             <div class="str-card">
               <div class="str-sec-label" style="margin:0;">正文字体</div>
               <div class="str-font-bar">
-                <select class="str-select" data-font-select="pure"></select>
+                <button type="button" class="str-font-trigger" data-font-trigger="pure">
+                  <span class="str-font-trigger-name" data-font-name="pure">系统默认</span>
+                  <span class="str-font-trigger-right">
+                    <span class="str-font-cat-tag" data-font-cat="pure">默认</span>
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </span>
+                </button>
                 <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
                 <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
-                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
               </div>
               <input type="file" data-font-file accept=".ttf,.otf,.woff,.woff2" style="display:none;">
             </div>
@@ -6105,12 +6581,13 @@ const readerPanel = (() => {
       });
     }
 
-    const fontOpts = fontManager.getFontOptions();
-    root.querySelectorAll('[data-font-select]').forEach((sel) => {
-      const targetVal = sel.dataset.fontSelect === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
-      const html = fontOpts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
-      if (sel.innerHTML !== html) sel.innerHTML = html;
-      sel.value = targetVal || 'inherit';
+    ['theme', 'pure'].forEach((m) => {
+      const targetVal = m === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+      const meta = fontManager.getFontDisplayMeta(targetVal);
+      const nameEl = root.querySelector(`[data-font-name="${m}"]`);
+      const catEl = root.querySelector(`[data-font-cat="${m}"]`);
+      if (nameEl) nameEl.textContent = meta.label;
+      if (catEl) catEl.textContent = meta.catLabel;
     });
 
     root.querySelectorAll('[data-bool]').forEach((cb) => {
@@ -6271,6 +6748,35 @@ const readerPanel = (() => {
         return;
       }
 
+      const fontTrigger = e.target.closest('[data-font-trigger]');
+      if (fontTrigger) {
+        const isPureTarget = fontTrigger.dataset.fontTrigger === 'pure';
+        const curVal = isPureTarget ? store.get().pureFontFamily : store.get().themeFontFamily;
+        readerModals.openFontPicker({
+          selectedValue: curVal,
+          onSelect: (val) => {
+            store.update(isPureTarget ? { pureFontFamily: val } : { themeFontFamily: val });
+          },
+          onDelete: async (val) => {
+            await fontManager.removeFont(val);
+            notify('success', '已删除字体');
+          },
+          onImportFile: () => root.querySelector('[data-font-file]')?.click(),
+          onImportUrl: async () => {
+            const res = await readerModals.openFontImport();
+            if (res && res.raw) {
+              try {
+                const name = await fontManager.importSnippet(res.raw, res.name, res.family);
+                notify('success', `已导入字体 ${name}`);
+              } catch (err) {
+                notify('error', err?.message || '字体导入失败');
+              }
+            }
+          },
+        });
+        return;
+      }
+
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
@@ -6295,23 +6801,6 @@ const readerPanel = (() => {
           } catch (err) {
             notify('error', err?.message || '字体导入失败');
           }
-        }
-      } else if (act === 'font-del') {
-        const prefs = store.get();
-        const curFam = prefs.visualMode === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
-        if (!curFam || curFam === 'inherit' || BUILTIN_FONTS[curFam]) {
-          notify('warning', '默认与内置字体不可删除');
-          return;
-        }
-        const ok = await readerModals.openConfirm({
-          title: '删除字体',
-          message: `确定删除自定义字体 ${curFam} 吗？`,
-          confirmText: '删除',
-          danger: true,
-        });
-        if (ok) {
-          await fontManager.removeFont(curFam);
-          notify('success', '已删除字体');
         }
       } else if (act === 'reset-theme-typo') {
         store.update({
@@ -6366,11 +6855,6 @@ const readerPanel = (() => {
 
     root.addEventListener('change', async (e) => {
       const target = e.target;
-      if (target.matches('[data-font-select]')) {
-        const isPure = target.dataset.fontSelect === 'pure';
-        store.update(isPure ? { pureFontFamily: target.value } : { themeFontFamily: target.value });
-        return;
-      }
       if (target.matches('[data-font-file]')) {
         const file = target.files?.[0];
         target.value = '';

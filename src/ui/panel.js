@@ -95,10 +95,15 @@ const readerPanel = (() => {
             <div class="str-card">
               <div class="str-sec-label" style="margin:0;">正文字体</div>
               <div class="str-font-bar">
-                <select class="str-select" data-font-select="theme"></select>
+                <button type="button" class="str-font-trigger" data-font-trigger="theme">
+                  <span class="str-font-trigger-name" data-font-name="theme">系统默认</span>
+                  <span class="str-font-trigger-right">
+                    <span class="str-font-cat-tag" data-font-cat="theme">默认</span>
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </span>
+                </button>
                 <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
                 <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
-                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
               </div>
             </div>
             <div class="str-card">
@@ -152,10 +157,15 @@ const readerPanel = (() => {
             <div class="str-card">
               <div class="str-sec-label" style="margin:0;">正文字体</div>
               <div class="str-font-bar">
-                <select class="str-select" data-font-select="pure"></select>
+                <button type="button" class="str-font-trigger" data-font-trigger="pure">
+                  <span class="str-font-trigger-name" data-font-name="pure">系统默认</span>
+                  <span class="str-font-trigger-right">
+                    <span class="str-font-cat-tag" data-font-cat="pure">默认</span>
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </span>
+                </button>
                 <button type="button" class="str-mini-btn" data-act="font-file" title="本地字体"><i class="fa-solid fa-file-import"></i></button>
                 <button type="button" class="str-mini-btn" data-act="font-url" title="网络字体"><i class="fa-solid fa-code"></i></button>
-                <button type="button" class="str-mini-btn is-danger" data-act="font-del" title="删除字体"><i class="fa-solid fa-trash"></i></button>
               </div>
               <input type="file" data-font-file accept=".ttf,.otf,.woff,.woff2" style="display:none;">
             </div>
@@ -320,12 +330,13 @@ const readerPanel = (() => {
       });
     }
 
-    const fontOpts = fontManager.getFontOptions();
-    root.querySelectorAll('[data-font-select]').forEach((sel) => {
-      const targetVal = sel.dataset.fontSelect === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
-      const html = fontOpts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
-      if (sel.innerHTML !== html) sel.innerHTML = html;
-      sel.value = targetVal || 'inherit';
+    ['theme', 'pure'].forEach((m) => {
+      const targetVal = m === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
+      const meta = fontManager.getFontDisplayMeta(targetVal);
+      const nameEl = root.querySelector(`[data-font-name="${m}"]`);
+      const catEl = root.querySelector(`[data-font-cat="${m}"]`);
+      if (nameEl) nameEl.textContent = meta.label;
+      if (catEl) catEl.textContent = meta.catLabel;
     });
 
     root.querySelectorAll('[data-bool]').forEach((cb) => {
@@ -486,6 +497,35 @@ const readerPanel = (() => {
         return;
       }
 
+      const fontTrigger = e.target.closest('[data-font-trigger]');
+      if (fontTrigger) {
+        const isPureTarget = fontTrigger.dataset.fontTrigger === 'pure';
+        const curVal = isPureTarget ? store.get().pureFontFamily : store.get().themeFontFamily;
+        readerModals.openFontPicker({
+          selectedValue: curVal,
+          onSelect: (val) => {
+            store.update(isPureTarget ? { pureFontFamily: val } : { themeFontFamily: val });
+          },
+          onDelete: async (val) => {
+            await fontManager.removeFont(val);
+            notify('success', '已删除字体');
+          },
+          onImportFile: () => root.querySelector('[data-font-file]')?.click(),
+          onImportUrl: async () => {
+            const res = await readerModals.openFontImport();
+            if (res && res.raw) {
+              try {
+                const name = await fontManager.importSnippet(res.raw, res.name, res.family);
+                notify('success', `已导入字体 ${name}`);
+              } catch (err) {
+                notify('error', err?.message || '字体导入失败');
+              }
+            }
+          },
+        });
+        return;
+      }
+
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
@@ -510,23 +550,6 @@ const readerPanel = (() => {
           } catch (err) {
             notify('error', err?.message || '字体导入失败');
           }
-        }
-      } else if (act === 'font-del') {
-        const prefs = store.get();
-        const curFam = prefs.visualMode === 'pure' ? prefs.pureFontFamily : prefs.themeFontFamily;
-        if (!curFam || curFam === 'inherit' || BUILTIN_FONTS[curFam]) {
-          notify('warning', '默认与内置字体不可删除');
-          return;
-        }
-        const ok = await readerModals.openConfirm({
-          title: '删除字体',
-          message: `确定删除自定义字体 ${curFam} 吗？`,
-          confirmText: '删除',
-          danger: true,
-        });
-        if (ok) {
-          await fontManager.removeFont(curFam);
-          notify('success', '已删除字体');
         }
       } else if (act === 'reset-theme-typo') {
         store.update({
@@ -581,11 +604,6 @@ const readerPanel = (() => {
 
     root.addEventListener('change', async (e) => {
       const target = e.target;
-      if (target.matches('[data-font-select]')) {
-        const isPure = target.dataset.fontSelect === 'pure';
-        store.update(isPure ? { pureFontFamily: target.value } : { themeFontFamily: target.value });
-        return;
-      }
       if (target.matches('[data-font-file]')) {
         const file = target.files?.[0];
         target.value = '';
