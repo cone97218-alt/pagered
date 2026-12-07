@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 891967bb | 2026-12-07T18:07:40.330Z
+// ST-PageRed Bundle | build afd102c7 | 2026-12-07T18:18:24.946Z
 (function () {
   'use strict';
-  const BUILD_HASH = '891967bb';
+  const BUILD_HASH = 'afd102c7';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1586,6 +1586,12 @@ body.str-reading.str-mode-pure #sheld {
   padding: 0 !important;
   background: var(--str-top-bg, var(--str-paper, #f3efe6)) !important;
 }
+body.str-reading.str-mode-pure #sheld::before,
+body.str-reading.str-mode-pure #sheld::after,
+body.str-reading.str-mode-pure #chat::before,
+body.str-reading.str-mode-pure #chat::after {
+  display: none !important;
+}
 
 body.str-reading.str-mode-pure #chat,
 body.str-reading.str-mode-pure .str-chat-clone {
@@ -1842,15 +1848,30 @@ body.str-reading.str-hide-top:not(.str-top-open) #top-bar {
   padding: 0 !important;
   margin: 0 !important;
   background: transparent !important;
+  background-image: none !important;
   border: none !important;
+  box-shadow: none !important;
   overflow: visible !important;
   pointer-events: none !important;
   z-index: 9380 !important;
 }
 body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder {
   height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
   overflow: visible !important;
   pointer-events: none !important;
+}
+body.str-reading.str-hide-top:not(.str-top-open) #top-bar::before,
+body.str-reading.str-hide-top:not(.str-top-open) #top-bar::after,
+body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder::before,
+body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder::after {
+  display: none !important;
 }
 body.str-reading.str-hide-top:not(.str-top-open) #top-bar .drawer-toggle,
 body.str-reading.str-hide-top:not(.str-top-open) #top-settings-holder > .drawer > .drawer-toggle {
