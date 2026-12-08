@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 7c6644e2 | 2026-12-08T02:50:58.617Z
+// ST-PageRed Bundle | build cfa899a6 | 2026-12-08T03:08:19.326Z
 (function () {
   'use strict';
-  const BUILD_HASH = '7c6644e2';
+  const BUILD_HASH = 'cfa899a6';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -518,19 +518,24 @@ const store = (() => {
   function sanitizeHeaderButtons(raw) {
     if (!Array.isArray(raw)) return DEFAULT_PREFS.headerButtons.map((b) => Object.assign({}, b));
     const out = [];
+    const seen = new Set();
     for (const item of raw) {
       if (out.length >= MAX_HEADER_BUTTONS) break;
       if (!item || typeof item !== 'object') continue;
+      let entry = null;
       if (item.type === 'builtin' && HEADER_BUILTIN_ACTIONS.some((a) => a.id === item.id)) {
-        out.push({ type: 'builtin', id: item.id });
+        entry = { type: 'builtin', id: item.id };
+      } else if (item.type === 'stqm' && typeof item.token === 'string' && item.token.trim()) {
+        entry = { type: 'stqm', token: item.token.trim().slice(0, 200) };
       } else if (item.type === 'mes' && typeof item.sel === 'string' && item.sel.trim()) {
-        out.push({
-          type: 'mes',
-          sel: item.sel.trim(),
-          icon: typeof item.icon === 'string' ? item.icon : '',
-          label: typeof item.label === 'string' ? item.label.slice(0, 24) : '楼层按钮',
-        });
+        // Legacy entries created by the old DOM-scan picker: st-menu tokens the same selector
+        entry = { type: 'stqm', token: `native:mesbar::sel:${item.sel.trim()}`.slice(0, 200) };
       }
+      if (!entry) continue;
+      const key = entry.type === 'builtin' ? `builtin:${entry.id}` : `stqm:${entry.token}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(entry);
     }
     return out;
   }
@@ -1824,6 +1829,11 @@ body.str-reading.str-mode-pure .str-head-btn-clone {
 }
 body.str-reading.str-mode-pure .str-head-btn[hidden] {
   display: none !important;
+}
+body.str-reading.str-mode-pure .str-head-btn.is-danger,
+body.str-reading.str-mode-pure .str-head-btn-clone.is-danger {
+  color: #c05046 !important;
+  opacity: 0.88 !important;
 }
 
 body.str-reading.str-mode-pure #str-head-actions,
@@ -3306,38 +3316,87 @@ const readerChrome = (() => {
     return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
   }
 
-  function resolveMesButton(entry) {
-    let mes = null;
-    try { mes = readerEngine.getActiveMessage(); } catch { return null; }
-    if (!mes || !entry?.sel) return null;
-    try { return mes.querySelector(entry.sel); } catch { return null; }
+  // === ST-QuickMenu (消息操作菜单) companion bridge ===
+  // We do NOT scan .mes_buttons ourselves and we deliberately store only a token:
+  // labels/icons/availability come live from the menu script, so aliases and custom
+  // icons stay in sync and there is exactly one implementation of every action.
+  function stqmApi() {
+    const api = host.STQuickMenu;
+    return api && typeof api.listActions === 'function' && typeof api.runAction === 'function' ? api : null;
   }
 
-  function isEntryVisible(entry) {
-    if (!entry) return false;
-    if (entry.type === 'builtin') {
-      if (entry.id === 'catalog') return typeof host.STCatalog?.open === 'function';
-      return Boolean(builtinMeta(entry.id));
+  function buildStqmContext() {
+    let mes = null;
+    try { mes = readerEngine.getActiveMessage(); } catch {}
+    const parsed = mes ? Number(mes.getAttribute('mesid')) : NaN;
+    const mesId = Number.isFinite(parsed) ? parsed : null;
+    const isUser = Boolean(mes && mes.getAttribute('is_user') === 'true');
+    const isLatest = Boolean(mes && mes.classList.contains('last_mes'));
+    return {
+      hasMessage: Boolean(mes && mesId != null),
+      mesId,
+      mesEl: mes,
+      isLatest,
+      isUser,
+      isLatestAi: isLatest && !isUser,
+    };
+  }
+
+  let stqmCache = { key: '', at: 0, list: [], api: null };
+  function getStqmActions() {
+    const api = stqmApi();
+    if (!api) return null;
+    const mes = (() => { try { return readerEngine.getActiveMessage(); } catch { return null; } })();
+    const key = mes ? `${mes.getAttribute('mesid') || ''}|${mes.getAttribute('is_user') || ''}` : '';
+    const now = host.performance.now();
+    if (stqmCache.api === api && stqmCache.key === key && now - stqmCache.at < 500) return stqmCache.list;
+    let list = [];
+    try { list = api.listActions(buildStqmContext()) || []; } catch {}
+    stqmCache = { key, at: now, list, api };
+    return list;
+  }
+
+  function findStqmAction(entry) {
+    const list = getStqmActions();
+    if (!list || !entry?.token) return null;
+    return list.find((a) => a.token === entry.token) || null;
+  }
+
+  function resolveHeaderEntry(entry) {
+    if (!entry) return { icon: 'fa-solid fa-circle', label: '', visible: false, danger: false };
+    if (entry.type === 'stqm') {
+      const hit = findStqmAction(entry);
+      if (!hit) return { icon: 'fa-solid fa-ellipsis', label: '菜单操作（不可用）', visible: false, danger: false };
+      return {
+        icon: hit.icon || 'fa-solid fa-ellipsis',
+        label: hit.label || hit.token,
+        tooltip: hit.tooltip || hit.label || '',
+        visible: true,
+        danger: Boolean(hit.danger),
+      };
     }
-    if (entry.type === 'mes') {
-      const btn = resolveMesButton(entry);
-      if (!btn) return false;
-      if (btn.hidden || btn.getAttribute('aria-hidden') === 'true') return false;
-      const cs = host.getComputedStyle?.(btn);
-      return !cs || cs.display !== 'none';
-    }
-    return false;
+    const meta = builtinMeta(entry.id);
+    const visible = entry.id === 'catalog'
+      ? typeof host.STCatalog?.open === 'function'
+      : Boolean(meta);
+    return {
+      icon: meta?.icon || 'fa-solid fa-circle',
+      label: meta?.label || entry.id || '',
+      tooltip: meta?.label || '',
+      visible,
+      danger: false,
+    };
   }
 
   function runHeaderAction(entry) {
     if (!entry) return;
-    if (entry.type === 'mes') {
-      const btn = resolveMesButton(entry);
-      if (!btn) {
-        notify('info', '当前楼层没有这个按钮');
+    if (entry.type === 'stqm') {
+      const api = stqmApi();
+      if (!api) {
+        notify('info', '未检测到「消息操作菜单」脚本');
         return;
       }
-      try { btn.click(); } catch {}
+      Promise.resolve(api.runAction(entry.token, buildStqmContext())).catch(() => {});
       return;
     }
     switch (entry.id) {
@@ -3365,14 +3424,14 @@ const readerChrome = (() => {
   }
 
   function makeHeaderButton(entry) {
+    const meta = resolveHeaderEntry(entry);
     const btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = 'str-head-btn';
-    btn.setAttribute('data-str-head-action', entry.type === 'mes' ? 'mes' : entry.id);
-    const meta = entry.type === 'builtin' ? builtinMeta(entry.id) : null;
-    const icon = entry.type === 'mes' ? (entry.icon || 'fa-solid fa-ellipsis') : (meta?.icon || 'fa-solid fa-circle');
-    btn.innerHTML = `<i class="${escapeHtml(icon)}"></i>`;
-    btn.title = entry.type === 'mes' ? (entry.label || '楼层按钮') : (meta?.label || '');
+    btn.setAttribute('data-str-head-action', entry.type === 'stqm' ? 'stqm' : entry.id);
+    if (meta.danger) btn.classList.add('is-danger');
+    btn.innerHTML = `<i class="${escapeHtml(meta.icon)}"></i>`;
+    btn.title = meta.tooltip || meta.label || '';
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       runHeaderAction(entry);
@@ -3389,14 +3448,15 @@ const readerChrome = (() => {
       try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
     })();
     for (const entry of list) {
-      parts.push(`${entry.type}:${entry.id || ''}:${entry.sel || ''}:${isEntryVisible(entry) ? 1 : 0}`);
+      const meta = resolveHeaderEntry(entry);
+      parts.push(`${entry.type}:${entry.id || entry.token || ''}:${meta.visible ? 1 : 0}:${meta.icon}:${meta.label}`);
     }
     const sig = `${mesId}|${parts.join('|')}`;
     if (headActionsEl.getAttribute('data-sig') === sig) return;
     headActionsEl.setAttribute('data-sig', sig);
     headActionsEl.replaceChildren();
     for (const entry of list) {
-      if (!isEntryVisible(entry)) continue;
+      if (!resolveHeaderEntry(entry).visible) continue;
       headActionsEl.appendChild(makeHeaderButton(entry));
     }
   }
@@ -3525,7 +3585,7 @@ const readerChrome = (() => {
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, getElements, isChromeNode };
+  return { mount, unmount, update, setQuickPageText, getElements, isChromeNode, resolveHeaderEntry };
 })();
 
 // === src/core/fullscreen-shell.js ===
@@ -6821,51 +6881,45 @@ const readerModals = (() => {
     });
   }
 
-  // === Pure header button picker (built-in actions + current message menu buttons) ===
-  function iconOfButton(el) {
-    const cls = Array.from(el.classList || []);
-    const styleIdx = cls.findIndex((c) => /^fa-(solid|regular|light|thin|duotone|brands)$/.test(c));
-    if (styleIdx >= 0 && cls[styleIdx + 1] && /^fa-/.test(cls[styleIdx + 1])) {
-      return `${cls[styleIdx]} ${cls[styleIdx + 1]}`;
+  // === Pure header button picker ===
+  // Sources: our own navigation actions + every action exposed by ST-QuickMenu
+  // (消息操作菜单: builtin / native menubar / wand / custom slash / custom JS / recorded steps).
+  // Only the token is stored — labels and icons are read live from the menu script.
+  function collectMenuScriptActions() {
+    const api = host.STQuickMenu;
+    if (!api || typeof api.listActions !== 'function') return null;
+    const mes = doc.querySelector('#chat .mes[data-str-active="1"]') || doc.querySelector('#chat .mes:last-of-type');
+    const parsed = mes ? Number(mes.getAttribute('mesid')) : NaN;
+    const mesId = Number.isFinite(parsed) ? parsed : null;
+    const isUser = Boolean(mes && mes.getAttribute('is_user') === 'true');
+    const isLatest = Boolean(mes && mes.classList.contains('last_mes'));
+    try {
+      return api.listActions({
+        hasMessage: Boolean(mes && mesId != null),
+        mesId,
+        mesEl: mes,
+        isLatest,
+        isUser,
+        isLatestAi: isLatest && !isUser,
+      }) || [];
+    } catch {
+      return [];
     }
-    const icon = cls.find((c) => /^fa-/.test(c) && !/^fa-(solid|regular|light|thin|duotone|brands|fw|spin|pulse|lg|sm|xs|2x|3x|4x|5x|10x)$/.test(c));
-    return icon ? `fa-solid ${icon}` : 'fa-solid fa-ellipsis';
   }
 
-  function selectorOfButton(el) {
-    if (el.id) return `#${CSS.escape(el.id)}`;
-    const skip = new Set(['mes_button', 'menu_button', 'interactable']);
-    const classes = Array.from(el.classList || []).filter((c) => !/^fa(-|$)/.test(c) && !skip.has(c));
-    const stable = classes.find((c) => /^(mes_|bbi-|qr_|twt-|st_|st-|quick)/.test(c)) || classes[0];
-    return stable ? `.${CSS.escape(stable)}` : '';
-  }
-
-  function labelOfButton(el) {
-    const raw = el.title
-      || el.getAttribute('data-tooltip')
-      || el.getAttribute('aria-label')
-      || el.textContent
-      || '';
-    return String(raw).split('\n')[0].trim().slice(0, 16) || '楼层按钮';
-  }
-
-  function collectMesMenuActions() {
-    const mes = doc.querySelector('#chat .mes[data-str-active="1"]')
-      || doc.querySelector('#chat .mes:last-of-type');
-    if (!mes) return [];
-    const out = [];
-    const seen = new Set();
-    mes.querySelectorAll('.mes_buttons .mes_button, .extraMesButtons .mes_button, .extraMesButtons > *').forEach((el) => {
-      if (!el || el.nodeType !== 1) return;
-      if (el.classList.contains('extraMesButtons') || el.classList.contains('extraMesButtonsHint')) return;
-      const sel = selectorOfButton(el);
-      if (!sel || seen.has(sel)) return;
-      const cs = host.getComputedStyle?.(el);
-      if (cs && cs.display === 'none') return;
-      seen.add(sel);
-      out.push({ sel, icon: iconOfButton(el), label: labelOfButton(el) });
-    });
-    return out;
+  function groupMenuActions(list) {
+    const groups = [
+      { id: 'builtin', label: '消息菜单 · 内置动作', items: [] },
+      { id: 'native', label: '消息菜单 · 原生与扩展按钮', items: [] },
+      { id: 'custom', label: '消息菜单 · 自定义动作', items: [] },
+    ];
+    for (const item of list) {
+      if (!item || !item.token) continue;
+      const token = String(item.token);
+      const group = token.startsWith('builtin:') ? groups[0] : (token.startsWith('custom:') ? groups[2] : groups[1]);
+      group.items.push(item);
+    }
+    return groups.filter((g) => g.items.length);
   }
 
   function openHeaderActionPicker({ existing = [] } = {}) {
@@ -6874,9 +6928,22 @@ const readerModals = (() => {
     const el = ensureRoot();
     el.setAttribute('data-str-ui-skin', resolvePanelSkin());
     const usedBuiltin = new Set(existing.filter((e) => e.type === 'builtin').map((e) => e.id));
+    const usedTokens = new Set(existing.filter((e) => e.type === 'stqm').map((e) => e.token));
     const builtins = HEADER_BUILTIN_ACTIONS.filter((a) => !usedBuiltin.has(a.id));
-    const mesActions = collectMesMenuActions()
-      .filter((a) => !existing.some((e) => e.type === 'mes' && e.sel === a.sel));
+    const menuList = collectMenuScriptActions();
+    const menuGroups = menuList
+      ? groupMenuActions(menuList.filter((a) => !usedTokens.has(a.token)))
+      : [];
+
+    const menuHtml = menuList === null
+      ? '<div class="str-hp-empty">未检测到「消息操作菜单」(st-menu) 脚本，只能使用上方内置动作。</div>'
+      : (menuGroups.length
+        ? menuGroups.map((g) => `
+            <div class="str-hp-group">${escapeHtml(g.label)}</div>
+            <div class="str-hp-grid">
+              ${g.items.map((a) => `<button type="button" class="str-hp-item" data-hp-token="${escapeHtml(a.token)}"><i class="${escapeHtml(a.icon || 'fa-solid fa-circle')}"></i><span>${escapeHtml(a.label || a.token)}</span></button>`).join('')}
+            </div>`).join('')
+        : '<div class="str-hp-empty">消息菜单当前没有可添加的条目（可在 st-menu 设置里先把动作加进菜单）。</div>');
 
     el.innerHTML = `
       <div class="str-hp-card" role="dialog" aria-modal="true">
@@ -6886,17 +6953,13 @@ const readerModals = (() => {
         </div>
         <div class="str-hp-scroll">
           ${builtins.length ? `
-            <div class="str-hp-group">内置动作</div>
+            <div class="str-hp-group">阅读器内置</div>
             <div class="str-hp-grid">
               ${builtins.map((a) => `<button type="button" class="str-hp-item" data-hp-builtin="${a.id}"><i class="${a.icon}"></i><span>${escapeHtml(a.label)}</span></button>`).join('')}
             </div>` : ''}
-          <div class="str-hp-group">当前楼层消息菜单</div>
-          ${mesActions.length ? `
-            <div class="str-hp-grid">
-              ${mesActions.map((a, i) => `<button type="button" class="str-hp-item" data-hp-mes="${i}"><i class="${escapeHtml(a.icon)}"></i><span>${escapeHtml(a.label)}</span></button>`).join('')}
-            </div>` : '<div class="str-hp-empty">当前楼层没有可用按钮（先打开一条消息再试）</div>'}
+          ${menuHtml}
         </div>
-        <div class="str-hp-hint">消息菜单按钮会转发给本楼的原生按钮；弹窗类按钮可能定位到屏幕左上角。</div>
+        <div class="str-hp-hint">消息菜单按钮直接调用「消息操作菜单」的动作，名称与图标实时读取；弹窗类动作可能定位到屏幕左上角。</div>
       </div>
     `;
 
@@ -6904,12 +6967,8 @@ const readerModals = (() => {
     el.querySelectorAll('[data-hp-builtin]').forEach((btn) => {
       btn.addEventListener('click', () => close({ type: 'builtin', id: btn.dataset.hpBuiltin }));
     });
-    el.querySelectorAll('[data-hp-mes]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const item = mesActions[Number(btn.dataset.hpMes)];
-        if (!item) return;
-        close({ type: 'mes', sel: item.sel, icon: item.icon, label: item.label });
-      });
+    el.querySelectorAll('[data-hp-token]').forEach((btn) => {
+      btn.addEventListener('click', () => close({ type: 'stqm', token: btn.dataset.hpToken }));
     });
 
     el.classList.add('is-visible');
@@ -7246,11 +7305,14 @@ const readerPanel = (() => {
   }
 
   function headerEntryMeta(entry) {
-    if (entry.type === 'mes') {
-      return { icon: entry.icon || 'fa-solid fa-ellipsis', label: `${entry.label || '楼层按钮'} · 楼层` };
-    }
-    const meta = HEADER_BUILTIN_ACTIONS.find((a) => a.id === entry.id);
-    return { icon: meta?.icon || 'fa-solid fa-circle', label: meta?.label || entry.id };
+    let meta = null;
+    try { meta = readerChrome.resolveHeaderEntry(entry); } catch {}
+    const icon = meta?.icon || 'fa-solid fa-circle';
+    const visible = !meta || meta.visible !== false;
+    let label = meta?.label || entry.id || entry.token || '按钮';
+    if (entry.type === 'stqm') label = visible ? `${label} · 菜单` : `${label}（不可用）`;
+    else if (!visible) label = `${label}（不可用）`;
+    return { icon, label, danger: Boolean(meta?.danger) };
   }
 
   function renderHeaderBtnList() {

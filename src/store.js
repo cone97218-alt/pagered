@@ -24,19 +24,24 @@ const store = (() => {
   function sanitizeHeaderButtons(raw) {
     if (!Array.isArray(raw)) return DEFAULT_PREFS.headerButtons.map((b) => Object.assign({}, b));
     const out = [];
+    const seen = new Set();
     for (const item of raw) {
       if (out.length >= MAX_HEADER_BUTTONS) break;
       if (!item || typeof item !== 'object') continue;
+      let entry = null;
       if (item.type === 'builtin' && HEADER_BUILTIN_ACTIONS.some((a) => a.id === item.id)) {
-        out.push({ type: 'builtin', id: item.id });
+        entry = { type: 'builtin', id: item.id };
+      } else if (item.type === 'stqm' && typeof item.token === 'string' && item.token.trim()) {
+        entry = { type: 'stqm', token: item.token.trim().slice(0, 200) };
       } else if (item.type === 'mes' && typeof item.sel === 'string' && item.sel.trim()) {
-        out.push({
-          type: 'mes',
-          sel: item.sel.trim(),
-          icon: typeof item.icon === 'string' ? item.icon : '',
-          label: typeof item.label === 'string' ? item.label.slice(0, 24) : '楼层按钮',
-        });
+        // Legacy entries created by the old DOM-scan picker: st-menu tokens the same selector
+        entry = { type: 'stqm', token: `native:mesbar::sel:${item.sel.trim()}`.slice(0, 200) };
       }
+      if (!entry) continue;
+      const key = entry.type === 'builtin' ? `builtin:${entry.id}` : `stqm:${entry.token}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(entry);
     }
     return out;
   }

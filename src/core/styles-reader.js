@@ -427,6 +427,11 @@ body.str-reading.str-mode-pure .str-head-btn-clone {
 body.str-reading.str-mode-pure .str-head-btn[hidden] {
   display: none !important;
 }
+body.str-reading.str-mode-pure .str-head-btn.is-danger,
+body.str-reading.str-mode-pure .str-head-btn-clone.is-danger {
+  color: #c05046 !important;
+  opacity: 0.88 !important;
+}
 
 body.str-reading.str-mode-pure #str-head-actions,
 body.str-reading.str-mode-pure .str-head-actions {

@@ -301,11 +301,14 @@ const readerPanel = (() => {
   }
 
   function headerEntryMeta(entry) {
-    if (entry.type === 'mes') {
-      return { icon: entry.icon || 'fa-solid fa-ellipsis', label: `${entry.label || '楼层按钮'} · 楼层` };
-    }
-    const meta = HEADER_BUILTIN_ACTIONS.find((a) => a.id === entry.id);
-    return { icon: meta?.icon || 'fa-solid fa-circle', label: meta?.label || entry.id };
+    let meta = null;
+    try { meta = readerChrome.resolveHeaderEntry(entry); } catch {}
+    const icon = meta?.icon || 'fa-solid fa-circle';
+    const visible = !meta || meta.visible !== false;
+    let label = meta?.label || entry.id || entry.token || '按钮';
+    if (entry.type === 'stqm') label = visible ? `${label} · 菜单` : `${label}（不可用）`;
+    else if (!visible) label = `${label}（不可用）`;
+    return { icon, label, danger: Boolean(meta?.danger) };
   }
 
   function renderHeaderBtnList() {

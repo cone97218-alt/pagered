@@ -16,38 +16,87 @@ const readerChrome = (() => {
     return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
   }
 
-  function resolveMesButton(entry) {
-    let mes = null;
-    try { mes = readerEngine.getActiveMessage(); } catch { return null; }
-    if (!mes || !entry?.sel) return null;
-    try { return mes.querySelector(entry.sel); } catch { return null; }
+  // === ST-QuickMenu (消息操作菜单) companion bridge ===
+  // We do NOT scan .mes_buttons ourselves and we deliberately store only a token:
+  // labels/icons/availability come live from the menu script, so aliases and custom
+  // icons stay in sync and there is exactly one implementation of every action.
+  function stqmApi() {
+    const api = host.STQuickMenu;
+    return api && typeof api.listActions === 'function' && typeof api.runAction === 'function' ? api : null;
   }
 
-  function isEntryVisible(entry) {
-    if (!entry) return false;
-    if (entry.type === 'builtin') {
-      if (entry.id === 'catalog') return typeof host.STCatalog?.open === 'function';
-      return Boolean(builtinMeta(entry.id));
+  function buildStqmContext() {
+    let mes = null;
+    try { mes = readerEngine.getActiveMessage(); } catch {}
+    const parsed = mes ? Number(mes.getAttribute('mesid')) : NaN;
+    const mesId = Number.isFinite(parsed) ? parsed : null;
+    const isUser = Boolean(mes && mes.getAttribute('is_user') === 'true');
+    const isLatest = Boolean(mes && mes.classList.contains('last_mes'));
+    return {
+      hasMessage: Boolean(mes && mesId != null),
+      mesId,
+      mesEl: mes,
+      isLatest,
+      isUser,
+      isLatestAi: isLatest && !isUser,
+    };
+  }
+
+  let stqmCache = { key: '', at: 0, list: [], api: null };
+  function getStqmActions() {
+    const api = stqmApi();
+    if (!api) return null;
+    const mes = (() => { try { return readerEngine.getActiveMessage(); } catch { return null; } })();
+    const key = mes ? `${mes.getAttribute('mesid') || ''}|${mes.getAttribute('is_user') || ''}` : '';
+    const now = host.performance.now();
+    if (stqmCache.api === api && stqmCache.key === key && now - stqmCache.at < 500) return stqmCache.list;
+    let list = [];
+    try { list = api.listActions(buildStqmContext()) || []; } catch {}
+    stqmCache = { key, at: now, list, api };
+    return list;
+  }
+
+  function findStqmAction(entry) {
+    const list = getStqmActions();
+    if (!list || !entry?.token) return null;
+    return list.find((a) => a.token === entry.token) || null;
+  }
+
+  function resolveHeaderEntry(entry) {
+    if (!entry) return { icon: 'fa-solid fa-circle', label: '', visible: false, danger: false };
+    if (entry.type === 'stqm') {
+      const hit = findStqmAction(entry);
+      if (!hit) return { icon: 'fa-solid fa-ellipsis', label: '菜单操作（不可用）', visible: false, danger: false };
+      return {
+        icon: hit.icon || 'fa-solid fa-ellipsis',
+        label: hit.label || hit.token,
+        tooltip: hit.tooltip || hit.label || '',
+        visible: true,
+        danger: Boolean(hit.danger),
+      };
     }
-    if (entry.type === 'mes') {
-      const btn = resolveMesButton(entry);
-      if (!btn) return false;
-      if (btn.hidden || btn.getAttribute('aria-hidden') === 'true') return false;
-      const cs = host.getComputedStyle?.(btn);
-      return !cs || cs.display !== 'none';
-    }
-    return false;
+    const meta = builtinMeta(entry.id);
+    const visible = entry.id === 'catalog'
+      ? typeof host.STCatalog?.open === 'function'
+      : Boolean(meta);
+    return {
+      icon: meta?.icon || 'fa-solid fa-circle',
+      label: meta?.label || entry.id || '',
+      tooltip: meta?.label || '',
+      visible,
+      danger: false,
+    };
   }
 
   function runHeaderAction(entry) {
     if (!entry) return;
-    if (entry.type === 'mes') {
-      const btn = resolveMesButton(entry);
-      if (!btn) {
-        notify('info', '当前楼层没有这个按钮');
+    if (entry.type === 'stqm') {
+      const api = stqmApi();
+      if (!api) {
+        notify('info', '未检测到「消息操作菜单」脚本');
         return;
       }
-      try { btn.click(); } catch {}
+      Promise.resolve(api.runAction(entry.token, buildStqmContext())).catch(() => {});
       return;
     }
     switch (entry.id) {
@@ -75,14 +124,14 @@ const readerChrome = (() => {
   }
 
   function makeHeaderButton(entry) {
+    const meta = resolveHeaderEntry(entry);
     const btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = 'str-head-btn';
-    btn.setAttribute('data-str-head-action', entry.type === 'mes' ? 'mes' : entry.id);
-    const meta = entry.type === 'builtin' ? builtinMeta(entry.id) : null;
-    const icon = entry.type === 'mes' ? (entry.icon || 'fa-solid fa-ellipsis') : (meta?.icon || 'fa-solid fa-circle');
-    btn.innerHTML = `<i class="${escapeHtml(icon)}"></i>`;
-    btn.title = entry.type === 'mes' ? (entry.label || '楼层按钮') : (meta?.label || '');
+    btn.setAttribute('data-str-head-action', entry.type === 'stqm' ? 'stqm' : entry.id);
+    if (meta.danger) btn.classList.add('is-danger');
+    btn.innerHTML = `<i class="${escapeHtml(meta.icon)}"></i>`;
+    btn.title = meta.tooltip || meta.label || '';
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       runHeaderAction(entry);
@@ -99,14 +148,15 @@ const readerChrome = (() => {
       try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
     })();
     for (const entry of list) {
-      parts.push(`${entry.type}:${entry.id || ''}:${entry.sel || ''}:${isEntryVisible(entry) ? 1 : 0}`);
+      const meta = resolveHeaderEntry(entry);
+      parts.push(`${entry.type}:${entry.id || entry.token || ''}:${meta.visible ? 1 : 0}:${meta.icon}:${meta.label}`);
     }
     const sig = `${mesId}|${parts.join('|')}`;
     if (headActionsEl.getAttribute('data-sig') === sig) return;
     headActionsEl.setAttribute('data-sig', sig);
     headActionsEl.replaceChildren();
     for (const entry of list) {
-      if (!isEntryVisible(entry)) continue;
+      if (!resolveHeaderEntry(entry).visible) continue;
       headActionsEl.appendChild(makeHeaderButton(entry));
     }
   }
@@ -235,5 +285,5 @@ const readerChrome = (() => {
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, getElements, isChromeNode };
+  return { mount, unmount, update, setQuickPageText, getElements, isChromeNode, resolveHeaderEntry };
 })();
