@@ -17,12 +17,15 @@ const readerChrome = (() => {
   }
 
   // === ST-QuickMenu (消息操作菜单) companion bridge ===
-  // We do NOT scan .mes_buttons ourselves and we deliberately store only a token:
+  // We do NOT scan any ST menu ourselves and we deliberately store only an id:
   // labels/icons/availability come live from the menu script, so aliases and custom
   // icons stay in sync and there is exactly one implementation of every action.
   function stqmApi() {
     const api = host.STQuickMenu;
-    return api && typeof api.listActions === 'function' && typeof api.runAction === 'function' ? api : null;
+    if (!api) return null;
+    const canResolve = typeof api.resolveButtons === 'function' || typeof api.listActions === 'function';
+    const canRun = typeof api.runButton === 'function' || typeof api.runAction === 'function';
+    return canResolve && canRun ? api : null;
   }
 
   function buildStqmContext() {
@@ -42,10 +45,9 @@ const readerChrome = (() => {
     };
   }
 
+  // Legacy (menu-only) fallback for an older ST-QuickMenu build: cached for 500ms.
   let stqmCache = { key: '', at: 0, list: [], api: null };
-  function getStqmActions() {
-    const api = stqmApi();
-    if (!api) return null;
+  function legacyMenuActions(api) {
     const mes = (() => { try { return readerEngine.getActiveMessage(); } catch { return null; } })();
     const key = mes ? `${mes.getAttribute('mesid') || ''}|${mes.getAttribute('is_user') || ''}` : '';
     const now = host.performance.now();
@@ -56,36 +58,76 @@ const readerChrome = (() => {
     return list;
   }
 
-  function findStqmAction(entry) {
-    const list = getStqmActions();
-    if (!list || !entry?.token) return null;
-    return list.find((a) => a.token === entry.token) || null;
+  function resolveStqmEntry(entry) {
+    const api = host.STQuickMenu;
+    if (!api || !entry?.token) return null;
+    // New catalog API: targeted resolution of the one id we need (no full scan).
+    if (typeof api.resolveButtons === 'function') {
+      let list = [];
+      try { list = api.resolveButtons([entry.token], buildStqmContext()) || []; } catch {}
+      const hit = Array.isArray(list) ? list[0] : null;
+      if (!hit || !hit.label || hit.available === false) return null;
+      return hit;
+    }
+    if (typeof api.listActions === 'function') {
+      const hit = legacyMenuActions(api).find((a) => a.token === entry.token);
+      if (!hit) return null;
+      return { id: entry.token, label: hit.label, icon: hit.icon, danger: Boolean(hit.danger), available: true };
+    }
+    return null;
   }
 
-  function resolveHeaderEntry(entry) {
+  // One batched resolution per header render (never one call per button).
+  function resolveStqmBatch(entries) {
+    const map = new Map();
+    const api = host.STQuickMenu;
+    const tokens = entries.filter((e) => e.type === 'stqm' && e.token).map((e) => e.token);
+    if (!api || !tokens.length) return map;
+    if (typeof api.resolveButtons === 'function') {
+      let list = [];
+      try { list = api.resolveButtons(tokens, buildStqmContext()) || []; } catch {}
+      for (const item of list) {
+        if (item && item.id) map.set(item.id, item);
+      }
+      return map;
+    }
+    if (typeof api.listActions === 'function') {
+      const menu = legacyMenuActions(api);
+      for (const token of tokens) {
+        const hit = menu.find((a) => a.token === token);
+        if (hit) map.set(token, { id: token, label: hit.label, icon: hit.icon, danger: hit.danger, available: true });
+      }
+    }
+    return map;
+  }
+
+  function headerEntryMeta(entry, stqmMap) {
     if (!entry) return { icon: 'fa-solid fa-circle', label: '', visible: false, danger: false };
     if (entry.type === 'stqm') {
-      const hit = findStqmAction(entry);
-      if (!hit) return { icon: 'fa-solid fa-ellipsis', label: '菜单操作（不可用）', visible: false, danger: false };
+      const hit = stqmMap ? stqmMap.get(entry.token) : resolveStqmEntry(entry);
+      if (!hit || !hit.label || hit.available === false) {
+        return { icon: 'fa-solid fa-ellipsis', label: '菜单操作（不可用）', visible: false, danger: false };
+      }
       return {
         icon: hit.icon || 'fa-solid fa-ellipsis',
-        label: hit.label || hit.token,
-        tooltip: hit.tooltip || hit.label || '',
+        label: hit.label,
+        tooltip: hit.label,
         visible: true,
         danger: Boolean(hit.danger),
       };
     }
     const meta = builtinMeta(entry.id);
-    const visible = entry.id === 'catalog'
-      ? typeof host.STCatalog?.open === 'function'
-      : Boolean(meta);
     return {
       icon: meta?.icon || 'fa-solid fa-circle',
       label: meta?.label || entry.id || '',
       tooltip: meta?.label || '',
-      visible,
+      visible: Boolean(meta),
       danger: false,
     };
+  }
+
+  function resolveHeaderEntry(entry) {
+    return headerEntryMeta(entry, null);
   }
 
   function runHeaderAction(entry) {
@@ -96,13 +138,13 @@ const readerChrome = (() => {
         notify('info', '未检测到「消息操作菜单」脚本');
         return;
       }
-      Promise.resolve(api.runAction(entry.token, buildStqmContext())).catch(() => {});
+      const runner = typeof api.runButton === 'function' ? api.runButton : api.runAction;
+      try {
+        Promise.resolve(runner.call(api, entry.token, buildStqmContext())).catch(() => {});
+      } catch {}
       return;
     }
     switch (entry.id) {
-      case 'catalog':
-        try { host.STCatalog?.open?.(); } catch {}
-        break;
       case 'panel':
         readerPanel.open();
         break;
@@ -112,19 +154,12 @@ const readerChrome = (() => {
       case 'input':
         readerEngine.setBotBar(true);
         break;
-      case 'prev':
-        readerEngine.turn(-1);
-        break;
-      case 'next':
-        readerEngine.turn(1);
-        break;
       default:
         break;
     }
   }
 
-  function makeHeaderButton(entry) {
-    const meta = resolveHeaderEntry(entry);
+  function makeHeaderButton(entry, meta) {
     const btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = 'str-head-btn';
@@ -143,22 +178,25 @@ const readerChrome = (() => {
     if (!headActionsEl) return;
     let list = [];
     try { list = store.get().headerButtons || []; } catch {}
+    const stqmMap = resolveStqmBatch(list);
     const parts = [];
+    const metas = [];
     const mesId = (() => {
       try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
     })();
     for (const entry of list) {
-      const meta = resolveHeaderEntry(entry);
+      const meta = headerEntryMeta(entry, stqmMap);
+      metas.push(meta);
       parts.push(`${entry.type}:${entry.id || entry.token || ''}:${meta.visible ? 1 : 0}:${meta.icon}:${meta.label}`);
     }
     const sig = `${mesId}|${parts.join('|')}`;
     if (headActionsEl.getAttribute('data-sig') === sig) return;
     headActionsEl.setAttribute('data-sig', sig);
     headActionsEl.replaceChildren();
-    for (const entry of list) {
-      if (!resolveHeaderEntry(entry).visible) continue;
-      headActionsEl.appendChild(makeHeaderButton(entry));
-    }
+    list.forEach((entry, i) => {
+      if (!metas[i].visible) return;
+      headActionsEl.appendChild(makeHeaderButton(entry, metas[i]));
+    });
   }
 
   function ensure() {

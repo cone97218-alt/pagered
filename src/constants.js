@@ -180,14 +180,13 @@ const CENTER_TAP_ACTIONS = [
   { id: 'bars', label: '顶底两栏' },
 ];
 
-// Built-in actions available for the Pure Book Mode header (customizable per user)
+// Built-in actions available for the Pure Book Mode header (customizable per user).
+// Chapter catalog / prev-next chapter are deliberately NOT here: they belong to other
+// scripts (ST-Catalog, message menu) and are added from the button catalog instead.
 const HEADER_BUILTIN_ACTIONS = [
-  { id: 'catalog', label: '章节目录', icon: 'fa-solid fa-list' },
   { id: 'panel', label: '阅读设置', icon: 'fa-solid fa-sliders' },
   { id: 'bars', label: '顶底两栏', icon: 'fa-solid fa-window-maximize' },
   { id: 'input', label: '输入框', icon: 'fa-solid fa-keyboard' },
-  { id: 'prev', label: '上一章', icon: 'fa-solid fa-chevron-left' },
-  { id: 'next', label: '下一章', icon: 'fa-solid fa-chevron-right' },
 ];
 
 const MAX_HEADER_BUTTONS = 8;
@@ -245,7 +244,6 @@ const DEFAULT_PREFS = {
   autoFollowNew: true,
   centerTapAction: 'panel', // 'none' | 'panel' | 'catalog' | 'bars'
   headerButtons: [
-    { type: 'builtin', id: 'catalog' },
     { type: 'builtin', id: 'panel' },
   ],
   tapFlipLayout: 'standard', // 'standard' | 'onehand' | 'left'

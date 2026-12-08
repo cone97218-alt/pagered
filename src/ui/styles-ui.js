@@ -747,6 +747,52 @@ function buildUiCss() {
   font-size: 14.5px;
   font-weight: 600;
 }
+.str-hp-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--str-ui-subtle);
+  border: 1px solid var(--str-ui-border);
+  color: var(--str-ui-muted);
+  flex: 0 0 auto;
+}
+.str-hp-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--str-ui-fg);
+  font-size: 12.5px;
+  padding: 2px 0;
+}
+.str-hp-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-hp-tag {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-muted);
+}
+.str-hp-tag.is-hidden {
+  color: var(--str-ui-danger);
+}
+.str-hp-tag.is-external {
+  color: var(--str-ui-accent);
+  background: transparent;
+  border: 1px solid var(--str-ui-border);
+}
 .str-hp-scroll {
   flex: 1 1 auto;
   overflow-y: auto;
