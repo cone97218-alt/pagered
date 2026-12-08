@@ -986,6 +986,63 @@ const readerEngine = (() => {
     return true;
   }
 
+  function getReadingPosition() {
+    if (!isReadingActive() || !activeMes) return null;
+    const parsed = Number(activeMes.getAttribute('mesid'));
+    if (!Number.isFinite(parsed)) return null;
+    const isScroll = getActiveFlipMode() === 'scroll';
+    const vp = getScrollViewport(activeMes);
+    const maxSc = isScroll && vp ? Math.max(0, vp.scrollHeight - vp.clientHeight) : 0;
+    return {
+      mesId: parsed,
+      mode: isScroll ? 'scroll' : 'paged',
+      page,
+      totalPages,
+      ratio: isScroll
+        ? (maxSc > 2 ? vp.scrollTop / maxSc : 0)
+        : (totalPages > 1 ? page / (totalPages - 1) : 0),
+      scrollTop: isScroll && vp ? vp.scrollTop : 0,
+    };
+  }
+
+  // Restore a snapshot produced by getReadingPosition() (used by ST-Catalog's "return to origin")
+  function restoreReadingPosition(pos) {
+    if (!isReadingActive() || !chatEl || !pos) return false;
+    const parsed = Number(pos.mesId);
+    if (!Number.isFinite(parsed)) return false;
+    let target = null;
+    try {
+      target = chatEl.querySelector(`:scope > .mes[mesid="${CSS.escape(String(parsed))}"]`);
+    } catch {}
+    if (!target) return false;
+
+    cancelRestoreGuard();
+    pageAnimator.cancel();
+    fullscreenShell.closeBars();
+    if (target !== activeMes) selectMessage(target, false);
+
+    if (getActiveFlipMode() === 'scroll') {
+      const vp = getScrollViewport(activeMes);
+      if (vp) {
+        const maxSc = Math.max(0, vp.scrollHeight - vp.clientHeight);
+        const wantTop = Number.isFinite(Number(pos.scrollTop))
+          ? Number(pos.scrollTop)
+          : maxSc * (Math.max(0, Math.min(1, Number(pos.ratio) || 0)));
+        vp.scrollTop = Math.max(0, Math.min(maxSc, wantTop));
+      }
+      updateIndicators();
+      saveCurrentProgress();
+    } else {
+      const want = Number.isFinite(Number(pos.page)) ? Math.floor(Number(pos.page)) : 0;
+      page = Math.max(0, Math.min(totalPages - 1, want));
+      layout();
+      updateIndicators();
+      saveCurrentProgress();
+    }
+    markStableAnchor();
+    return true;
+  }
+
   function setEnabled(val) {
     const next = Boolean(val);
     const shouldBeActive = next && hasChatMessages();
@@ -1210,6 +1267,8 @@ const readerEngine = (() => {
     jumpToMessage,
     focusMark,
     goEdge,
+    getReadingPosition,
+    restoreReadingPosition,
     setBotBar: fullscreenShell.setBotBar,
     setTopBar: fullscreenShell.setTopBar,
     getStatus,

@@ -56,6 +56,8 @@ const ecosystemBridge = (() => {
       toggleSettings: () => readerPanel.toggle(),
       jumpToMessage: (mesId, opts) => readerEngine.jumpToMessage(mesId, opts),
       focusMark: (mesEl, markEl) => readerEngine.focusMark(mesEl, markEl),
+      getPosition: () => readerEngine.getReadingPosition(),
+      restorePosition: (pos) => readerEngine.restoreReadingPosition(pos),
       turnPage: (dir) => readerEngine.turn(dir > 0 ? 1 : -1, false),
       goEdge: (edge, scope) => readerEngine.goEdge(edge, scope),
       relayout: () => readerEngine.layout(),
