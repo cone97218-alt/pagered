@@ -369,21 +369,21 @@ const readerModals = (() => {
     </button>`;
   }
 
-  function openHeaderActionPicker({ existing = [] } = {}) {
+  function openHeaderActionPicker({ existing = [], onPick = null } = {}) {
     settlePending();
     cancelValue = null;
     const el = ensureRoot();
     el.setAttribute('data-str-ui-skin', resolvePanelSkin());
-    const usedBuiltin = new Set(existing.filter((e) => e.type === 'builtin').map((e) => e.id));
-    const usedTokens = new Set(existing.filter((e) => e.type === 'stqm').map((e) => e.token));
-    const builtins = HEADER_BUILTIN_ACTIONS.filter((a) => !usedBuiltin.has(a.id));
     const catalog = collectCatalogEntries();
-    const entries = catalog ? catalog.filter((e) => e.token && !usedTokens.has(e.token)) : [];
+    const chosen = Array.isArray(existing) ? existing.slice() : [];
+    const max = MAX_HEADER_BUTTONS;
+    // 有 onPick 时保持弹窗打开、连续添加；没有则维持旧行为（选中即关闭并返回）
+    const continuous = typeof onPick === 'function';
 
     el.innerHTML = `
       <div class="str-hp-card" role="dialog" aria-modal="true">
         <div class="str-hp-head">
-          <span class="str-hp-title">添加顶栏按钮</span>
+          <span class="str-hp-title">添加顶栏按钮 <span class="str-hp-count" data-hp-count></span></span>
           <button type="button" class="str-icon-btn" data-hp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="str-hp-search">
@@ -391,17 +391,29 @@ const readerModals = (() => {
           <input type="text" data-hp-search placeholder="搜索按钮" autocomplete="off" spellcheck="false">
         </div>
         <div class="str-hp-scroll" data-hp-scroll></div>
-        <div class="str-hp-hint">消息菜单按钮直接调用「消息操作菜单」的动作，名称与图标实时读取；「外部」是扩展直接塞进 QR 栏的按钮，稳定身份取自它的 id/data 属性，只有「外部·按文字」才会因改名失效。</div>
+        <div class="str-hp-hint">${continuous ? '选中的按钮会立即加入顶栏，弹窗保持打开，可连续添加；点右上角关闭。' : ''}消息菜单按钮直接调用「消息操作菜单」的动作，名称与图标实时读取；「外部」是扩展直接塞进 QR 栏的按钮，稳定身份取自它的 id/data 属性，只有「外部·按文字」才会因改名失效。</div>
       </div>
     `;
 
     const scroll = el.querySelector('[data-hp-scroll]');
     const search = el.querySelector('[data-hp-search]');
+    const countEl = el.querySelector('[data-hp-count]');
     let query = '';
 
     const render = () => {
       const q = query.trim().toLowerCase();
+      const usedBuiltin = new Set(chosen.filter((e) => e.type === 'builtin').map((e) => e.id));
+      const usedTokens = new Set(chosen.filter((e) => e.type === 'stqm').map((e) => e.token));
+      const builtins = HEADER_BUILTIN_ACTIONS.filter((a) => !usedBuiltin.has(a.id));
+      const entries = catalog ? catalog.filter((e) => e.token && !usedTokens.has(e.token)) : [];
+      const full = chosen.length >= max;
+      const keepTop = scroll.scrollTop;
       const parts = [];
+
+      if (full) {
+        parts.push(`<div class="str-hp-empty">已达到 ${max} 个上限，请先在面板里移除一个再继续添加。</div>`);
+      }
+
       if (builtins.length) {
         const shown = builtins.filter((a) => !q || `${a.label} ${a.id}`.toLowerCase().includes(q));
         if (shown.length) {
@@ -432,6 +444,8 @@ const readerModals = (() => {
       }
 
       scroll.innerHTML = parts.join('');
+      scroll.scrollTop = keepTop;
+      if (countEl) countEl.textContent = `${chosen.length}/${max}`;
     };
 
     render();
@@ -441,14 +455,31 @@ const readerModals = (() => {
       render();
     });
 
+    const addEntry = (entry) => {
+      if (chosen.length >= max) {
+        notify('warning', `最多添加 ${max} 个顶栏按钮`);
+        return;
+      }
+      if (!continuous) {
+        close(entry);
+        return;
+      }
+      const keyOf = (item) => (item.type === 'builtin' ? `builtin:${item.id}` : `stqm:${item.token}`);
+      const nextKey = keyOf(entry);
+      if (chosen.some((item) => keyOf(item) === nextKey)) return;
+      chosen.push(entry);
+      try { onPick(entry); } catch (err) { console.error('[ST-PageRed] onPick failed:', err); }
+      render();
+    };
+
     scroll?.addEventListener('click', (e) => {
       const tokenBtn = e.target.closest('[data-hp-token]');
       if (tokenBtn) {
-        close({ type: 'stqm', token: tokenBtn.dataset.hpToken });
+        addEntry({ type: 'stqm', token: tokenBtn.dataset.hpToken });
         return;
       }
       const builtinBtn = e.target.closest('[data-hp-builtin]');
-      if (builtinBtn) close({ type: 'builtin', id: builtinBtn.dataset.hpBuiltin });
+      if (builtinBtn) addEntry({ type: 'builtin', id: builtinBtn.dataset.hpBuiltin });
     });
 
     el.querySelector('[data-hp-close]')?.addEventListener('click', () => close(null));

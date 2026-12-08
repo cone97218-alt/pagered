@@ -643,8 +643,18 @@ const readerPanel = (() => {
           notify('warning', `最多添加 ${MAX_HEADER_BUTTONS} 个顶栏按钮`);
           return;
         }
-        const picked = await readerModals.openHeaderActionPicker({ existing: list });
-        if (picked) store.update({ headerButtons: list.concat([picked]) });
+        await readerModals.openHeaderActionPicker({
+          existing: list,
+          onPick: (entry) => {
+            const cur = (store.get().headerButtons || []).slice();
+            if (cur.length >= MAX_HEADER_BUTTONS) {
+              notify('warning', `最多添加 ${MAX_HEADER_BUTTONS} 个顶栏按钮`);
+              return;
+            }
+            cur.push(entry);
+            store.update({ headerButtons: cur });
+          },
+        });
       } else if (act === 'font-file') {
         root.querySelector('[data-font-file]')?.click();
       } else if (act === 'font-url') {

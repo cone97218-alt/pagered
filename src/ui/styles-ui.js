@@ -755,6 +755,13 @@ function buildUiCss() {
   font-size: 14.5px;
   font-weight: 600;
 }
+.str-hp-count {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--str-ui-muted);
+  font-variant-numeric: tabular-nums;
+}
 .str-hp-search {
   display: flex;
   align-items: center;
