@@ -77,18 +77,26 @@ const readerChrome = (() => {
     return null;
   }
 
-  // One batched resolution per header render (never one call per button).
+  // One batched resolution per header render, cached until st-menu reports a new revision.
+  let stqmBatchCache = { key: '', map: new Map() };
   function resolveStqmBatch(entries) {
     const map = new Map();
     const api = host.STQuickMenu;
     const tokens = entries.filter((e) => e.type === 'stqm' && e.token).map((e) => e.token);
     if (!api || !tokens.length) return map;
     if (typeof api.resolveButtons === 'function') {
+      const mesId = (() => {
+        try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
+      })();
+      const revision = typeof api.getRevision === 'function' ? api.getRevision() : null;
+      const cacheKey = `${revision === null ? 'legacy' : revision}|${mesId}|${tokens.join('\u0001')}`;
+      if (revision !== null && stqmBatchCache.key === cacheKey) return stqmBatchCache.map;
       let list = [];
       try { list = api.resolveButtons(tokens, buildStqmContext()) || []; } catch {}
       for (const item of list) {
         if (item && item.id) map.set(item.id, item);
       }
+      if (revision !== null) stqmBatchCache = { key: cacheKey, map };
       return map;
     }
     if (typeof api.listActions === 'function') {

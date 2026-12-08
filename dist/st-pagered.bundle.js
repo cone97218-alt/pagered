@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 1ac63bd2 | 2026-12-08T03:40:20.474Z
+// ST-PageRed Bundle | build 325f4536 | 2026-12-08T03:49:14.613Z
 (function () {
   'use strict';
-  const BUILD_HASH = '1ac63bd2';
+  const BUILD_HASH = '325f4536';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -3383,18 +3383,26 @@ const readerChrome = (() => {
     return null;
   }
 
-  // One batched resolution per header render (never one call per button).
+  // One batched resolution per header render, cached until st-menu reports a new revision.
+  let stqmBatchCache = { key: '', map: new Map() };
   function resolveStqmBatch(entries) {
     const map = new Map();
     const api = host.STQuickMenu;
     const tokens = entries.filter((e) => e.type === 'stqm' && e.token).map((e) => e.token);
     if (!api || !tokens.length) return map;
     if (typeof api.resolveButtons === 'function') {
+      const mesId = (() => {
+        try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
+      })();
+      const revision = typeof api.getRevision === 'function' ? api.getRevision() : null;
+      const cacheKey = `${revision === null ? 'legacy' : revision}|${mesId}|${tokens.join('\u0001')}`;
+      if (revision !== null && stqmBatchCache.key === cacheKey) return stqmBatchCache.map;
       let list = [];
       try { list = api.resolveButtons(tokens, buildStqmContext()) || []; } catch {}
       for (const item of list) {
         if (item && item.id) map.set(item.id, item);
       }
+      if (revision !== null) stqmBatchCache = { key: cacheKey, map };
       return map;
     }
     if (typeof api.listActions === 'function') {
@@ -3869,23 +3877,6 @@ const readerGestures = (() => {
     return false;
   }
 
-  // Shadow-DOM widgets (柏宝绘 cards, other extensions) retarget events to their host element,
-  // so closest() cannot see inner buttons. Treat any shadow host inside the chat as interactive.
-  function isShadowInteractive(e, rootEl) {
-    if (typeof e?.composedPath !== 'function') return false;
-    const path = e.composedPath();
-    for (const node of path) {
-      if (node === rootEl) break;
-      if (!node || node.nodeType !== 1) continue;
-      if (node.shadowRoot) return true;
-    }
-    return false;
-  }
-
-  function isInteractive(e, rootEl) {
-    return isInteractiveTarget(e?.target) || isShadowInteractive(e, rootEl);
-  }
-
   function isInsideScrollableSubcard(chatEl, target) {
     let el = target;
     while (el && el !== chatEl) {
@@ -3919,7 +3910,7 @@ const readerGestures = (() => {
       const canSwipeBars = Boolean(store.get().swipeBarsEnabled && flipMode !== 'vertical' && fullscreenShell.hasAnyHiddenBar());
       if (!canSwipeFlip && !canSwipeBars) return;
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.isRecentlyClosed(350)) return;
-      if (isInteractive(e, chatEl) || isInsideScrollableSubcard(chatEl, e.target)) return;
+      if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(chatEl, e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -4039,7 +4030,7 @@ const readerGestures = (() => {
 
     onHost(chatEl, 'click', (e) => {
       if (!api.isReadingActive() || host.performance.now() < suppressTapUntil) return;
-      if (isInteractive(e, chatEl)) return;
+      if (isInteractiveTarget(e.target)) return;
       try { if (host.getSelection?.()?.toString()) return; } catch {}
 
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) {
@@ -7045,6 +7036,7 @@ const readerModals = (() => {
           hidden: Boolean(b.hidden),
           inMenu: Boolean(b.inMenu),
           stable: b.stable !== false,
+          external: Boolean(b.external),
         }));
       } catch {
         return [];
@@ -7076,7 +7068,9 @@ const readerModals = (() => {
     const tags = [];
     if (entry.inMenu) tags.push('<em class="str-hp-tag">菜单</em>');
     if (entry.hidden) tags.push('<em class="str-hp-tag is-hidden">已隐藏</em>');
-    if (entry.stable === false) tags.push('<em class="str-hp-tag is-external">外部</em>');
+    if (entry.external) {
+      tags.push(`<em class="str-hp-tag is-external">${entry.stable ? '外部' : '外部·按文字'}</em>`);
+    }
     const glyph = entry.icon ? '' : (Array.from(String(entry.label || '?'))[0] || '?');
     const iconHtml = entry.icon
       ? `<i class="${escapeHtml(entry.icon)}"></i>`
@@ -7110,7 +7104,7 @@ const readerModals = (() => {
           <input type="text" data-hp-search placeholder="搜索按钮" autocomplete="off" spellcheck="false">
         </div>
         <div class="str-hp-scroll" data-hp-scroll></div>
-        <div class="str-hp-hint">消息菜单按钮直接调用「消息操作菜单」的动作，名称与图标实时读取；带「外部」标记的是扩展直接塞进 QR 栏的按钮，靠文字识别，改名后需要重新添加。</div>
+        <div class="str-hp-hint">消息菜单按钮直接调用「消息操作菜单」的动作，名称与图标实时读取；「外部」是扩展直接塞进 QR 栏的按钮，稳定身份取自它的 id/data 属性，只有「外部·按文字」才会因改名失效。</div>
       </div>
     `;
 

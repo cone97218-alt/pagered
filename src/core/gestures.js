@@ -15,23 +15,6 @@ const readerGestures = (() => {
     return false;
   }
 
-  // Shadow-DOM widgets (柏宝绘 cards, other extensions) retarget events to their host element,
-  // so closest() cannot see inner buttons. Treat any shadow host inside the chat as interactive.
-  function isShadowInteractive(e, rootEl) {
-    if (typeof e?.composedPath !== 'function') return false;
-    const path = e.composedPath();
-    for (const node of path) {
-      if (node === rootEl) break;
-      if (!node || node.nodeType !== 1) continue;
-      if (node.shadowRoot) return true;
-    }
-    return false;
-  }
-
-  function isInteractive(e, rootEl) {
-    return isInteractiveTarget(e?.target) || isShadowInteractive(e, rootEl);
-  }
-
   function isInsideScrollableSubcard(chatEl, target) {
     let el = target;
     while (el && el !== chatEl) {
@@ -65,7 +48,7 @@ const readerGestures = (() => {
       const canSwipeBars = Boolean(store.get().swipeBarsEnabled && flipMode !== 'vertical' && fullscreenShell.hasAnyHiddenBar());
       if (!canSwipeFlip && !canSwipeBars) return;
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.isRecentlyClosed(350)) return;
-      if (isInteractive(e, chatEl) || isInsideScrollableSubcard(chatEl, e.target)) return;
+      if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(chatEl, e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -185,7 +168,7 @@ const readerGestures = (() => {
 
     onHost(chatEl, 'click', (e) => {
       if (!api.isReadingActive() || host.performance.now() < suppressTapUntil) return;
-      if (isInteractive(e, chatEl)) return;
+      if (isInteractiveTarget(e.target)) return;
       try { if (host.getSelection?.()?.toString()) return; } catch {}
 
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) {

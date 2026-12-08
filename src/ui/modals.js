@@ -323,6 +323,7 @@ const readerModals = (() => {
           hidden: Boolean(b.hidden),
           inMenu: Boolean(b.inMenu),
           stable: b.stable !== false,
+          external: Boolean(b.external),
         }));
       } catch {
         return [];
@@ -354,7 +355,9 @@ const readerModals = (() => {
     const tags = [];
     if (entry.inMenu) tags.push('<em class="str-hp-tag">菜单</em>');
     if (entry.hidden) tags.push('<em class="str-hp-tag is-hidden">已隐藏</em>');
-    if (entry.stable === false) tags.push('<em class="str-hp-tag is-external">外部</em>');
+    if (entry.external) {
+      tags.push(`<em class="str-hp-tag is-external">${entry.stable ? '外部' : '外部·按文字'}</em>`);
+    }
     const glyph = entry.icon ? '' : (Array.from(String(entry.label || '?'))[0] || '?');
     const iconHtml = entry.icon
       ? `<i class="${escapeHtml(entry.icon)}"></i>`
@@ -388,7 +391,7 @@ const readerModals = (() => {
           <input type="text" data-hp-search placeholder="搜索按钮" autocomplete="off" spellcheck="false">
         </div>
         <div class="str-hp-scroll" data-hp-scroll></div>
-        <div class="str-hp-hint">消息菜单按钮直接调用「消息操作菜单」的动作，名称与图标实时读取；带「外部」标记的是扩展直接塞进 QR 栏的按钮，靠文字识别，改名后需要重新添加。</div>
+        <div class="str-hp-hint">消息菜单按钮直接调用「消息操作菜单」的动作，名称与图标实时读取；「外部」是扩展直接塞进 QR 栏的按钮，稳定身份取自它的 id/data 属性，只有「外部·按文字」才会因改名失效。</div>
       </div>
     `;
 
