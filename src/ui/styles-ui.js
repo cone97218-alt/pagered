@@ -355,6 +355,16 @@ function buildUiCss() {
   color: var(--str-ui-fg);
   font-weight: 600;
 }
+.str-inline-seg-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-radius: 14px;
+  row-gap: 2px;
+}
+.str-inline-seg-wrap button {
+  padding: 4px 8px;
+}
 
 .str-stepper {
   display: inline-flex;
@@ -647,6 +657,152 @@ function buildUiCss() {
 }
 .str-ghost-btn.is-danger {
   color: var(--str-ui-danger);
+}
+
+/* Pure header button editor */
+.str-hbtn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 12.5px;
+  color: var(--str-ui-fg);
+}
+.str-hbtn-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.str-hbtn-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-hbtn-name > i {
+  width: 16px;
+  text-align: center;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
+}
+.str-hbtn-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.str-hbtn-op {
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-fg2);
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.str-hbtn-op:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.str-hbtn-op[data-hbtn="del"] {
+  color: var(--str-ui-danger);
+}
+.str-hbtn-empty {
+  font-size: 12px;
+  color: var(--str-ui-muted);
+  line-height: 1.5;
+}
+.str-hbtn-add {
+  margin-top: 8px;
+}
+
+/* Header action picker */
+.str-hp-card {
+  width: min(380px, 92vw);
+  max-height: min(68dvh, 560px);
+  background: var(--str-ui-bg);
+  color: var(--str-ui-fg);
+  border: 1px solid var(--str-ui-border);
+  border-radius: 18px;
+  padding: 14px 14px 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.30);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.str-hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.str-hp-title {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.str-hp-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.str-hp-group {
+  font-size: 11.5px;
+  color: var(--str-ui-muted);
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+.str-hp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.str-hp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--str-ui-border);
+  border-radius: 10px;
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+}
+.str-hp-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-hp-item > i {
+  width: 15px;
+  text-align: center;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
+}
+.str-hp-empty {
+  font-size: 12px;
+  color: var(--str-ui-muted);
+  padding: 6px 2px;
+}
+.str-hp-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--str-ui-muted);
+  border-top: 1px dashed var(--str-ui-border);
+  padding-top: 8px;
 }
 
 /* Confirm dialog */

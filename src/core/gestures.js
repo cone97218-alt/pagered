@@ -2,7 +2,8 @@
 
 const readerGestures = (() => {
   // Do NOT block #str-header so tapping the header title/blank area smoothly reveals #top-bar!
-  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-footer,#str-badge';
+  // img/canvas + 柏宝绘(div[data-bbi-slot])/媒体容器: 点图与图上按键只作用于扩展本身，不触发翻页/中区。
+  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,img,canvas,[role="button"],[onclick],[contenteditable="true"],.mes_button,.mes_buttons,.rdpc-marker,#str-footer,#str-badge,[data-bbi-slot],.mes_media_wrapper,.mes_media_container';
 
   function isInteractiveTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
@@ -12,6 +13,23 @@ const readerGestures = (() => {
       try { if (target.closest(custom)) return true; } catch {}
     }
     return false;
+  }
+
+  // Shadow-DOM widgets (柏宝绘 cards, other extensions) retarget events to their host element,
+  // so closest() cannot see inner buttons. Treat any shadow host inside the chat as interactive.
+  function isShadowInteractive(e, rootEl) {
+    if (typeof e?.composedPath !== 'function') return false;
+    const path = e.composedPath();
+    for (const node of path) {
+      if (node === rootEl) break;
+      if (!node || node.nodeType !== 1) continue;
+      if (node.shadowRoot) return true;
+    }
+    return false;
+  }
+
+  function isInteractive(e, rootEl) {
+    return isInteractiveTarget(e?.target) || isShadowInteractive(e, rootEl);
   }
 
   function isInsideScrollableSubcard(chatEl, target) {
@@ -47,7 +65,7 @@ const readerGestures = (() => {
       const canSwipeBars = Boolean(store.get().swipeBarsEnabled && flipMode !== 'vertical' && fullscreenShell.hasAnyHiddenBar());
       if (!canSwipeFlip && !canSwipeBars) return;
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.isRecentlyClosed(350)) return;
-      if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(chatEl, e.target)) return;
+      if (isInteractive(e, chatEl) || isInsideScrollableSubcard(chatEl, e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -167,7 +185,7 @@ const readerGestures = (() => {
 
     onHost(chatEl, 'click', (e) => {
       if (!api.isReadingActive() || host.performance.now() < suppressTapUntil) return;
-      if (isInteractiveTarget(e.target)) return;
+      if (isInteractive(e, chatEl)) return;
       try { if (host.getSelection?.()?.toString()) return; } catch {}
 
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) {

@@ -21,6 +21,26 @@ const store = (() => {
     try { await kv.put(val, key); } catch {}
   }
 
+  function sanitizeHeaderButtons(raw) {
+    if (!Array.isArray(raw)) return DEFAULT_PREFS.headerButtons.map((b) => Object.assign({}, b));
+    const out = [];
+    for (const item of raw) {
+      if (out.length >= MAX_HEADER_BUTTONS) break;
+      if (!item || typeof item !== 'object') continue;
+      if (item.type === 'builtin' && HEADER_BUILTIN_ACTIONS.some((a) => a.id === item.id)) {
+        out.push({ type: 'builtin', id: item.id });
+      } else if (item.type === 'mes' && typeof item.sel === 'string' && item.sel.trim()) {
+        out.push({
+          type: 'mes',
+          sel: item.sel.trim(),
+          icon: typeof item.icon === 'string' ? item.icon : '',
+          label: typeof item.label === 'string' ? item.label.slice(0, 24) : '楼层按钮',
+        });
+      }
+    }
+    return out;
+  }
+
   function sanitizePrefs(raw) {
     const out = Object.assign({}, DEFAULT_PREFS);
     if (!raw || typeof raw !== 'object') return out;
@@ -42,6 +62,7 @@ const store = (() => {
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
     if (!PANEL_SKINS.some((m) => m.id === out.panelSkin)) out.panelSkin = 'auto';
+    out.headerButtons = sanitizeHeaderButtons(out.headerButtons);
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
     out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;

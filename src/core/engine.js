@@ -203,6 +203,16 @@ const readerEngine = (() => {
 
   function deactivateReadingDom() {
     pendingSync = false;
+    if (reflowTimer) {
+      host.clearTimeout(reflowTimer);
+      reflowTimer = 0;
+    }
+    if (contentRO) {
+      try { contentRO.disconnect(); } catch {}
+      observedContentMes = null;
+      observedContentCount = 0;
+      observedContentFirst = null;
+    }
     fullscreenShell.reset();
     readerChrome.unmount();
     if (chatEl) {
@@ -213,6 +223,7 @@ const readerEngine = (() => {
     }
     activeMes = null;
     lastActiveMesId = null;
+    stableAnchor = null;
   }
 
   function suspendToWelcome() {
@@ -309,6 +320,7 @@ const readerEngine = (() => {
         if (mt && !pure) mt.style.removeProperty('--str-col-w');
       }
       layout();
+      markStableAnchor();
     } else {
       readerChrome.unmount();
     }
@@ -396,6 +408,199 @@ const readerEngine = (() => {
     });
   }
 
+  // === Content reflow guard (image insertion / 柏宝绘 card hydration) ===
+  // Embedded media changes column height without touching light-DOM text, so the mutation
+  // observer never fires. A ResizeObserver on media/card hosts catches it, then the page is
+  // recomputed around a text anchor so the sentence the user was reading stays in place.
+  let contentRO = null;
+  let observedContentMes = null;
+  let observedContentCount = 0;
+  let observedContentFirst = null;
+  let reflowTimer = 0;
+  let stableAnchor = null;
+  const contentSizes = new WeakMap();
+
+  function applyPageOffset() {
+    if (!activeMes) return;
+    const vp = getScrollViewport(activeMes);
+    if (!vp) return;
+    vp.scrollLeft = Math.round(page * getColumnStep());
+  }
+
+  function firstTextNode(root) {
+    if (!root) return null;
+    if (root.nodeType === 3) return root;
+    try {
+      const walker = doc.createTreeWalker(root, 4 /* SHOW_TEXT */);
+      return walker.nextNode();
+    } catch {
+      return null;
+    }
+  }
+
+  function captureReadingAnchor() {
+    if (typeof doc.caretRangeFromPoint !== 'function') return null;
+    const vp = getScrollViewport();
+    const mt = getMesText();
+    if (!vp || !mt || !activeMes) return null;
+    const vr = vp.getBoundingClientRect();
+    if (vr.width < 40 || vr.height < 40) return null;
+    let range = null;
+    try { range = doc.caretRangeFromPoint(vr.left + 8, vr.top + 8); } catch { return null; }
+    if (!range) return null;
+    let node = range.startContainer;
+    let offset = range.startOffset;
+    if (node && node.nodeType !== 3) {
+      const text = firstTextNode(node);
+      if (text) {
+        node = text;
+        offset = 0;
+      }
+    }
+    if (!node || !mt.contains(node)) return null;
+    let charOffset = null;
+    try {
+      const pre = doc.createRange();
+      pre.selectNodeContents(mt);
+      pre.setEnd(node, offset);
+      charOffset = pre.toString().length;
+    } catch {}
+    return { node, offset, charOffset, mesId: activeMes.getAttribute('mesid') };
+  }
+
+  // Character offset survives an ST re-render that replaces .mes_text (image tag written, message
+  // redrawn): the old text node is gone, but the plain text before the reading point is the same.
+  function resolveCharOffset(mt, target) {
+    if (!Number.isFinite(target) || target < 0) return null;
+    try {
+      const walker = doc.createTreeWalker(mt, 4 /* SHOW_TEXT */);
+      let acc = 0;
+      let node = walker.nextNode();
+      while (node) {
+        const len = node.length || 0;
+        if (acc + len >= target) return { node, offset: Math.max(0, Math.min(len, target - acc)) };
+        acc += len;
+        node = walker.nextNode();
+      }
+    } catch {}
+    return null;
+  }
+
+  function pageForAnchor(anchor) {
+    if (!anchor) return null;
+    if (!activeMes || anchor.mesId !== activeMes.getAttribute('mesid')) return null;
+    const vp = getScrollViewport();
+    const mt = getMesText();
+    if (!vp || !mt) return null;
+    const step = getColumnStep();
+    if (!(step > 0)) return null;
+    let node = anchor.node;
+    let offset = anchor.offset;
+    if (!node || !node.isConnected || !mt.contains(node)) {
+      const resolved = resolveCharOffset(mt, anchor.charOffset);
+      if (!resolved) return null;
+      node = resolved.node;
+      offset = resolved.offset;
+    }
+    let rect = null;
+    try {
+      const range = doc.createRange();
+      if (node.nodeType === 3) {
+        range.setStart(node, Math.min(offset, node.length));
+      } else {
+        range.setStart(node, Math.min(offset, node.childNodes.length));
+      }
+      range.collapse(true);
+      rect = range.getBoundingClientRect();
+    } catch {
+      return null;
+    }
+    if (!rect) return null;
+    const vr = vp.getBoundingClientRect();
+    const offsetX = rect.left - vr.left + vp.scrollLeft;
+    if (!Number.isFinite(offsetX)) return null;
+    return Math.max(0, Math.min(totalPages - 1, Math.floor((offsetX + 6) / step)));
+  }
+
+  function relayoutPreservingAnchor() {
+    if (!isReadingActive() || !activeMes) return;
+    if (getActiveFlipMode() === 'scroll') {
+      pageAnimator.invalidateCache();
+      layout();
+      return;
+    }
+    const anchor = stableAnchor;
+    pageAnimator.invalidateCache();
+    layout();
+    const target = anchor ? pageForAnchor(anchor) : null;
+    if (target != null && target !== page) {
+      page = target;
+      applyPageOffset();
+      updateIndicators();
+      saveCurrentProgress();
+      emitChange('reflow');
+    }
+    stableAnchor = captureReadingAnchor();
+  }
+
+  // Snapshot the text at the page's top-left after an explicit user action, so a later
+  // in-place reflow (image inserted above, card hydrated) can put that same text back on screen.
+  function markStableAnchor() {
+    stableAnchor = getActiveFlipMode() === 'scroll' ? null : captureReadingAnchor();
+  }
+
+  function scheduleReflow() {
+    if (reflowTimer || lifecycle.disposed) return;
+    reflowTimer = host.setTimeout(() => {
+      reflowTimer = 0;
+      if (!isReadingActive()) return;
+      if (pageAnimator.isTurning()) {
+        scheduleReflow();
+        return;
+      }
+      if (doc.body.classList.contains('str-kb-open')) return;
+      relayoutPreservingAnchor();
+    }, 140);
+  }
+
+  function refreshContentObserver() {
+    if (typeof host.ResizeObserver !== 'function') return;
+    const mt = getMesText();
+    if (!mt) {
+      if (contentRO && observedContentMes) {
+        try { contentRO.disconnect(); } catch {}
+        observedContentMes = null;
+        observedContentCount = 0;
+        observedContentFirst = null;
+      }
+      return;
+    }
+    const targets = [];
+    mt.querySelectorAll('img, video, iframe, canvas, [data-bbi-slot], .mes_media_wrapper, .mes_media_container, table, pre').forEach((el) => targets.push(el));
+    const first = targets[0] || null;
+    if (observedContentMes === mt && observedContentCount === targets.length && observedContentFirst === first) return;
+    if (!contentRO) {
+      contentRO = new host.ResizeObserver((entries) => {
+        let changed = false;
+        for (const en of entries) {
+          const r = en.contentRect;
+          const sig = `${Math.round(r.width)}x${Math.round(r.height)}`;
+          const prev = contentSizes.get(en.target);
+          contentSizes.set(en.target, sig);
+          if (prev && prev !== sig) changed = true;
+        }
+        if (changed) scheduleReflow();
+      });
+    }
+    try { contentRO.disconnect(); } catch {}
+    observedContentMes = mt;
+    observedContentCount = targets.length;
+    observedContentFirst = first;
+    for (const el of targets) {
+      try { contentRO.observe(el); } catch {}
+    }
+  }
+
   function saveCurrentProgress() {
     if (isRestoring || !isReadingActive() || !activeMes) return;
     const mesId = activeMes.getAttribute('mesid');
@@ -445,6 +650,7 @@ const readerEngine = (() => {
     activeMes.setAttribute('data-str-active', '1');
     classifyMessageBlocks(activeMes);
     layout();
+    refreshContentObserver();
 
     if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
@@ -463,6 +669,7 @@ const readerEngine = (() => {
         }
       }, 90);
     }
+    markStableAnchor();
     emitChange('chapter');
   }
 
@@ -586,6 +793,7 @@ const readerEngine = (() => {
 
   function openCenterAction() {
     const act = store.get().centerTapAction;
+    if (act === 'none') return;
     if (act === 'bars') {
       if (fullscreenShell.openBars()) return;
     } else if (act === 'catalog' && typeof host.STCatalog?.open === 'function') {
@@ -700,6 +908,7 @@ const readerEngine = (() => {
       onDone: () => {
         updateIndicators();
         saveCurrentProgress();
+        markStableAnchor();
         emitChange('page');
         if (pendingSync) {
           pendingSync = false;
@@ -726,6 +935,7 @@ const readerEngine = (() => {
         layout();
       }
     }
+    markStableAnchor();
     return true;
   }
 
@@ -749,6 +959,7 @@ const readerEngine = (() => {
       page = targetPage;
       layout();
     }
+    markStableAnchor();
     return true;
   }
 
@@ -771,6 +982,7 @@ const readerEngine = (() => {
     }
     page = edge === 'start' ? 0 : Math.max(0, totalPages - 1);
     layout();
+    markStableAnchor();
     return true;
   }
 
@@ -815,6 +1027,7 @@ const readerEngine = (() => {
           return;
         }
         let needsLayout = false;
+        let needsReflow = false;
         for (const m of mutations) {
           const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
           if (!t || readerChrome.isChromeNode(t)) continue;
@@ -827,12 +1040,14 @@ const readerEngine = (() => {
             wordCountCache.delete(mes);
             if (mes === activeMes) {
               pageAnimator.invalidateCache();
-              needsLayout = true;
+              needsReflow = true;
             }
           }
         }
-        if (!needsLayout || doc.body.classList.contains('str-kb-open')) return;
-        scheduleLayout();
+        if (doc.body.classList.contains('str-kb-open')) return;
+        refreshContentObserver();
+        if (needsReflow) scheduleReflow();
+        if (needsLayout) scheduleLayout();
       });
       chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true });
     }
@@ -959,6 +1174,8 @@ const readerEngine = (() => {
 
   addCleanup(() => {
     if (layoutRaf) host.cancelAnimationFrame(layoutRaf);
+    if (reflowTimer) { host.clearTimeout(reflowTimer); reflowTimer = 0; }
+    if (contentRO) { try { contentRO.disconnect(); } catch {} contentRO = null; }
     if (restoreSettleTimer) host.clearTimeout(restoreSettleTimer);
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }

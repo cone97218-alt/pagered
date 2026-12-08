@@ -70,7 +70,7 @@ const readerPanel = (() => {
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <div class="str-row">
                 <span>中区点按</span>
-                <div class="str-inline-seg">
+                <div class="str-inline-seg str-inline-seg-wrap">
                   ${CENTER_TAP_ACTIONS.map((a) => `<button type="button" data-ctap="${a.id}">${a.label}</button>`).join('')}
                 </div>
               </div>
@@ -191,6 +191,11 @@ const readerPanel = (() => {
               </div>
               <label class="str-row"><span>首行缩进</span><input type="checkbox" class="str-switch" data-bool="pureIndent"></label>
             </div>
+            <div>
+              <div class="str-sec-label">书页顶栏按钮</div>
+              <div class="str-card" data-hbtn-list></div>
+              <button type="button" class="str-ghost-btn str-hbtn-add" data-act="add-hbtn">添加按钮</button>
+            </div>
             <button type="button" class="str-ghost-btn" data-act="reset-pure">恢复书页</button>
           </div>
 
@@ -293,6 +298,64 @@ const readerPanel = (() => {
       });
       grid.appendChild(addBtn);
     }
+  }
+
+  function headerEntryMeta(entry) {
+    if (entry.type === 'mes') {
+      return { icon: entry.icon || 'fa-solid fa-ellipsis', label: `${entry.label || '楼层按钮'} · 楼层` };
+    }
+    const meta = HEADER_BUILTIN_ACTIONS.find((a) => a.id === entry.id);
+    return { icon: meta?.icon || 'fa-solid fa-circle', label: meta?.label || entry.id };
+  }
+
+  function renderHeaderBtnList() {
+    if (!root) return;
+    const box = root.querySelector('[data-hbtn-list]');
+    if (!box) return;
+    const list = store.get().headerButtons || [];
+    box.replaceChildren();
+    if (!list.length) {
+      const empty = doc.createElement('div');
+      empty.className = 'str-hbtn-empty';
+      empty.textContent = '未添加按钮，书页顶栏只保留标题。';
+      box.appendChild(empty);
+      return;
+    }
+    list.forEach((entry, idx) => {
+      const meta = headerEntryMeta(entry);
+      const row = doc.createElement('div');
+      row.className = 'str-hbtn-row';
+
+      const name = doc.createElement('span');
+      name.className = 'str-hbtn-name';
+      const icon = doc.createElement('i');
+      icon.className = meta.icon;
+      const text = doc.createElement('span');
+      text.textContent = meta.label;
+      name.append(icon, text);
+
+      const ops = doc.createElement('span');
+      ops.className = 'str-hbtn-ops';
+      const mk = (op, iconCls, title, disabled) => {
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'str-hbtn-op';
+        b.dataset.hbtn = op;
+        b.dataset.idx = String(idx);
+        b.title = title;
+        b.disabled = Boolean(disabled);
+        b.innerHTML = `<i class="${iconCls}"></i>`;
+        return b;
+      };
+      ops.append(
+        mk('up', 'fa-solid fa-arrow-up', '上移', idx === 0),
+        mk('down', 'fa-solid fa-arrow-down', '下移', idx === list.length - 1),
+        mk('del', 'fa-solid fa-trash', '移除', false),
+      );
+
+      row.append(name, ops);
+      box.appendChild(row);
+    });
   }
 
   function syncUI() {
@@ -433,6 +496,7 @@ const readerPanel = (() => {
     }
 
     renderBgGrid();
+    renderHeaderBtnList();
   }
 
   function ensureRoot() {
@@ -526,6 +590,27 @@ const readerPanel = (() => {
         return;
       }
 
+      const hbBtn = e.target.closest('[data-hbtn]');
+      if (hbBtn) {
+        const op = hbBtn.dataset.hbtn;
+        const idx = Number(hbBtn.dataset.idx);
+        const list = (store.get().headerButtons || []).slice();
+        if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
+        if (op === 'del') {
+          list.splice(idx, 1);
+        } else if (op === 'up' && idx > 0) {
+          const tmp = list[idx - 1];
+          list[idx - 1] = list[idx];
+          list[idx] = tmp;
+        } else if (op === 'down' && idx < list.length - 1) {
+          const tmp = list[idx + 1];
+          list[idx + 1] = list[idx];
+          list[idx] = tmp;
+        }
+        store.update({ headerButtons: list });
+        return;
+      }
+
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
@@ -539,6 +624,14 @@ const readerPanel = (() => {
         store.update({ enabled: !store.get().enabled });
       } else if (act === 'reload') {
         hotReload.checkAndReload({ manual: true });
+      } else if (act === 'add-hbtn') {
+        const list = (store.get().headerButtons || []).slice();
+        if (list.length >= MAX_HEADER_BUTTONS) {
+          notify('warning', `最多添加 ${MAX_HEADER_BUTTONS} 个顶栏按钮`);
+          return;
+        }
+        const picked = await readerModals.openHeaderActionPicker({ existing: list });
+        if (picked) store.update({ headerButtons: list.concat([picked]) });
       } else if (act === 'font-file') {
         root.querySelector('[data-font-file]')?.click();
       } else if (act === 'font-url') {

@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 12e4dea6 | 2026-12-07T18:49:18.080Z
+// ST-PageRed Bundle | build 7c6644e2 | 2026-12-08T02:50:58.617Z
 (function () {
   'use strict';
-  const BUILD_HASH = '12e4dea6';
+  const BUILD_HASH = '7c6644e2';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -180,10 +180,23 @@ const BADGE_STYLES = [
 ];
 
 const CENTER_TAP_ACTIONS = [
+  { id: 'none', label: '无功能' },
   { id: 'panel', label: '阅读设置' },
   { id: 'catalog', label: '章节目录' },
   { id: 'bars', label: '顶底两栏' },
 ];
+
+// Built-in actions available for the Pure Book Mode header (customizable per user)
+const HEADER_BUILTIN_ACTIONS = [
+  { id: 'catalog', label: '章节目录', icon: 'fa-solid fa-list' },
+  { id: 'panel', label: '阅读设置', icon: 'fa-solid fa-sliders' },
+  { id: 'bars', label: '顶底两栏', icon: 'fa-solid fa-window-maximize' },
+  { id: 'input', label: '输入框', icon: 'fa-solid fa-keyboard' },
+  { id: 'prev', label: '上一章', icon: 'fa-solid fa-chevron-left' },
+  { id: 'next', label: '下一章', icon: 'fa-solid fa-chevron-right' },
+];
+
+const MAX_HEADER_BUTTONS = 8;
 
 const TAP_FLIP_LAYOUTS = [
   { id: 'standard', label: '标准' },
@@ -236,7 +249,11 @@ const DEFAULT_PREFS = {
   hiddenFonts: [],
   autoRestorePos: true,
   autoFollowNew: true,
-  centerTapAction: 'panel', // 'panel' | 'catalog' | 'bars'
+  centerTapAction: 'panel', // 'none' | 'panel' | 'catalog' | 'bars'
+  headerButtons: [
+    { type: 'builtin', id: 'catalog' },
+    { type: 'builtin', id: 'panel' },
+  ],
   tapFlipLayout: 'standard', // 'standard' | 'onehand' | 'left'
   swipeBarsEnabled: false,
   toolCallMode: 'skip',
@@ -498,6 +515,26 @@ const store = (() => {
     try { await kv.put(val, key); } catch {}
   }
 
+  function sanitizeHeaderButtons(raw) {
+    if (!Array.isArray(raw)) return DEFAULT_PREFS.headerButtons.map((b) => Object.assign({}, b));
+    const out = [];
+    for (const item of raw) {
+      if (out.length >= MAX_HEADER_BUTTONS) break;
+      if (!item || typeof item !== 'object') continue;
+      if (item.type === 'builtin' && HEADER_BUILTIN_ACTIONS.some((a) => a.id === item.id)) {
+        out.push({ type: 'builtin', id: item.id });
+      } else if (item.type === 'mes' && typeof item.sel === 'string' && item.sel.trim()) {
+        out.push({
+          type: 'mes',
+          sel: item.sel.trim(),
+          icon: typeof item.icon === 'string' ? item.icon : '',
+          label: typeof item.label === 'string' ? item.label.slice(0, 24) : '楼层按钮',
+        });
+      }
+    }
+    return out;
+  }
+
   function sanitizePrefs(raw) {
     const out = Object.assign({}, DEFAULT_PREFS);
     if (!raw || typeof raw !== 'object') return out;
@@ -519,6 +556,7 @@ const store = (() => {
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
     if (!PANEL_SKINS.some((m) => m.id === out.panelSkin)) out.panelSkin = 'auto';
+    out.headerButtons = sanitizeHeaderButtons(out.headerButtons);
 
     out.purePaper = normalizeHex(out.purePaper) || DEFAULT_PREFS.purePaper;
     out.pureInk = normalizeHex(out.pureInk) || DEFAULT_PREFS.pureInk;
@@ -1414,6 +1452,13 @@ body.str-reading #chat > [data-str-active="1"] .mes_video {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
+/* 柏宝绘(及同类行内卡片)是原子块，别让分栏把它从中间截断 */
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text [data-bbi-slot] {
+  break-inside: avoid !important;
+  -webkit-column-break-inside: avoid !important;
+  page-break-inside: avoid !important;
+  max-width: 100% !important;
+}
 body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(details.str-rich-details, .str-status-card, pre, iframe) {
   zoom: var(--str-status-scale, 1) !important;
   max-width: 100% !important;
@@ -1778,6 +1823,20 @@ body.str-reading.str-mode-pure .str-head-btn-clone {
   font-size: 13px !important;
 }
 body.str-reading.str-mode-pure .str-head-btn[hidden] {
+  display: none !important;
+}
+
+body.str-reading.str-mode-pure #str-head-actions,
+body.str-reading.str-mode-pure .str-head-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 2px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+}
+body.str-reading.str-mode-pure #str-head-actions:empty,
+body.str-reading.str-mode-pure .str-head-actions:empty {
   display: none !important;
 }
 body.str-reading.str-mode-pure.str-hide-header #chat > #str-header,
@@ -3234,8 +3293,7 @@ const pageAnimator = (() => {
 const readerChrome = (() => {
   let headerEl = null;
   let headingEl = null;
-  let headCatalogBtn = null;
-  let headGearBtn = null;
+  let headActionsEl = null;
   let footerEl = null;
   let footLeftEl = null;
   let footRightEl = null;
@@ -3244,34 +3302,115 @@ const readerChrome = (() => {
   let scrollNextBtn = null;
   let badgeEl = null;
 
+  function builtinMeta(id) {
+    return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
+  }
+
+  function resolveMesButton(entry) {
+    let mes = null;
+    try { mes = readerEngine.getActiveMessage(); } catch { return null; }
+    if (!mes || !entry?.sel) return null;
+    try { return mes.querySelector(entry.sel); } catch { return null; }
+  }
+
+  function isEntryVisible(entry) {
+    if (!entry) return false;
+    if (entry.type === 'builtin') {
+      if (entry.id === 'catalog') return typeof host.STCatalog?.open === 'function';
+      return Boolean(builtinMeta(entry.id));
+    }
+    if (entry.type === 'mes') {
+      const btn = resolveMesButton(entry);
+      if (!btn) return false;
+      if (btn.hidden || btn.getAttribute('aria-hidden') === 'true') return false;
+      const cs = host.getComputedStyle?.(btn);
+      return !cs || cs.display !== 'none';
+    }
+    return false;
+  }
+
+  function runHeaderAction(entry) {
+    if (!entry) return;
+    if (entry.type === 'mes') {
+      const btn = resolveMesButton(entry);
+      if (!btn) {
+        notify('info', '当前楼层没有这个按钮');
+        return;
+      }
+      try { btn.click(); } catch {}
+      return;
+    }
+    switch (entry.id) {
+      case 'catalog':
+        try { host.STCatalog?.open?.(); } catch {}
+        break;
+      case 'panel':
+        readerPanel.open();
+        break;
+      case 'bars':
+        fullscreenShell.openBars();
+        break;
+      case 'input':
+        readerEngine.setBotBar(true);
+        break;
+      case 'prev':
+        readerEngine.turn(-1);
+        break;
+      case 'next':
+        readerEngine.turn(1);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function makeHeaderButton(entry) {
+    const btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'str-head-btn';
+    btn.setAttribute('data-str-head-action', entry.type === 'mes' ? 'mes' : entry.id);
+    const meta = entry.type === 'builtin' ? builtinMeta(entry.id) : null;
+    const icon = entry.type === 'mes' ? (entry.icon || 'fa-solid fa-ellipsis') : (meta?.icon || 'fa-solid fa-circle');
+    btn.innerHTML = `<i class="${escapeHtml(icon)}"></i>`;
+    btn.title = entry.type === 'mes' ? (entry.label || '楼层按钮') : (meta?.label || '');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      runHeaderAction(entry);
+    });
+    return btn;
+  }
+
+  function renderHeaderButtons() {
+    if (!headActionsEl) return;
+    let list = [];
+    try { list = store.get().headerButtons || []; } catch {}
+    const parts = [];
+    const mesId = (() => {
+      try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
+    })();
+    for (const entry of list) {
+      parts.push(`${entry.type}:${entry.id || ''}:${entry.sel || ''}:${isEntryVisible(entry) ? 1 : 0}`);
+    }
+    const sig = `${mesId}|${parts.join('|')}`;
+    if (headActionsEl.getAttribute('data-sig') === sig) return;
+    headActionsEl.setAttribute('data-sig', sig);
+    headActionsEl.replaceChildren();
+    for (const entry of list) {
+      if (!isEntryVisible(entry)) continue;
+      headActionsEl.appendChild(makeHeaderButton(entry));
+    }
+  }
+
   function ensure() {
     if (!headerEl) {
       headerEl = doc.createElement('div');
       headerEl.id = 'str-header';
       headingEl = doc.createElement('div');
       headingEl.id = 'str-heading';
-      headCatalogBtn = doc.createElement('button');
-      headCatalogBtn.id = 'str-head-cat';
-      headCatalogBtn.className = 'str-head-btn';
-      headCatalogBtn.type = 'button';
-      headCatalogBtn.title = '章节目录';
-      headCatalogBtn.innerHTML = '<i class="fa-solid fa-list"></i>';
-      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
-      headCatalogBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        try { host.STCatalog?.open?.(); } catch {}
-      });
-      headGearBtn = doc.createElement('button');
-      headGearBtn.id = 'str-head-gear';
-      headGearBtn.className = 'str-head-btn';
-      headGearBtn.type = 'button';
-      headGearBtn.title = '阅读设置';
-      headGearBtn.innerHTML = '<i class="fa-solid fa-sliders"></i>';
-      headGearBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        readerPanel.open();
-      });
-      headerEl.append(headingEl, headCatalogBtn, headGearBtn);
+      headActionsEl = doc.createElement('div');
+      headActionsEl.id = 'str-head-actions';
+      headActionsEl.className = 'str-head-actions';
+      headerEl.append(headingEl, headActionsEl);
     }
 
     if (!footerEl) {
@@ -3315,6 +3454,7 @@ const readerChrome = (() => {
       if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
       if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
       if (badgeEl.isConnected) badgeEl.remove();
+      renderHeaderButtons();
     } else {
       if (headerEl.isConnected) headerEl.remove();
       if (footerEl.isConnected) footerEl.remove();
@@ -3335,6 +3475,7 @@ const readerChrome = (() => {
   }
 
   function update({ activeMes, isScroll, page, totalPages, words, scrollPct, canPrevChap, canNextChap, badgeStyle }) {
+    renderHeaderButtons();
     if (!activeMes) {
       if (headingEl) headingEl.textContent = '翻页阅读';
       if (footLeftEl) footLeftEl.textContent = '';
@@ -3343,9 +3484,6 @@ const readerChrome = (() => {
       return;
     }
 
-    if (headCatalogBtn) {
-      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
-    }
     const mesId = activeMes.getAttribute('mesid') || '0';
     const chName = activeMes.getAttribute('ch_name') || activeMes.querySelector('.name_text')?.textContent?.trim() || '';
     const title = `#${mesId} ${chName}`.trim();
@@ -3601,7 +3739,8 @@ const fullscreenShell = (() => {
 
 const readerGestures = (() => {
   // Do NOT block #str-header so tapping the header title/blank area smoothly reveals #top-bar!
-  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,[role="button"],[onclick],[contenteditable="true"],.rdpc-marker,#str-footer,#str-badge';
+  // img/canvas + 柏宝绘(div[data-bbi-slot])/媒体容器: 点图与图上按键只作用于扩展本身，不触发翻页/中区。
+  const BASE_INTERACTIVE = 'a,button,input,textarea,select,summary,label,video,audio,iframe,img,canvas,[role="button"],[onclick],[contenteditable="true"],.mes_button,.mes_buttons,.rdpc-marker,#str-footer,#str-badge,[data-bbi-slot],.mes_media_wrapper,.mes_media_container';
 
   function isInteractiveTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
@@ -3611,6 +3750,23 @@ const readerGestures = (() => {
       try { if (target.closest(custom)) return true; } catch {}
     }
     return false;
+  }
+
+  // Shadow-DOM widgets (柏宝绘 cards, other extensions) retarget events to their host element,
+  // so closest() cannot see inner buttons. Treat any shadow host inside the chat as interactive.
+  function isShadowInteractive(e, rootEl) {
+    if (typeof e?.composedPath !== 'function') return false;
+    const path = e.composedPath();
+    for (const node of path) {
+      if (node === rootEl) break;
+      if (!node || node.nodeType !== 1) continue;
+      if (node.shadowRoot) return true;
+    }
+    return false;
+  }
+
+  function isInteractive(e, rootEl) {
+    return isInteractiveTarget(e?.target) || isShadowInteractive(e, rootEl);
   }
 
   function isInsideScrollableSubcard(chatEl, target) {
@@ -3646,7 +3802,7 @@ const readerGestures = (() => {
       const canSwipeBars = Boolean(store.get().swipeBarsEnabled && flipMode !== 'vertical' && fullscreenShell.hasAnyHiddenBar());
       if (!canSwipeFlip && !canSwipeBars) return;
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen() || fullscreenShell.isRecentlyClosed(350)) return;
-      if (isInteractiveTarget(e.target) || isInsideScrollableSubcard(chatEl, e.target)) return;
+      if (isInteractive(e, chatEl) || isInsideScrollableSubcard(chatEl, e.target)) return;
 
       const rect = chatEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -3766,7 +3922,7 @@ const readerGestures = (() => {
 
     onHost(chatEl, 'click', (e) => {
       if (!api.isReadingActive() || host.performance.now() < suppressTapUntil) return;
-      if (isInteractiveTarget(e.target)) return;
+      if (isInteractive(e, chatEl)) return;
       try { if (host.getSelection?.()?.toString()) return; } catch {}
 
       if (fullscreenShell.isTopOpen() || fullscreenShell.isBotOpen()) {
@@ -4049,6 +4205,16 @@ const readerEngine = (() => {
 
   function deactivateReadingDom() {
     pendingSync = false;
+    if (reflowTimer) {
+      host.clearTimeout(reflowTimer);
+      reflowTimer = 0;
+    }
+    if (contentRO) {
+      try { contentRO.disconnect(); } catch {}
+      observedContentMes = null;
+      observedContentCount = 0;
+      observedContentFirst = null;
+    }
     fullscreenShell.reset();
     readerChrome.unmount();
     if (chatEl) {
@@ -4059,6 +4225,7 @@ const readerEngine = (() => {
     }
     activeMes = null;
     lastActiveMesId = null;
+    stableAnchor = null;
   }
 
   function suspendToWelcome() {
@@ -4155,6 +4322,7 @@ const readerEngine = (() => {
         if (mt && !pure) mt.style.removeProperty('--str-col-w');
       }
       layout();
+      markStableAnchor();
     } else {
       readerChrome.unmount();
     }
@@ -4242,6 +4410,199 @@ const readerEngine = (() => {
     });
   }
 
+  // === Content reflow guard (image insertion / 柏宝绘 card hydration) ===
+  // Embedded media changes column height without touching light-DOM text, so the mutation
+  // observer never fires. A ResizeObserver on media/card hosts catches it, then the page is
+  // recomputed around a text anchor so the sentence the user was reading stays in place.
+  let contentRO = null;
+  let observedContentMes = null;
+  let observedContentCount = 0;
+  let observedContentFirst = null;
+  let reflowTimer = 0;
+  let stableAnchor = null;
+  const contentSizes = new WeakMap();
+
+  function applyPageOffset() {
+    if (!activeMes) return;
+    const vp = getScrollViewport(activeMes);
+    if (!vp) return;
+    vp.scrollLeft = Math.round(page * getColumnStep());
+  }
+
+  function firstTextNode(root) {
+    if (!root) return null;
+    if (root.nodeType === 3) return root;
+    try {
+      const walker = doc.createTreeWalker(root, 4 /* SHOW_TEXT */);
+      return walker.nextNode();
+    } catch {
+      return null;
+    }
+  }
+
+  function captureReadingAnchor() {
+    if (typeof doc.caretRangeFromPoint !== 'function') return null;
+    const vp = getScrollViewport();
+    const mt = getMesText();
+    if (!vp || !mt || !activeMes) return null;
+    const vr = vp.getBoundingClientRect();
+    if (vr.width < 40 || vr.height < 40) return null;
+    let range = null;
+    try { range = doc.caretRangeFromPoint(vr.left + 8, vr.top + 8); } catch { return null; }
+    if (!range) return null;
+    let node = range.startContainer;
+    let offset = range.startOffset;
+    if (node && node.nodeType !== 3) {
+      const text = firstTextNode(node);
+      if (text) {
+        node = text;
+        offset = 0;
+      }
+    }
+    if (!node || !mt.contains(node)) return null;
+    let charOffset = null;
+    try {
+      const pre = doc.createRange();
+      pre.selectNodeContents(mt);
+      pre.setEnd(node, offset);
+      charOffset = pre.toString().length;
+    } catch {}
+    return { node, offset, charOffset, mesId: activeMes.getAttribute('mesid') };
+  }
+
+  // Character offset survives an ST re-render that replaces .mes_text (image tag written, message
+  // redrawn): the old text node is gone, but the plain text before the reading point is the same.
+  function resolveCharOffset(mt, target) {
+    if (!Number.isFinite(target) || target < 0) return null;
+    try {
+      const walker = doc.createTreeWalker(mt, 4 /* SHOW_TEXT */);
+      let acc = 0;
+      let node = walker.nextNode();
+      while (node) {
+        const len = node.length || 0;
+        if (acc + len >= target) return { node, offset: Math.max(0, Math.min(len, target - acc)) };
+        acc += len;
+        node = walker.nextNode();
+      }
+    } catch {}
+    return null;
+  }
+
+  function pageForAnchor(anchor) {
+    if (!anchor) return null;
+    if (!activeMes || anchor.mesId !== activeMes.getAttribute('mesid')) return null;
+    const vp = getScrollViewport();
+    const mt = getMesText();
+    if (!vp || !mt) return null;
+    const step = getColumnStep();
+    if (!(step > 0)) return null;
+    let node = anchor.node;
+    let offset = anchor.offset;
+    if (!node || !node.isConnected || !mt.contains(node)) {
+      const resolved = resolveCharOffset(mt, anchor.charOffset);
+      if (!resolved) return null;
+      node = resolved.node;
+      offset = resolved.offset;
+    }
+    let rect = null;
+    try {
+      const range = doc.createRange();
+      if (node.nodeType === 3) {
+        range.setStart(node, Math.min(offset, node.length));
+      } else {
+        range.setStart(node, Math.min(offset, node.childNodes.length));
+      }
+      range.collapse(true);
+      rect = range.getBoundingClientRect();
+    } catch {
+      return null;
+    }
+    if (!rect) return null;
+    const vr = vp.getBoundingClientRect();
+    const offsetX = rect.left - vr.left + vp.scrollLeft;
+    if (!Number.isFinite(offsetX)) return null;
+    return Math.max(0, Math.min(totalPages - 1, Math.floor((offsetX + 6) / step)));
+  }
+
+  function relayoutPreservingAnchor() {
+    if (!isReadingActive() || !activeMes) return;
+    if (getActiveFlipMode() === 'scroll') {
+      pageAnimator.invalidateCache();
+      layout();
+      return;
+    }
+    const anchor = stableAnchor;
+    pageAnimator.invalidateCache();
+    layout();
+    const target = anchor ? pageForAnchor(anchor) : null;
+    if (target != null && target !== page) {
+      page = target;
+      applyPageOffset();
+      updateIndicators();
+      saveCurrentProgress();
+      emitChange('reflow');
+    }
+    stableAnchor = captureReadingAnchor();
+  }
+
+  // Snapshot the text at the page's top-left after an explicit user action, so a later
+  // in-place reflow (image inserted above, card hydrated) can put that same text back on screen.
+  function markStableAnchor() {
+    stableAnchor = getActiveFlipMode() === 'scroll' ? null : captureReadingAnchor();
+  }
+
+  function scheduleReflow() {
+    if (reflowTimer || lifecycle.disposed) return;
+    reflowTimer = host.setTimeout(() => {
+      reflowTimer = 0;
+      if (!isReadingActive()) return;
+      if (pageAnimator.isTurning()) {
+        scheduleReflow();
+        return;
+      }
+      if (doc.body.classList.contains('str-kb-open')) return;
+      relayoutPreservingAnchor();
+    }, 140);
+  }
+
+  function refreshContentObserver() {
+    if (typeof host.ResizeObserver !== 'function') return;
+    const mt = getMesText();
+    if (!mt) {
+      if (contentRO && observedContentMes) {
+        try { contentRO.disconnect(); } catch {}
+        observedContentMes = null;
+        observedContentCount = 0;
+        observedContentFirst = null;
+      }
+      return;
+    }
+    const targets = [];
+    mt.querySelectorAll('img, video, iframe, canvas, [data-bbi-slot], .mes_media_wrapper, .mes_media_container, table, pre').forEach((el) => targets.push(el));
+    const first = targets[0] || null;
+    if (observedContentMes === mt && observedContentCount === targets.length && observedContentFirst === first) return;
+    if (!contentRO) {
+      contentRO = new host.ResizeObserver((entries) => {
+        let changed = false;
+        for (const en of entries) {
+          const r = en.contentRect;
+          const sig = `${Math.round(r.width)}x${Math.round(r.height)}`;
+          const prev = contentSizes.get(en.target);
+          contentSizes.set(en.target, sig);
+          if (prev && prev !== sig) changed = true;
+        }
+        if (changed) scheduleReflow();
+      });
+    }
+    try { contentRO.disconnect(); } catch {}
+    observedContentMes = mt;
+    observedContentCount = targets.length;
+    observedContentFirst = first;
+    for (const el of targets) {
+      try { contentRO.observe(el); } catch {}
+    }
+  }
+
   function saveCurrentProgress() {
     if (isRestoring || !isReadingActive() || !activeMes) return;
     const mesId = activeMes.getAttribute('mesid');
@@ -4291,6 +4652,7 @@ const readerEngine = (() => {
     activeMes.setAttribute('data-str-active', '1');
     classifyMessageBlocks(activeMes);
     layout();
+    refreshContentObserver();
 
     if (getActiveFlipMode() === 'scroll') {
       const vp = getScrollViewport(activeMes);
@@ -4309,6 +4671,7 @@ const readerEngine = (() => {
         }
       }, 90);
     }
+    markStableAnchor();
     emitChange('chapter');
   }
 
@@ -4432,6 +4795,7 @@ const readerEngine = (() => {
 
   function openCenterAction() {
     const act = store.get().centerTapAction;
+    if (act === 'none') return;
     if (act === 'bars') {
       if (fullscreenShell.openBars()) return;
     } else if (act === 'catalog' && typeof host.STCatalog?.open === 'function') {
@@ -4546,6 +4910,7 @@ const readerEngine = (() => {
       onDone: () => {
         updateIndicators();
         saveCurrentProgress();
+        markStableAnchor();
         emitChange('page');
         if (pendingSync) {
           pendingSync = false;
@@ -4572,6 +4937,7 @@ const readerEngine = (() => {
         layout();
       }
     }
+    markStableAnchor();
     return true;
   }
 
@@ -4595,6 +4961,7 @@ const readerEngine = (() => {
       page = targetPage;
       layout();
     }
+    markStableAnchor();
     return true;
   }
 
@@ -4617,6 +4984,7 @@ const readerEngine = (() => {
     }
     page = edge === 'start' ? 0 : Math.max(0, totalPages - 1);
     layout();
+    markStableAnchor();
     return true;
   }
 
@@ -4661,6 +5029,7 @@ const readerEngine = (() => {
           return;
         }
         let needsLayout = false;
+        let needsReflow = false;
         for (const m of mutations) {
           const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
           if (!t || readerChrome.isChromeNode(t)) continue;
@@ -4673,12 +5042,14 @@ const readerEngine = (() => {
             wordCountCache.delete(mes);
             if (mes === activeMes) {
               pageAnimator.invalidateCache();
-              needsLayout = true;
+              needsReflow = true;
             }
           }
         }
-        if (!needsLayout || doc.body.classList.contains('str-kb-open')) return;
-        scheduleLayout();
+        if (doc.body.classList.contains('str-kb-open')) return;
+        refreshContentObserver();
+        if (needsReflow) scheduleReflow();
+        if (needsLayout) scheduleLayout();
       });
       chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true });
     }
@@ -4805,6 +5176,8 @@ const readerEngine = (() => {
 
   addCleanup(() => {
     if (layoutRaf) host.cancelAnimationFrame(layoutRaf);
+    if (reflowTimer) { host.clearTimeout(reflowTimer); reflowTimer = 0; }
+    if (contentRO) { try { contentRO.disconnect(); } catch {} contentRO = null; }
     if (restoreSettleTimer) host.clearTimeout(restoreSettleTimer);
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
@@ -5427,6 +5800,16 @@ function buildUiCss() {
   color: var(--str-ui-fg);
   font-weight: 600;
 }
+.str-inline-seg-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-radius: 14px;
+  row-gap: 2px;
+}
+.str-inline-seg-wrap button {
+  padding: 4px 8px;
+}
 
 .str-stepper {
   display: inline-flex;
@@ -5719,6 +6102,152 @@ function buildUiCss() {
 }
 .str-ghost-btn.is-danger {
   color: var(--str-ui-danger);
+}
+
+/* Pure header button editor */
+.str-hbtn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 12.5px;
+  color: var(--str-ui-fg);
+}
+.str-hbtn-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.str-hbtn-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-hbtn-name > i {
+  width: 16px;
+  text-align: center;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
+}
+.str-hbtn-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.str-hbtn-op {
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--str-ui-subtle);
+  color: var(--str-ui-fg2);
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.str-hbtn-op:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.str-hbtn-op[data-hbtn="del"] {
+  color: var(--str-ui-danger);
+}
+.str-hbtn-empty {
+  font-size: 12px;
+  color: var(--str-ui-muted);
+  line-height: 1.5;
+}
+.str-hbtn-add {
+  margin-top: 8px;
+}
+
+/* Header action picker */
+.str-hp-card {
+  width: min(380px, 92vw);
+  max-height: min(68dvh, 560px);
+  background: var(--str-ui-bg);
+  color: var(--str-ui-fg);
+  border: 1px solid var(--str-ui-border);
+  border-radius: 18px;
+  padding: 14px 14px 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.30);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.str-hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.str-hp-title {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.str-hp-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.str-hp-group {
+  font-size: 11.5px;
+  color: var(--str-ui-muted);
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+.str-hp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.str-hp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--str-ui-border);
+  border-radius: 10px;
+  background: var(--str-ui-card);
+  color: var(--str-ui-fg);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+}
+.str-hp-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-hp-item > i {
+  width: 15px;
+  text-align: center;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
+}
+.str-hp-empty {
+  font-size: 12px;
+  color: var(--str-ui-muted);
+  padding: 6px 2px;
+}
+.str-hp-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--str-ui-muted);
+  border-top: 1px dashed var(--str-ui-border);
+  padding-top: 8px;
 }
 
 /* Confirm dialog */
@@ -6292,6 +6821,106 @@ const readerModals = (() => {
     });
   }
 
+  // === Pure header button picker (built-in actions + current message menu buttons) ===
+  function iconOfButton(el) {
+    const cls = Array.from(el.classList || []);
+    const styleIdx = cls.findIndex((c) => /^fa-(solid|regular|light|thin|duotone|brands)$/.test(c));
+    if (styleIdx >= 0 && cls[styleIdx + 1] && /^fa-/.test(cls[styleIdx + 1])) {
+      return `${cls[styleIdx]} ${cls[styleIdx + 1]}`;
+    }
+    const icon = cls.find((c) => /^fa-/.test(c) && !/^fa-(solid|regular|light|thin|duotone|brands|fw|spin|pulse|lg|sm|xs|2x|3x|4x|5x|10x)$/.test(c));
+    return icon ? `fa-solid ${icon}` : 'fa-solid fa-ellipsis';
+  }
+
+  function selectorOfButton(el) {
+    if (el.id) return `#${CSS.escape(el.id)}`;
+    const skip = new Set(['mes_button', 'menu_button', 'interactable']);
+    const classes = Array.from(el.classList || []).filter((c) => !/^fa(-|$)/.test(c) && !skip.has(c));
+    const stable = classes.find((c) => /^(mes_|bbi-|qr_|twt-|st_|st-|quick)/.test(c)) || classes[0];
+    return stable ? `.${CSS.escape(stable)}` : '';
+  }
+
+  function labelOfButton(el) {
+    const raw = el.title
+      || el.getAttribute('data-tooltip')
+      || el.getAttribute('aria-label')
+      || el.textContent
+      || '';
+    return String(raw).split('\n')[0].trim().slice(0, 16) || '楼层按钮';
+  }
+
+  function collectMesMenuActions() {
+    const mes = doc.querySelector('#chat .mes[data-str-active="1"]')
+      || doc.querySelector('#chat .mes:last-of-type');
+    if (!mes) return [];
+    const out = [];
+    const seen = new Set();
+    mes.querySelectorAll('.mes_buttons .mes_button, .extraMesButtons .mes_button, .extraMesButtons > *').forEach((el) => {
+      if (!el || el.nodeType !== 1) return;
+      if (el.classList.contains('extraMesButtons') || el.classList.contains('extraMesButtonsHint')) return;
+      const sel = selectorOfButton(el);
+      if (!sel || seen.has(sel)) return;
+      const cs = host.getComputedStyle?.(el);
+      if (cs && cs.display === 'none') return;
+      seen.add(sel);
+      out.push({ sel, icon: iconOfButton(el), label: labelOfButton(el) });
+    });
+    return out;
+  }
+
+  function openHeaderActionPicker({ existing = [] } = {}) {
+    settlePending();
+    cancelValue = null;
+    const el = ensureRoot();
+    el.setAttribute('data-str-ui-skin', resolvePanelSkin());
+    const usedBuiltin = new Set(existing.filter((e) => e.type === 'builtin').map((e) => e.id));
+    const builtins = HEADER_BUILTIN_ACTIONS.filter((a) => !usedBuiltin.has(a.id));
+    const mesActions = collectMesMenuActions()
+      .filter((a) => !existing.some((e) => e.type === 'mes' && e.sel === a.sel));
+
+    el.innerHTML = `
+      <div class="str-hp-card" role="dialog" aria-modal="true">
+        <div class="str-hp-head">
+          <span class="str-hp-title">添加顶栏按钮</span>
+          <button type="button" class="str-icon-btn" data-hp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="str-hp-scroll">
+          ${builtins.length ? `
+            <div class="str-hp-group">内置动作</div>
+            <div class="str-hp-grid">
+              ${builtins.map((a) => `<button type="button" class="str-hp-item" data-hp-builtin="${a.id}"><i class="${a.icon}"></i><span>${escapeHtml(a.label)}</span></button>`).join('')}
+            </div>` : ''}
+          <div class="str-hp-group">当前楼层消息菜单</div>
+          ${mesActions.length ? `
+            <div class="str-hp-grid">
+              ${mesActions.map((a, i) => `<button type="button" class="str-hp-item" data-hp-mes="${i}"><i class="${escapeHtml(a.icon)}"></i><span>${escapeHtml(a.label)}</span></button>`).join('')}
+            </div>` : '<div class="str-hp-empty">当前楼层没有可用按钮（先打开一条消息再试）</div>'}
+        </div>
+        <div class="str-hp-hint">消息菜单按钮会转发给本楼的原生按钮；弹窗类按钮可能定位到屏幕左上角。</div>
+      </div>
+    `;
+
+    el.querySelector('[data-hp-close]')?.addEventListener('click', () => close(null));
+    el.querySelectorAll('[data-hp-builtin]').forEach((btn) => {
+      btn.addEventListener('click', () => close({ type: 'builtin', id: btn.dataset.hpBuiltin }));
+    });
+    el.querySelectorAll('[data-hp-mes]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = mesActions[Number(btn.dataset.hpMes)];
+        if (!item) return;
+        close({ type: 'mes', sel: item.sel, icon: item.icon, label: item.label });
+      });
+    });
+
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+
+    return new Promise((resolve) => {
+      resolveCurrent = resolve;
+    });
+  }
+
   function isOpen() {
     return Boolean(root && root.classList.contains('is-open'));
   }
@@ -6310,7 +6939,7 @@ const readerModals = (() => {
     root = null;
   });
 
-  return { openConfirm, openFontImport, openFontPicker, isOpen };
+  return { openConfirm, openFontImport, openFontPicker, openHeaderActionPicker, isOpen };
 })();
 
 // === src/ui/panel.js ===
@@ -6386,7 +7015,7 @@ const readerPanel = (() => {
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <div class="str-row">
                 <span>中区点按</span>
-                <div class="str-inline-seg">
+                <div class="str-inline-seg str-inline-seg-wrap">
                   ${CENTER_TAP_ACTIONS.map((a) => `<button type="button" data-ctap="${a.id}">${a.label}</button>`).join('')}
                 </div>
               </div>
@@ -6507,6 +7136,11 @@ const readerPanel = (() => {
               </div>
               <label class="str-row"><span>首行缩进</span><input type="checkbox" class="str-switch" data-bool="pureIndent"></label>
             </div>
+            <div>
+              <div class="str-sec-label">书页顶栏按钮</div>
+              <div class="str-card" data-hbtn-list></div>
+              <button type="button" class="str-ghost-btn str-hbtn-add" data-act="add-hbtn">添加按钮</button>
+            </div>
             <button type="button" class="str-ghost-btn" data-act="reset-pure">恢复书页</button>
           </div>
 
@@ -6609,6 +7243,64 @@ const readerPanel = (() => {
       });
       grid.appendChild(addBtn);
     }
+  }
+
+  function headerEntryMeta(entry) {
+    if (entry.type === 'mes') {
+      return { icon: entry.icon || 'fa-solid fa-ellipsis', label: `${entry.label || '楼层按钮'} · 楼层` };
+    }
+    const meta = HEADER_BUILTIN_ACTIONS.find((a) => a.id === entry.id);
+    return { icon: meta?.icon || 'fa-solid fa-circle', label: meta?.label || entry.id };
+  }
+
+  function renderHeaderBtnList() {
+    if (!root) return;
+    const box = root.querySelector('[data-hbtn-list]');
+    if (!box) return;
+    const list = store.get().headerButtons || [];
+    box.replaceChildren();
+    if (!list.length) {
+      const empty = doc.createElement('div');
+      empty.className = 'str-hbtn-empty';
+      empty.textContent = '未添加按钮，书页顶栏只保留标题。';
+      box.appendChild(empty);
+      return;
+    }
+    list.forEach((entry, idx) => {
+      const meta = headerEntryMeta(entry);
+      const row = doc.createElement('div');
+      row.className = 'str-hbtn-row';
+
+      const name = doc.createElement('span');
+      name.className = 'str-hbtn-name';
+      const icon = doc.createElement('i');
+      icon.className = meta.icon;
+      const text = doc.createElement('span');
+      text.textContent = meta.label;
+      name.append(icon, text);
+
+      const ops = doc.createElement('span');
+      ops.className = 'str-hbtn-ops';
+      const mk = (op, iconCls, title, disabled) => {
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'str-hbtn-op';
+        b.dataset.hbtn = op;
+        b.dataset.idx = String(idx);
+        b.title = title;
+        b.disabled = Boolean(disabled);
+        b.innerHTML = `<i class="${iconCls}"></i>`;
+        return b;
+      };
+      ops.append(
+        mk('up', 'fa-solid fa-arrow-up', '上移', idx === 0),
+        mk('down', 'fa-solid fa-arrow-down', '下移', idx === list.length - 1),
+        mk('del', 'fa-solid fa-trash', '移除', false),
+      );
+
+      row.append(name, ops);
+      box.appendChild(row);
+    });
   }
 
   function syncUI() {
@@ -6749,6 +7441,7 @@ const readerPanel = (() => {
     }
 
     renderBgGrid();
+    renderHeaderBtnList();
   }
 
   function ensureRoot() {
@@ -6842,6 +7535,27 @@ const readerPanel = (() => {
         return;
       }
 
+      const hbBtn = e.target.closest('[data-hbtn]');
+      if (hbBtn) {
+        const op = hbBtn.dataset.hbtn;
+        const idx = Number(hbBtn.dataset.idx);
+        const list = (store.get().headerButtons || []).slice();
+        if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
+        if (op === 'del') {
+          list.splice(idx, 1);
+        } else if (op === 'up' && idx > 0) {
+          const tmp = list[idx - 1];
+          list[idx - 1] = list[idx];
+          list[idx] = tmp;
+        } else if (op === 'down' && idx < list.length - 1) {
+          const tmp = list[idx + 1];
+          list[idx + 1] = list[idx];
+          list[idx] = tmp;
+        }
+        store.update({ headerButtons: list });
+        return;
+      }
+
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'close') {
         close();
@@ -6855,6 +7569,14 @@ const readerPanel = (() => {
         store.update({ enabled: !store.get().enabled });
       } else if (act === 'reload') {
         hotReload.checkAndReload({ manual: true });
+      } else if (act === 'add-hbtn') {
+        const list = (store.get().headerButtons || []).slice();
+        if (list.length >= MAX_HEADER_BUTTONS) {
+          notify('warning', `最多添加 ${MAX_HEADER_BUTTONS} 个顶栏按钮`);
+          return;
+        }
+        const picked = await readerModals.openHeaderActionPicker({ existing: list });
+        if (picked) store.update({ headerButtons: list.concat([picked]) });
       } else if (act === 'font-file') {
         root.querySelector('[data-font-file]')?.click();
       } else if (act === 'font-url') {

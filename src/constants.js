@@ -174,10 +174,23 @@ const BADGE_STYLES = [
 ];
 
 const CENTER_TAP_ACTIONS = [
+  { id: 'none', label: '无功能' },
   { id: 'panel', label: '阅读设置' },
   { id: 'catalog', label: '章节目录' },
   { id: 'bars', label: '顶底两栏' },
 ];
+
+// Built-in actions available for the Pure Book Mode header (customizable per user)
+const HEADER_BUILTIN_ACTIONS = [
+  { id: 'catalog', label: '章节目录', icon: 'fa-solid fa-list' },
+  { id: 'panel', label: '阅读设置', icon: 'fa-solid fa-sliders' },
+  { id: 'bars', label: '顶底两栏', icon: 'fa-solid fa-window-maximize' },
+  { id: 'input', label: '输入框', icon: 'fa-solid fa-keyboard' },
+  { id: 'prev', label: '上一章', icon: 'fa-solid fa-chevron-left' },
+  { id: 'next', label: '下一章', icon: 'fa-solid fa-chevron-right' },
+];
+
+const MAX_HEADER_BUTTONS = 8;
 
 const TAP_FLIP_LAYOUTS = [
   { id: 'standard', label: '标准' },
@@ -230,7 +243,11 @@ const DEFAULT_PREFS = {
   hiddenFonts: [],
   autoRestorePos: true,
   autoFollowNew: true,
-  centerTapAction: 'panel', // 'panel' | 'catalog' | 'bars'
+  centerTapAction: 'panel', // 'none' | 'panel' | 'catalog' | 'bars'
+  headerButtons: [
+    { type: 'builtin', id: 'catalog' },
+    { type: 'builtin', id: 'panel' },
+  ],
   tapFlipLayout: 'standard', // 'standard' | 'onehand' | 'left'
   swipeBarsEnabled: false,
   toolCallMode: 'skip',

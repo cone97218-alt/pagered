@@ -278,6 +278,106 @@ const readerModals = (() => {
     });
   }
 
+  // === Pure header button picker (built-in actions + current message menu buttons) ===
+  function iconOfButton(el) {
+    const cls = Array.from(el.classList || []);
+    const styleIdx = cls.findIndex((c) => /^fa-(solid|regular|light|thin|duotone|brands)$/.test(c));
+    if (styleIdx >= 0 && cls[styleIdx + 1] && /^fa-/.test(cls[styleIdx + 1])) {
+      return `${cls[styleIdx]} ${cls[styleIdx + 1]}`;
+    }
+    const icon = cls.find((c) => /^fa-/.test(c) && !/^fa-(solid|regular|light|thin|duotone|brands|fw|spin|pulse|lg|sm|xs|2x|3x|4x|5x|10x)$/.test(c));
+    return icon ? `fa-solid ${icon}` : 'fa-solid fa-ellipsis';
+  }
+
+  function selectorOfButton(el) {
+    if (el.id) return `#${CSS.escape(el.id)}`;
+    const skip = new Set(['mes_button', 'menu_button', 'interactable']);
+    const classes = Array.from(el.classList || []).filter((c) => !/^fa(-|$)/.test(c) && !skip.has(c));
+    const stable = classes.find((c) => /^(mes_|bbi-|qr_|twt-|st_|st-|quick)/.test(c)) || classes[0];
+    return stable ? `.${CSS.escape(stable)}` : '';
+  }
+
+  function labelOfButton(el) {
+    const raw = el.title
+      || el.getAttribute('data-tooltip')
+      || el.getAttribute('aria-label')
+      || el.textContent
+      || '';
+    return String(raw).split('\n')[0].trim().slice(0, 16) || '楼层按钮';
+  }
+
+  function collectMesMenuActions() {
+    const mes = doc.querySelector('#chat .mes[data-str-active="1"]')
+      || doc.querySelector('#chat .mes:last-of-type');
+    if (!mes) return [];
+    const out = [];
+    const seen = new Set();
+    mes.querySelectorAll('.mes_buttons .mes_button, .extraMesButtons .mes_button, .extraMesButtons > *').forEach((el) => {
+      if (!el || el.nodeType !== 1) return;
+      if (el.classList.contains('extraMesButtons') || el.classList.contains('extraMesButtonsHint')) return;
+      const sel = selectorOfButton(el);
+      if (!sel || seen.has(sel)) return;
+      const cs = host.getComputedStyle?.(el);
+      if (cs && cs.display === 'none') return;
+      seen.add(sel);
+      out.push({ sel, icon: iconOfButton(el), label: labelOfButton(el) });
+    });
+    return out;
+  }
+
+  function openHeaderActionPicker({ existing = [] } = {}) {
+    settlePending();
+    cancelValue = null;
+    const el = ensureRoot();
+    el.setAttribute('data-str-ui-skin', resolvePanelSkin());
+    const usedBuiltin = new Set(existing.filter((e) => e.type === 'builtin').map((e) => e.id));
+    const builtins = HEADER_BUILTIN_ACTIONS.filter((a) => !usedBuiltin.has(a.id));
+    const mesActions = collectMesMenuActions()
+      .filter((a) => !existing.some((e) => e.type === 'mes' && e.sel === a.sel));
+
+    el.innerHTML = `
+      <div class="str-hp-card" role="dialog" aria-modal="true">
+        <div class="str-hp-head">
+          <span class="str-hp-title">添加顶栏按钮</span>
+          <button type="button" class="str-icon-btn" data-hp-close title="关闭"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="str-hp-scroll">
+          ${builtins.length ? `
+            <div class="str-hp-group">内置动作</div>
+            <div class="str-hp-grid">
+              ${builtins.map((a) => `<button type="button" class="str-hp-item" data-hp-builtin="${a.id}"><i class="${a.icon}"></i><span>${escapeHtml(a.label)}</span></button>`).join('')}
+            </div>` : ''}
+          <div class="str-hp-group">当前楼层消息菜单</div>
+          ${mesActions.length ? `
+            <div class="str-hp-grid">
+              ${mesActions.map((a, i) => `<button type="button" class="str-hp-item" data-hp-mes="${i}"><i class="${escapeHtml(a.icon)}"></i><span>${escapeHtml(a.label)}</span></button>`).join('')}
+            </div>` : '<div class="str-hp-empty">当前楼层没有可用按钮（先打开一条消息再试）</div>'}
+        </div>
+        <div class="str-hp-hint">消息菜单按钮会转发给本楼的原生按钮；弹窗类按钮可能定位到屏幕左上角。</div>
+      </div>
+    `;
+
+    el.querySelector('[data-hp-close]')?.addEventListener('click', () => close(null));
+    el.querySelectorAll('[data-hp-builtin]').forEach((btn) => {
+      btn.addEventListener('click', () => close({ type: 'builtin', id: btn.dataset.hpBuiltin }));
+    });
+    el.querySelectorAll('[data-hp-mes]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = mesActions[Number(btn.dataset.hpMes)];
+        if (!item) return;
+        close({ type: 'mes', sel: item.sel, icon: item.icon, label: item.label });
+      });
+    });
+
+    el.classList.add('is-visible');
+    void el.offsetWidth;
+    el.classList.add('is-open');
+
+    return new Promise((resolve) => {
+      resolveCurrent = resolve;
+    });
+  }
+
   function isOpen() {
     return Boolean(root && root.classList.contains('is-open'));
   }
@@ -296,5 +396,5 @@ const readerModals = (() => {
     root = null;
   });
 
-  return { openConfirm, openFontImport, openFontPicker, isOpen };
+  return { openConfirm, openFontImport, openFontPicker, openHeaderActionPicker, isOpen };
 })();

@@ -54,6 +54,13 @@ body.str-reading #chat > [data-str-active="1"] .mes_video {
   max-height: 55dvh !important;
   object-fit: contain !important;
 }
+/* 柏宝绘(及同类行内卡片)是原子块，别让分栏把它从中间截断 */
+body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text [data-bbi-slot] {
+  break-inside: avoid !important;
+  -webkit-column-break-inside: avoid !important;
+  page-break-inside: avoid !important;
+  max-width: 100% !important;
+}
 body.str-reading:not(.str-scroll-mode) #chat > [data-str-active="1"] .mes_text :is(details.str-rich-details, .str-status-card, pre, iframe) {
   zoom: var(--str-status-scale, 1) !important;
   max-width: 100% !important;
@@ -418,6 +425,20 @@ body.str-reading.str-mode-pure .str-head-btn-clone {
   font-size: 13px !important;
 }
 body.str-reading.str-mode-pure .str-head-btn[hidden] {
+  display: none !important;
+}
+
+body.str-reading.str-mode-pure #str-head-actions,
+body.str-reading.str-mode-pure .str-head-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 2px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+}
+body.str-reading.str-mode-pure #str-head-actions:empty,
+body.str-reading.str-mode-pure .str-head-actions:empty {
   display: none !important;
 }
 body.str-reading.str-mode-pure.str-hide-header #chat > #str-header,

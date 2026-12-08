@@ -3,8 +3,7 @@
 const readerChrome = (() => {
   let headerEl = null;
   let headingEl = null;
-  let headCatalogBtn = null;
-  let headGearBtn = null;
+  let headActionsEl = null;
   let footerEl = null;
   let footLeftEl = null;
   let footRightEl = null;
@@ -13,34 +12,115 @@ const readerChrome = (() => {
   let scrollNextBtn = null;
   let badgeEl = null;
 
+  function builtinMeta(id) {
+    return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
+  }
+
+  function resolveMesButton(entry) {
+    let mes = null;
+    try { mes = readerEngine.getActiveMessage(); } catch { return null; }
+    if (!mes || !entry?.sel) return null;
+    try { return mes.querySelector(entry.sel); } catch { return null; }
+  }
+
+  function isEntryVisible(entry) {
+    if (!entry) return false;
+    if (entry.type === 'builtin') {
+      if (entry.id === 'catalog') return typeof host.STCatalog?.open === 'function';
+      return Boolean(builtinMeta(entry.id));
+    }
+    if (entry.type === 'mes') {
+      const btn = resolveMesButton(entry);
+      if (!btn) return false;
+      if (btn.hidden || btn.getAttribute('aria-hidden') === 'true') return false;
+      const cs = host.getComputedStyle?.(btn);
+      return !cs || cs.display !== 'none';
+    }
+    return false;
+  }
+
+  function runHeaderAction(entry) {
+    if (!entry) return;
+    if (entry.type === 'mes') {
+      const btn = resolveMesButton(entry);
+      if (!btn) {
+        notify('info', '当前楼层没有这个按钮');
+        return;
+      }
+      try { btn.click(); } catch {}
+      return;
+    }
+    switch (entry.id) {
+      case 'catalog':
+        try { host.STCatalog?.open?.(); } catch {}
+        break;
+      case 'panel':
+        readerPanel.open();
+        break;
+      case 'bars':
+        fullscreenShell.openBars();
+        break;
+      case 'input':
+        readerEngine.setBotBar(true);
+        break;
+      case 'prev':
+        readerEngine.turn(-1);
+        break;
+      case 'next':
+        readerEngine.turn(1);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function makeHeaderButton(entry) {
+    const btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'str-head-btn';
+    btn.setAttribute('data-str-head-action', entry.type === 'mes' ? 'mes' : entry.id);
+    const meta = entry.type === 'builtin' ? builtinMeta(entry.id) : null;
+    const icon = entry.type === 'mes' ? (entry.icon || 'fa-solid fa-ellipsis') : (meta?.icon || 'fa-solid fa-circle');
+    btn.innerHTML = `<i class="${escapeHtml(icon)}"></i>`;
+    btn.title = entry.type === 'mes' ? (entry.label || '楼层按钮') : (meta?.label || '');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      runHeaderAction(entry);
+    });
+    return btn;
+  }
+
+  function renderHeaderButtons() {
+    if (!headActionsEl) return;
+    let list = [];
+    try { list = store.get().headerButtons || []; } catch {}
+    const parts = [];
+    const mesId = (() => {
+      try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
+    })();
+    for (const entry of list) {
+      parts.push(`${entry.type}:${entry.id || ''}:${entry.sel || ''}:${isEntryVisible(entry) ? 1 : 0}`);
+    }
+    const sig = `${mesId}|${parts.join('|')}`;
+    if (headActionsEl.getAttribute('data-sig') === sig) return;
+    headActionsEl.setAttribute('data-sig', sig);
+    headActionsEl.replaceChildren();
+    for (const entry of list) {
+      if (!isEntryVisible(entry)) continue;
+      headActionsEl.appendChild(makeHeaderButton(entry));
+    }
+  }
+
   function ensure() {
     if (!headerEl) {
       headerEl = doc.createElement('div');
       headerEl.id = 'str-header';
       headingEl = doc.createElement('div');
       headingEl.id = 'str-heading';
-      headCatalogBtn = doc.createElement('button');
-      headCatalogBtn.id = 'str-head-cat';
-      headCatalogBtn.className = 'str-head-btn';
-      headCatalogBtn.type = 'button';
-      headCatalogBtn.title = '章节目录';
-      headCatalogBtn.innerHTML = '<i class="fa-solid fa-list"></i>';
-      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
-      headCatalogBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        try { host.STCatalog?.open?.(); } catch {}
-      });
-      headGearBtn = doc.createElement('button');
-      headGearBtn.id = 'str-head-gear';
-      headGearBtn.className = 'str-head-btn';
-      headGearBtn.type = 'button';
-      headGearBtn.title = '阅读设置';
-      headGearBtn.innerHTML = '<i class="fa-solid fa-sliders"></i>';
-      headGearBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        readerPanel.open();
-      });
-      headerEl.append(headingEl, headCatalogBtn, headGearBtn);
+      headActionsEl = doc.createElement('div');
+      headActionsEl.id = 'str-head-actions';
+      headActionsEl.className = 'str-head-actions';
+      headerEl.append(headingEl, headActionsEl);
     }
 
     if (!footerEl) {
@@ -84,6 +164,7 @@ const readerChrome = (() => {
       if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
       if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
       if (badgeEl.isConnected) badgeEl.remove();
+      renderHeaderButtons();
     } else {
       if (headerEl.isConnected) headerEl.remove();
       if (footerEl.isConnected) footerEl.remove();
@@ -104,6 +185,7 @@ const readerChrome = (() => {
   }
 
   function update({ activeMes, isScroll, page, totalPages, words, scrollPct, canPrevChap, canNextChap, badgeStyle }) {
+    renderHeaderButtons();
     if (!activeMes) {
       if (headingEl) headingEl.textContent = '翻页阅读';
       if (footLeftEl) footLeftEl.textContent = '';
@@ -112,9 +194,6 @@ const readerChrome = (() => {
       return;
     }
 
-    if (headCatalogBtn) {
-      headCatalogBtn.hidden = typeof host.STCatalog?.open !== 'function';
-    }
     const mesId = activeMes.getAttribute('mesid') || '0';
     const chName = activeMes.getAttribute('ch_name') || activeMes.querySelector('.name_text')?.textContent?.trim() || '';
     const title = `#${mesId} ${chName}`.trim();
