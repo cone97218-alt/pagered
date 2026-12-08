@@ -89,7 +89,8 @@ const readerChrome = (() => {
         try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
       })();
       const revision = typeof api.getRevision === 'function' ? api.getRevision() : null;
-      const cacheKey = `${revision === null ? 'legacy' : revision}|${mesId}|${tokens.join('\u0001')}`;
+      const build = typeof api.version === 'string' ? api.version : '';
+      const cacheKey = `${build}|${revision === null ? 'legacy' : revision}|${mesId}|${tokens.join('\u0001')}`;
       if (revision !== null && stqmBatchCache.key === cacheKey) return stqmBatchCache.map;
       let list = [];
       try { list = api.resolveButtons(tokens, buildStqmContext()) || []; } catch {}

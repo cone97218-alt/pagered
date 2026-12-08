@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 325f4536 | 2026-12-08T03:49:14.613Z
+// ST-PageRed Bundle | build 44e1add9 | 2026-12-08T03:51:40.835Z
 (function () {
   'use strict';
-  const BUILD_HASH = '325f4536';
+  const BUILD_HASH = '44e1add9';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -3395,7 +3395,8 @@ const readerChrome = (() => {
         try { return readerEngine.getActiveMessage()?.getAttribute('mesid') || ''; } catch { return ''; }
       })();
       const revision = typeof api.getRevision === 'function' ? api.getRevision() : null;
-      const cacheKey = `${revision === null ? 'legacy' : revision}|${mesId}|${tokens.join('\u0001')}`;
+      const build = typeof api.version === 'string' ? api.version : '';
+      const cacheKey = `${build}|${revision === null ? 'legacy' : revision}|${mesId}|${tokens.join('\u0001')}`;
       if (revision !== null && stqmBatchCache.key === cacheKey) return stqmBatchCache.map;
       let list = [];
       try { list = api.resolveButtons(tokens, buildStqmContext()) || []; } catch {}
