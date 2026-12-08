@@ -686,6 +686,14 @@ function buildUiCss() {
   color: var(--str-ui-muted);
   flex-shrink: 0;
 }
+.str-hbtn-glyph {
+  width: 16px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
+}
 .str-hbtn-ops {
   display: inline-flex;
   align-items: center;
@@ -792,6 +800,14 @@ function buildUiCss() {
   color: var(--str-ui-accent);
   background: transparent;
   border: 1px solid var(--str-ui-border);
+}
+.str-hp-glyph {
+  width: 15px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
 }
 .str-hp-scroll {
   flex: 1 1 auto;

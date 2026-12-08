@@ -432,6 +432,14 @@ body.str-reading.str-mode-pure .str-head-btn-clone.is-danger {
   color: #c05046 !important;
   opacity: 0.88 !important;
 }
+body.str-reading.str-mode-pure .str-head-btn.is-glyph,
+body.str-reading.str-mode-pure .str-head-btn-clone.is-glyph {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
+  opacity: 0.78 !important;
+}
 
 body.str-reading.str-mode-pure #str-head-actions,
 body.str-reading.str-mode-pure .str-head-actions {

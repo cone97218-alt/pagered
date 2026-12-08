@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 92e69292 | 2026-12-08T03:36:23.823Z
+// ST-PageRed Bundle | build 1ac63bd2 | 2026-12-08T03:40:20.474Z
 (function () {
   'use strict';
-  const BUILD_HASH = '92e69292';
+  const BUILD_HASH = '1ac63bd2';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1833,6 +1833,14 @@ body.str-reading.str-mode-pure .str-head-btn-clone.is-danger {
   color: #c05046 !important;
   opacity: 0.88 !important;
 }
+body.str-reading.str-mode-pure .str-head-btn.is-glyph,
+body.str-reading.str-mode-pure .str-head-btn-clone.is-glyph {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
+  opacity: 0.78 !important;
+}
 
 body.str-reading.str-mode-pure #str-head-actions,
 body.str-reading.str-mode-pure .str-head-actions {
@@ -3399,6 +3407,11 @@ const readerChrome = (() => {
     return map;
   }
 
+  function glyphOf(label) {
+    const chars = Array.from(String(label || '').trim());
+    return chars.length ? chars[0] : '?';
+  }
+
   function headerEntryMeta(entry, stqmMap) {
     if (!entry) return { icon: 'fa-solid fa-circle', label: '', visible: false, danger: false };
     if (entry.type === 'stqm') {
@@ -3406,8 +3419,10 @@ const readerChrome = (() => {
       if (!hit || !hit.label || hit.available === false) {
         return { icon: 'fa-solid fa-ellipsis', label: '菜单操作（不可用）', visible: false, danger: false };
       }
+      const icon = hit.icon || '';
       return {
-        icon: hit.icon || 'fa-solid fa-ellipsis',
+        icon,
+        glyph: icon ? '' : glyphOf(hit.label),
         label: hit.label,
         tooltip: hit.label,
         visible: true,
@@ -3417,6 +3432,7 @@ const readerChrome = (() => {
     const meta = builtinMeta(entry.id);
     return {
       icon: meta?.icon || 'fa-solid fa-circle',
+      glyph: '',
       label: meta?.label || entry.id || '',
       tooltip: meta?.label || '',
       visible: Boolean(meta),
@@ -3463,7 +3479,12 @@ const readerChrome = (() => {
     btn.className = 'str-head-btn';
     btn.setAttribute('data-str-head-action', entry.type === 'stqm' ? 'stqm' : entry.id);
     if (meta.danger) btn.classList.add('is-danger');
-    btn.innerHTML = `<i class="${escapeHtml(meta.icon)}"></i>`;
+    if (meta.glyph) {
+      btn.classList.add('is-glyph');
+      btn.textContent = meta.glyph;
+    } else {
+      btn.innerHTML = `<i class="${escapeHtml(meta.icon)}"></i>`;
+    }
     btn.title = meta.tooltip || meta.label || '';
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -6227,6 +6248,14 @@ function buildUiCss() {
   color: var(--str-ui-muted);
   flex-shrink: 0;
 }
+.str-hbtn-glyph {
+  width: 16px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
+}
 .str-hbtn-ops {
   display: inline-flex;
   align-items: center;
@@ -6333,6 +6362,14 @@ function buildUiCss() {
   color: var(--str-ui-accent);
   background: transparent;
   border: 1px solid var(--str-ui-border);
+}
+.str-hp-glyph {
+  width: 15px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--str-ui-muted);
+  flex-shrink: 0;
 }
 .str-hp-scroll {
   flex: 1 1 auto;
@@ -7040,8 +7077,12 @@ const readerModals = (() => {
     if (entry.inMenu) tags.push('<em class="str-hp-tag">菜单</em>');
     if (entry.hidden) tags.push('<em class="str-hp-tag is-hidden">已隐藏</em>');
     if (entry.stable === false) tags.push('<em class="str-hp-tag is-external">外部</em>');
+    const glyph = entry.icon ? '' : (Array.from(String(entry.label || '?'))[0] || '?');
+    const iconHtml = entry.icon
+      ? `<i class="${escapeHtml(entry.icon)}"></i>`
+      : `<span class="str-hp-glyph">${escapeHtml(glyph)}</span>`;
     return `<button type="button" class="str-hp-item" data-hp-token="${escapeHtml(entry.token)}">
-      <i class="${escapeHtml(entry.icon)}"></i>
+      ${iconHtml}
       <span class="str-hp-name">${escapeHtml(entry.label)}</span>
       ${tags.join('')}
     </button>`;
@@ -7467,12 +7508,14 @@ const readerPanel = (() => {
   function headerEntryMeta(entry) {
     let meta = null;
     try { meta = readerChrome.resolveHeaderEntry(entry); } catch {}
-    const icon = meta?.icon || 'fa-solid fa-circle';
+    const icon = meta?.icon || '';
     const visible = !meta || meta.visible !== false;
     let label = meta?.label || entry.id || entry.token || '按钮';
     if (entry.type === 'stqm') label = visible ? `${label} · 菜单` : `${label}（不可用）`;
     else if (!visible) label = `${label}（不可用）`;
-    return { icon, label, danger: Boolean(meta?.danger) };
+    const glyphSource = String(meta?.label || entry.token || '?').trim();
+    const glyph = icon ? '' : (Array.from(glyphSource)[0] || '?');
+    return { icon, glyph, label, danger: Boolean(meta?.danger) };
   }
 
   function renderHeaderBtnList() {
@@ -7495,11 +7538,19 @@ const readerPanel = (() => {
 
       const name = doc.createElement('span');
       name.className = 'str-hbtn-name';
-      const icon = doc.createElement('i');
-      icon.className = meta.icon;
+      if (meta.glyph) {
+        const glyph = doc.createElement('span');
+        glyph.className = 'str-hbtn-glyph';
+        glyph.textContent = meta.glyph;
+        name.append(glyph);
+      } else {
+        const icon = doc.createElement('i');
+        icon.className = meta.icon;
+        name.append(icon);
+      }
       const text = doc.createElement('span');
       text.textContent = meta.label;
-      name.append(icon, text);
+      name.append(text);
 
       const ops = doc.createElement('span');
       ops.className = 'str-hbtn-ops';

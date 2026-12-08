@@ -355,8 +355,12 @@ const readerModals = (() => {
     if (entry.inMenu) tags.push('<em class="str-hp-tag">菜单</em>');
     if (entry.hidden) tags.push('<em class="str-hp-tag is-hidden">已隐藏</em>');
     if (entry.stable === false) tags.push('<em class="str-hp-tag is-external">外部</em>');
+    const glyph = entry.icon ? '' : (Array.from(String(entry.label || '?'))[0] || '?');
+    const iconHtml = entry.icon
+      ? `<i class="${escapeHtml(entry.icon)}"></i>`
+      : `<span class="str-hp-glyph">${escapeHtml(glyph)}</span>`;
     return `<button type="button" class="str-hp-item" data-hp-token="${escapeHtml(entry.token)}">
-      <i class="${escapeHtml(entry.icon)}"></i>
+      ${iconHtml}
       <span class="str-hp-name">${escapeHtml(entry.label)}</span>
       ${tags.join('')}
     </button>`;

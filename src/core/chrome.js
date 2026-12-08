@@ -101,6 +101,11 @@ const readerChrome = (() => {
     return map;
   }
 
+  function glyphOf(label) {
+    const chars = Array.from(String(label || '').trim());
+    return chars.length ? chars[0] : '?';
+  }
+
   function headerEntryMeta(entry, stqmMap) {
     if (!entry) return { icon: 'fa-solid fa-circle', label: '', visible: false, danger: false };
     if (entry.type === 'stqm') {
@@ -108,8 +113,10 @@ const readerChrome = (() => {
       if (!hit || !hit.label || hit.available === false) {
         return { icon: 'fa-solid fa-ellipsis', label: '菜单操作（不可用）', visible: false, danger: false };
       }
+      const icon = hit.icon || '';
       return {
-        icon: hit.icon || 'fa-solid fa-ellipsis',
+        icon,
+        glyph: icon ? '' : glyphOf(hit.label),
         label: hit.label,
         tooltip: hit.label,
         visible: true,
@@ -119,6 +126,7 @@ const readerChrome = (() => {
     const meta = builtinMeta(entry.id);
     return {
       icon: meta?.icon || 'fa-solid fa-circle',
+      glyph: '',
       label: meta?.label || entry.id || '',
       tooltip: meta?.label || '',
       visible: Boolean(meta),
@@ -165,7 +173,12 @@ const readerChrome = (() => {
     btn.className = 'str-head-btn';
     btn.setAttribute('data-str-head-action', entry.type === 'stqm' ? 'stqm' : entry.id);
     if (meta.danger) btn.classList.add('is-danger');
-    btn.innerHTML = `<i class="${escapeHtml(meta.icon)}"></i>`;
+    if (meta.glyph) {
+      btn.classList.add('is-glyph');
+      btn.textContent = meta.glyph;
+    } else {
+      btn.innerHTML = `<i class="${escapeHtml(meta.icon)}"></i>`;
+    }
     btn.title = meta.tooltip || meta.label || '';
     btn.addEventListener('click', (e) => {
       e.stopPropagation();

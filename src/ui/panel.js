@@ -303,12 +303,14 @@ const readerPanel = (() => {
   function headerEntryMeta(entry) {
     let meta = null;
     try { meta = readerChrome.resolveHeaderEntry(entry); } catch {}
-    const icon = meta?.icon || 'fa-solid fa-circle';
+    const icon = meta?.icon || '';
     const visible = !meta || meta.visible !== false;
     let label = meta?.label || entry.id || entry.token || '按钮';
     if (entry.type === 'stqm') label = visible ? `${label} · 菜单` : `${label}（不可用）`;
     else if (!visible) label = `${label}（不可用）`;
-    return { icon, label, danger: Boolean(meta?.danger) };
+    const glyphSource = String(meta?.label || entry.token || '?').trim();
+    const glyph = icon ? '' : (Array.from(glyphSource)[0] || '?');
+    return { icon, glyph, label, danger: Boolean(meta?.danger) };
   }
 
   function renderHeaderBtnList() {
@@ -331,11 +333,19 @@ const readerPanel = (() => {
 
       const name = doc.createElement('span');
       name.className = 'str-hbtn-name';
-      const icon = doc.createElement('i');
-      icon.className = meta.icon;
+      if (meta.glyph) {
+        const glyph = doc.createElement('span');
+        glyph.className = 'str-hbtn-glyph';
+        glyph.textContent = meta.glyph;
+        name.append(glyph);
+      } else {
+        const icon = doc.createElement('i');
+        icon.className = meta.icon;
+        name.append(icon);
+      }
       const text = doc.createElement('span');
       text.textContent = meta.label;
-      name.append(icon, text);
+      name.append(text);
 
       const ops = doc.createElement('span');
       ops.className = 'str-hbtn-ops';
