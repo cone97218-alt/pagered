@@ -770,6 +770,62 @@ body.str-reading.str-mode-pure.str-turning #chat {
 .str-turn-leaf.is-cover-shadow {
   box-shadow: 6px 0 22px rgba(0, 0, 0, 0.16) !important;
 }
+.str-slide-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  pointer-events: none;
+  will-change: opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.str-slide-shadow.is-right {
+  left: 100%;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.28), transparent);
+}
+.str-slide-shadow.is-left {
+  left: -28px;
+  background: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.28));
+}
+.str-sim-front {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 82 !important;
+  contain: style;
+}
+.str-sim-under {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 80 !important;
+  contain: style;
+}
+.str-sim-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 83;
+  contain: style;
+}
+.str-sim-back-bg {
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--str-mid-bg, var(--str-paper, #f3efe6)) 96%, var(--str-ink, #322d26) 4%);
+}
+.str-sim-back-mirror {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  opacity: 0.36;
+  pointer-events: none;
+  will-change: transform;
+}
+body.str-reading.str-mode-pure .str-sim-back-mirror > .str-chat-clone {
+  background: transparent !important;
+  background-image: none !important;
+}
 .str-curl-flap-outer,
 .str-curl-flap-inner {
   position: absolute;

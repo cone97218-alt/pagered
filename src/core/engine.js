@@ -445,19 +445,43 @@ const readerEngine = (() => {
     if (!vp || !mt || !activeMes) return null;
     const vr = vp.getBoundingClientRect();
     if (vr.width < 40 || vr.height < 40) return null;
-    let range = null;
-    try { range = doc.caretRangeFromPoint(vr.left + 8, vr.top + 8); } catch { return null; }
-    if (!range) return null;
-    let node = range.startContainer;
-    let offset = range.startOffset;
-    if (node && node.nodeType !== 3) {
-      const text = firstTextNode(node);
-      if (text) {
-        node = text;
-        offset = 0;
+    const probes = [
+      [vr.left + 12, vr.top + 20],
+      [vr.left + 24, vr.top + 48],
+      [vr.left + Math.min(80, vr.width * 0.28), vr.top + 36],
+    ];
+    let node = null;
+    let offset = 0;
+    for (const [px, py] of probes) {
+      let range = null;
+      try { range = doc.caretRangeFromPoint(px, py); } catch { continue; }
+      if (!range) continue;
+      let cand = range.startContainer;
+      let off = range.startOffset;
+      if (cand && cand.nodeType !== 3) {
+        // 绝不从 mt/vp 根容器取 firstTextNode，否则会退化到第 0 页首字导致跳回首页
+        if (cand === mt || cand === vp) continue;
+        const text = firstTextNode(cand);
+        if (text) {
+          cand = text;
+          off = 0;
+        }
       }
+      if (!cand || !mt.contains(cand)) continue;
+      try {
+        const chk = doc.createRange();
+        if (cand.nodeType === 3) chk.setStart(cand, Math.min(off, cand.length));
+        else chk.setStart(cand, Math.min(off, cand.childNodes.length));
+        chk.collapse(true);
+        const r = chk.getBoundingClientRect();
+        if (r && r.left >= vr.left - 12 && r.left <= vr.right + 12) {
+          node = cand;
+          offset = off;
+          break;
+        }
+      } catch {}
     }
-    if (!node || !mt.contains(node)) return null;
+    if (!node) return null;
     let charOffset = null;
     try {
       const pre = doc.createRange();
@@ -1079,12 +1103,8 @@ const readerEngine = (() => {
     if (typeof host.MutationObserver === 'function') {
       chatObserver = new host.MutationObserver((mutations) => {
         if (!isEnabled || lifecycle.disposed) return;
-        if (pageAnimator.isTurning()) {
-          pendingSync = true;
-          return;
-        }
         let needsLayout = false;
-        let needsReflow = false;
+        let activeMutated = false;
         for (const m of mutations) {
           const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
           if (!t || readerChrome.isChromeNode(t)) continue;
@@ -1095,15 +1115,49 @@ const readerEngine = (() => {
           const mes = t.closest?.('.mes[mesid]');
           if (mes) {
             wordCountCache.delete(mes);
+            wrappedSigCache.delete(mes);
             if (mes === activeMes) {
               pageAnimator.invalidateCache();
-              needsReflow = true;
+              needsLayout = true;
+              activeMutated = true;
             }
           }
         }
-        if (doc.body.classList.contains('str-kb-open')) return;
+        if (doc.body.classList.contains('str-kb-open')) {
+          if (pageAnimator.isTurning()) pendingSync = true;
+          return;
+        }
+        // 流式输出/正则刷新会重写 .mes_text 导致卡片/分栏类名瞬时丢失；
+        // 在浏览器绘制前的微任务中同步补回类名并锁住 scrollLeft，杜绝翻页中途跳段又跳回
+        if (activeMutated && activeMes?.isConnected && isReadingActive()) {
+          classifyMessageBlocks(activeMes);
+          const flipMode = getActiveFlipMode();
+          if (flipMode !== 'scroll') {
+            if (isPureMode()) {
+              const mb = getMesBlock(activeMes);
+              const mt = getMesText(activeMes);
+              const mesW = Math.floor(activeMes.getBoundingClientRect().width || chatEl.clientWidth || 300);
+              if (mb && mt && mesW > 40) {
+                colW = mesW;
+                const colStr = `${colW}px`;
+                const vpH = Math.floor(mb.clientHeight || 0);
+                if (mb.style.getPropertyValue('--str-vp-w') !== colStr) mb.style.setProperty('--str-vp-w', colStr);
+                if (vpH > 120 && mb.style.getPropertyValue('--str-vp-h') !== `${vpH}px`) mb.style.setProperty('--str-vp-h', `${vpH}px`);
+                if (mt.style.getPropertyValue('--str-col-w') !== colStr) mt.style.setProperty('--str-col-w', colStr);
+                const targetScroll = Math.round(page * getColumnStep());
+                if (Math.abs(mb.scrollLeft - targetScroll) > 1) mb.scrollLeft = targetScroll;
+              }
+            } else if (!(pageAnimator.isTurning() && flipMode === 'slide')) {
+              const targetScroll = Math.round(page * getColumnStep());
+              if (Math.abs(chatEl.scrollLeft - targetScroll) > 1) chatEl.scrollLeft = targetScroll;
+            }
+          }
+        }
+        if (pageAnimator.isTurning()) {
+          pendingSync = true;
+          return;
+        }
         refreshContentObserver();
-        if (needsReflow) scheduleReflow();
         if (needsLayout) scheduleLayout();
       });
       chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true });
@@ -1160,10 +1214,13 @@ const readerEngine = (() => {
         antilag.scheduleSweep(700);
       };
       const onUpdated = () => {
-        if (isEnabled) {
-          scheduleLayout();
-          antilag.scheduleSweep(700);
+        if (!isEnabled) return;
+        if (pageAnimator.isTurning()) {
+          pendingSync = true;
+          return;
         }
+        scheduleLayout();
+        antilag.scheduleSweep(700);
       };
 
       if (et.CHAT_CHANGED) es.on(et.CHAT_CHANGED, onChatChanged);

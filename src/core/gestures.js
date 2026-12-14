@@ -54,17 +54,23 @@ const readerGestures = (() => {
       if (!rect.width || !rect.height) return;
       const vertical = flipMode === 'vertical';
       const now = host.performance.now();
+      const initGrabY = Math.max(0.12, Math.min(0.88, (e.clientY - rect.top) / rect.height));
+      const span = vertical
+        ? Math.max(200, rect.height * 0.7)
+        : (flipMode === 'curl' && api.isPureMode() ? Math.max(180, rect.width * 0.72) : Math.max(180, rect.width));
       drag = {
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
+        rectTop: rect.top,
+        rectH: rect.height,
+        grabY: initGrabY,
         startTime: now,
         lastPos: vertical ? e.clientY : e.clientX,
         lastTime: now,
+        lastPaintTime: 0,
         velocity: 0,
-        span: vertical
-          ? Math.max(200, rect.height * 0.7)
-          : (!api.isPureMode() && flipMode === 'slide' ? Math.max(180, rect.width) : Math.max(180, rect.width * 0.78)),
+        span,
         vertical,
         canSwipeFlip,
         canSwipeBars,
@@ -81,21 +87,24 @@ const readerGestures = (() => {
       const dy = e.clientY - drag.y;
       const primary = drag.vertical ? dy : dx;
       const cross = drag.vertical ? dx : dy;
-      const hSpan = Math.max(200, chatEl.clientHeight || host.innerHeight || 600);
-      drag.grabY = Math.max(0.15, Math.min(0.85, 0.5 + dy / hSpan));
+      drag.grabY = Math.max(0.12, Math.min(0.88, (e.clientY - drag.rectTop) / drag.rectH));
+
+      const curPos = drag.vertical ? e.clientY : e.clientX;
+      const now = host.performance.now();
+      const dt = now - drag.lastTime;
 
       if (!drag.dir) {
         if (Math.abs(cross) > Math.abs(primary) * 1.5 && Math.abs(cross) > 18) {
           if (drag.canSwipeBars && Math.abs(dy) >= 28) {
             if (dy > 0 && fullscreenShell.hasHiddenTop()) {
               fullscreenShell.setTopBar(true);
-              suppressTapUntil = host.performance.now() + 260;
+              suppressTapUntil = now + 260;
               drag = null;
               return;
             }
             if (dy < 0 && fullscreenShell.hasHiddenBot()) {
               fullscreenShell.setBotBar(true);
-              suppressTapUntil = host.performance.now() + 260;
+              suppressTapUntil = now + 260;
               drag = null;
               return;
             }
@@ -105,8 +114,12 @@ const readerGestures = (() => {
           }
           return;
         }
-        if (!drag.canSwipeFlip || Math.abs(primary) < 10) return;
+        if (!drag.canSwipeFlip || Math.abs(primary) < 5) return;
         drag.dir = primary < 0 ? 1 : -1;
+        drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
+        drag.lastPos = curPos;
+        drag.lastTime = now;
+        drag.lastPaintTime = now;
         try { host.getSelection?.()?.removeAllRanges(); } catch {}
         try { chatEl.setPointerCapture(e.pointerId); } catch {}
         if (api.getActiveFlipMode() !== 'none') {
@@ -116,24 +129,30 @@ const readerGestures = (() => {
             return;
           }
           drag.turnHandle = handle;
+          handle.dragTo(drag.val, drag.grabY);
         }
+        return;
       }
 
-      const curPos = drag.vertical ? e.clientY : e.clientX;
-      const now = host.performance.now();
-      const dt = now - drag.lastTime;
       if (dt > 2) {
         drag.velocity = drag.velocity * 0.3 + (-(curPos - drag.lastPos) * drag.dir / dt) * 0.7;
         drag.lastPos = curPos;
         drag.lastTime = now;
       }
       drag.val = Math.max(0, Math.min(1, (-primary * drag.dir) / drag.span));
-      if (drag.turnHandle && !drag.raf) {
-        drag.raf = host.requestAnimationFrame(() => {
-          if (!drag) return;
-          drag.raf = 0;
-          drag.turnHandle?.dragTo?.(drag.val, drag.grabY);
-        });
+      if (drag.turnHandle) {
+        if (now - drag.lastPaintTime >= 10) {
+          if (drag.raf) { host.cancelAnimationFrame(drag.raf); drag.raf = 0; }
+          drag.lastPaintTime = now;
+          drag.turnHandle.dragTo?.(drag.val, drag.grabY);
+        } else if (!drag.raf) {
+          drag.raf = host.requestAnimationFrame(() => {
+            if (!drag) return;
+            drag.raf = 0;
+            drag.lastPaintTime = host.performance.now();
+            drag.turnHandle?.dragTo?.(drag.val, drag.grabY);
+          });
+        }
       }
     });
 
@@ -150,11 +169,12 @@ const readerGestures = (() => {
         suppressTapUntil = now + 240;
         const avgV = (-primary * drag.dir) / totalDt;
         const peakV = Math.max(drag.velocity, avgV);
-        const commit = e.type === 'pointerup' && (drag.val >= 0.14 || (peakV >= 0.22 && Math.abs(primary) >= 14));
+        const quickFlick = totalDt < 120 || peakV >= 0.45;
+        const commit = e.type === 'pointerup' && (drag.val >= 0.14 || (peakV >= 0.20 && Math.abs(primary) >= 12));
         if (api.getActiveFlipMode() === 'none') {
           if (commit) api.turn(drag.dir, false);
         } else {
-          drag.turnHandle?.finish?.(drag.val, commit, peakV);
+          drag.turnHandle?.finish?.(drag.val, commit, peakV, quickFlick);
         }
       } else if (totalDt >= 340) {
         // Long-press release: suppress accidental tap-flip so external long-press menu stays open
