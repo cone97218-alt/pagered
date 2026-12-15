@@ -618,6 +618,10 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(q, bloc
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
 }
 
+body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(.hljs, .hljs *) {
+  color: inherit !important;
+}
+
 /* === Independent Top & Bottom Bar Reveal === */
 body.str-reading.str-hide-top:not(.str-top-open) #top-bar {
   position: fixed !important;

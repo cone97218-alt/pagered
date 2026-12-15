@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build f969cf75 | 2026-12-14T07:40:39.630Z
+// ST-PageRed Bundle | build 2b87f8cd | 2026-12-15T21:49:01.516Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'f969cf75';
+  const BUILD_HASH = '2b87f8cd';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -2017,6 +2017,10 @@ body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text p {
 
 body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(q, blockquote, blockquote p) {
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
+}
+
+body.str-reading.str-mode-pure :is(#chat, .str-chat-clone) .mes_text :is(.hljs, .hljs *) {
+  color: inherit !important;
 }
 
 /* === Independent Top & Bottom Bar Reveal === */
