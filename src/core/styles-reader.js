@@ -527,6 +527,7 @@ body.str-reading.str-mode-pure.str-hide-footer .str-chat-clone > .str-footer-clo
 
 body.str-reading.str-mode-pure #chat > #str-footer,
 body.str-reading.str-mode-pure .str-chat-clone > .str-footer-clone {
+  position: relative !important;
   grid-row: 3 !important;
   grid-column: 1 !important;
   display: flex !important;
@@ -609,12 +610,28 @@ body.str-reading:not(.str-show-gen-status) .str-gen-ind {
 body.str-reading.str-mode-pure .str-gen-ind[data-state="gen"] {
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
 }
-body.str-reading.str-show-retry-status #str-retry-badge.is-visible {
+.str-foot-retry {
+  display: none !important;
+}
+body.str-reading.str-mode-pure.str-show-retry-status .str-foot-retry.is-visible {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
+  pointer-events: none !important;
+}
+body.str-reading.str-mode-pure.str-scroll-mode.str-show-retry-status .str-foot-retry.is-visible {
+  top: -18px !important;
+}
+body.str-reading.str-mode-theme.str-show-retry-status #str-retry-badge.is-visible {
   position: fixed !important;
   left: 50% !important;
   bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
   transform: translateX(-50%) !important;
-  z-index: 45 !important;
+  z-index: 39 !important;
   display: inline-flex !important;
   align-items: center !important;
   padding: 3px 0 !important;
@@ -625,21 +642,11 @@ body.str-reading.str-show-retry-status #str-retry-badge.is-visible {
   pointer-events: none !important;
   opacity: 0.72 !important;
 }
-body.str-reading.str-hide-bot.str-show-retry-status #str-retry-badge.is-visible {
+body.str-reading.str-mode-theme.str-hide-bot.str-show-retry-status #str-retry-badge.is-visible {
   bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
 }
-body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible {
-  bottom: calc(12px + var(--str-sab, 0px)) !important;
-  height: 26px !important;
-  padding: 0 !important;
-  font-size: 11.5px !important;
-  line-height: 1 !important;
-  letter-spacing: 0.04em !important;
-  color: var(--str-ink, #322d26) !important;
-  opacity: 0.58 !important;
-}
-body.str-reading.str-mode-pure.str-scroll-mode.str-show-retry-status #str-retry-badge.is-visible {
-  bottom: calc(40px + var(--str-sab, 0px)) !important;
+body.str-reading.str-mode-theme.str-bot-open #str-retry-badge.is-visible {
+  display: none !important;
 }
 #str-scroll-nav button:disabled {
   opacity: 0.32 !important;

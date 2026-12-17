@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 653a570c | 2026-12-17T11:27:02.294Z
+// ST-PageRed Bundle | build 2dcff21d | 2026-12-17T11:30:47.667Z
 (function () {
   'use strict';
-  const BUILD_HASH = '653a570c';
+  const BUILD_HASH = '2dcff21d';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1935,6 +1935,7 @@ body.str-reading.str-mode-pure.str-hide-footer .str-chat-clone > .str-footer-clo
 
 body.str-reading.str-mode-pure #chat > #str-footer,
 body.str-reading.str-mode-pure .str-chat-clone > .str-footer-clone {
+  position: relative !important;
   grid-row: 3 !important;
   grid-column: 1 !important;
   display: flex !important;
@@ -2017,12 +2018,28 @@ body.str-reading:not(.str-show-gen-status) .str-gen-ind {
 body.str-reading.str-mode-pure .str-gen-ind[data-state="gen"] {
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
 }
-body.str-reading.str-show-retry-status #str-retry-badge.is-visible {
+.str-foot-retry {
+  display: none !important;
+}
+body.str-reading.str-mode-pure.str-show-retry-status .str-foot-retry.is-visible {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
+  pointer-events: none !important;
+}
+body.str-reading.str-mode-pure.str-scroll-mode.str-show-retry-status .str-foot-retry.is-visible {
+  top: -18px !important;
+}
+body.str-reading.str-mode-theme.str-show-retry-status #str-retry-badge.is-visible {
   position: fixed !important;
   left: 50% !important;
   bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
   transform: translateX(-50%) !important;
-  z-index: 45 !important;
+  z-index: 39 !important;
   display: inline-flex !important;
   align-items: center !important;
   padding: 3px 0 !important;
@@ -2033,21 +2050,11 @@ body.str-reading.str-show-retry-status #str-retry-badge.is-visible {
   pointer-events: none !important;
   opacity: 0.72 !important;
 }
-body.str-reading.str-hide-bot.str-show-retry-status #str-retry-badge.is-visible {
+body.str-reading.str-mode-theme.str-hide-bot.str-show-retry-status #str-retry-badge.is-visible {
   bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
 }
-body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible {
-  bottom: calc(12px + var(--str-sab, 0px)) !important;
-  height: 26px !important;
-  padding: 0 !important;
-  font-size: 11.5px !important;
-  line-height: 1 !important;
-  letter-spacing: 0.04em !important;
-  color: var(--str-ink, #322d26) !important;
-  opacity: 0.58 !important;
-}
-body.str-reading.str-mode-pure.str-scroll-mode.str-show-retry-status #str-retry-badge.is-visible {
-  bottom: calc(40px + var(--str-sab, 0px)) !important;
+body.str-reading.str-mode-theme.str-bot-open #str-retry-badge.is-visible {
+  display: none !important;
 }
 #str-scroll-nav button:disabled {
   opacity: 0.32 !important;
@@ -3611,6 +3618,7 @@ const readerChrome = (() => {
   let headActionsEl = null;
   let footerEl = null;
   let footLeftEl = null;
+  let footRetryEl = null;
   let footRightEl = null;
   let footPageEl = null;
   let footGenEl = null;
@@ -3647,13 +3655,15 @@ const readerChrome = (() => {
     const src = state && typeof state === 'object' ? state : host.__ST_CTX2TOOL_STATE__;
     const count = Math.max(0, Number(src?.retryDisplayCount ?? src?.retryCount ?? 0) || 0);
     const max = Math.max(1, Number(src?.retryMaxCount ?? 3) || 3);
-    if (!retryBadgeEl) return;
-    if (count > 0) {
-      const txt = `${count}-${max}`;
+    const visible = count > 0;
+    const txt = visible ? `${count}-${max}` : '';
+    if (footRetryEl) {
+      if (footRetryEl.textContent !== txt) footRetryEl.textContent = txt;
+      footRetryEl.classList.toggle('is-visible', visible);
+    }
+    if (retryBadgeEl) {
       if (retryTextEl && retryTextEl.textContent !== txt) retryTextEl.textContent = txt;
-      retryBadgeEl.classList.add('is-visible');
-    } else {
-      retryBadgeEl.classList.remove('is-visible');
+      retryBadgeEl.classList.toggle('is-visible', visible);
     }
   }
 
@@ -3902,6 +3912,9 @@ const readerChrome = (() => {
       footerEl = doc.createElement('div');
       footerEl.id = 'str-footer';
       footLeftEl = doc.createElement('span');
+      footRetryEl = doc.createElement('span');
+      footRetryEl.className = 'str-foot-retry';
+      footRetryEl.setAttribute('aria-hidden', 'true');
       scrollNavEl = doc.createElement('span');
       scrollNavEl.id = 'str-scroll-nav';
       scrollPrevBtn = doc.createElement('button');
@@ -3921,7 +3934,7 @@ const readerChrome = (() => {
       syncGenIndicator(footGenEl);
       footPageEl = doc.createElement('span');
       footRightEl.append(footGenEl, footPageEl);
-      footerEl.append(footLeftEl, scrollNavEl, footRightEl);
+      footerEl.append(footLeftEl, footRetryEl, scrollNavEl, footRightEl);
       footerEl.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
         e.stopPropagation();
@@ -4000,16 +4013,17 @@ const readerChrome = (() => {
   function mount(chatEl, isPure) {
     if (!chatEl) return;
     ensure();
-    if (!doc.body.contains(retryBadgeEl)) doc.body.appendChild(retryBadgeEl);
     if (isPure) {
       if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
       if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
       if (badgeEl.isConnected) badgeEl.remove();
+      if (retryBadgeEl.isConnected) retryBadgeEl.remove();
       renderHeaderButtons();
     } else {
       if (headerEl.isConnected) headerEl.remove();
       if (footerEl.isConnected) footerEl.remove();
       if (!doc.body.contains(badgeEl)) doc.body.appendChild(badgeEl);
+      if (!doc.body.contains(retryBadgeEl)) doc.body.appendChild(retryBadgeEl);
     }
   }
 
