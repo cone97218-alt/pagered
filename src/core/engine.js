@@ -19,6 +19,7 @@ const readerEngine = (() => {
   let chatObserver = null;
   let stopBtnObserver = null;
   let unbindST = null;
+  let unbindCtx2Tool = null;
   let lastChatKey = null;
   let tempAllowedHiddenMesId = null;
   let isRestoring = false;
@@ -338,6 +339,7 @@ const readerEngine = (() => {
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-show-gen-status', active && Boolean(prefs.showGenStatus));
+    body.classList.toggle('str-show-retry-status', active && Boolean(prefs.showRetryStatus));
     body.classList.toggle('str-theme-typo', active && !pure && Boolean(prefs.themeCustomTypo));
     body.classList.toggle('str-theme-pad-x', active && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', active && pure && !prefs.pureShowHeader);
@@ -1371,6 +1373,15 @@ const readerEngine = (() => {
       stopBtnObserver = new host.MutationObserver(syncStopState);
       stopBtnObserver.observe(sendSheld, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
     }
+
+    const syncRetryState = () => readerChrome.setRetryState(host.__ST_CTX2TOOL_STATE__);
+    syncRetryState();
+    host.addEventListener('st-ctx2tool:gen-settled', syncRetryState);
+    host.addEventListener('st-ctx2tool:retry-state', syncRetryState);
+    unbindCtx2Tool = () => {
+      host.removeEventListener('st-ctx2tool:gen-settled', syncRetryState);
+      host.removeEventListener('st-ctx2tool:retry-state', syncRetryState);
+    };
   }
 
   function init() {
@@ -1437,6 +1448,7 @@ const readerEngine = (() => {
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
     if (stopBtnObserver) { try { stopBtnObserver.disconnect(); } catch {} stopBtnObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
+    if (unbindCtx2Tool) { try { unbindCtx2Tool(); } catch {} unbindCtx2Tool = null; }
     if (isEnabled) setEnabled(false);
     clearClassifiedBlocks();
     syncStatusBarColor(false);
@@ -1444,7 +1456,7 @@ const readerEngine = (() => {
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot', 'str-clean-decor',
-      'str-scroll-mode', 'str-show-badge', 'str-show-gen-status', 'str-theme-typo',
+      'str-scroll-mode', 'str-show-badge', 'str-show-gen-status', 'str-show-retry-status', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );

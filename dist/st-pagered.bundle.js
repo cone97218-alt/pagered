@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 90b000f1 | 2026-12-17T10:51:44.488Z
+// ST-PageRed Bundle | build 897efde8 | 2026-12-17T11:21:07.682Z
 (function () {
   'use strict';
-  const BUILD_HASH = '90b000f1';
+  const BUILD_HASH = '897efde8';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -223,6 +223,7 @@ const DEFAULT_PREFS = {
   themeCleanDecor: false,
   themeShowBadge: true,
   showGenStatus: true,
+  showRetryStatus: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   themeCustomTypo: false,
   themeFontSize: 16,
@@ -560,6 +561,7 @@ const store = (() => {
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     out.showHiddenFloors = Boolean(out.showHiddenFloors);
     out.showGenStatus = Boolean(out.showGenStatus);
+    out.showRetryStatus = Boolean(out.showRetryStatus);
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
@@ -1416,7 +1418,7 @@ function buildReaderCss() {
 }
 
 /* === Shared Single-Chapter Focus Core === */
-html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(.str-turn-layer):not(#str-all-hidden-fallback) {
+html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(#str-retry-badge):not(.str-turn-layer):not(#str-all-hidden-fallback) {
   display: none !important;
 }
 
@@ -1495,7 +1497,7 @@ body.str-reading #chat .mes_text[aria-busy="true"]:empty::before {
   font-size: 0.9em;
 }
 
-#str-header, #str-footer, #str-badge {
+#str-header, #str-footer, #str-badge, #str-retry-badge {
   display: none;
 }
 
@@ -2014,6 +2016,42 @@ body.str-reading:not(.str-show-gen-status) .str-gen-ind {
 }
 body.str-reading.str-mode-pure .str-gen-ind[data-state="gen"] {
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
+}
+body.str-reading.str-show-retry-status #str-retry-badge.is-visible {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+  transform: translateX(-50%) !important;
+  z-index: 45 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  background: rgb(from var(--SmartThemeChatTintColor, #1e1e24) r g b / 0.86) !important;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.16)) !important;
+  color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, #e8e8e8)) !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  font-variant-numeric: tabular-nums !important;
+  pointer-events: none !important;
+  opacity: 0.9 !important;
+}
+body.str-reading.str-hide-bot.str-show-retry-status #str-retry-badge.is-visible,
+body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible {
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.str-reading.str-mode-pure.str-scroll-mode.str-show-retry-status #str-retry-badge.is-visible {
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible {
+  background: color-mix(in srgb, var(--str-paper, #f3efe6) 88%, transparent) !important;
+  border-color: color-mix(in srgb, var(--str-ink, #322d26) 18%, transparent) !important;
+  color: var(--str-quote, var(--str-ink, #322d26)) !important;
+}
+#str-retry-badge i {
+  font-size: 10px !important;
+  line-height: 1 !important;
 }
 #str-scroll-nav button:disabled {
   opacity: 0.32 !important;
@@ -3586,6 +3624,8 @@ const readerChrome = (() => {
   let badgeEl = null;
   let badgeTextEl = null;
   let badgeGenEl = null;
+  let retryBadgeEl = null;
+  let retryTextEl = null;
   let fallbackEl = null;
   let isGenerating = false;
 
@@ -3605,6 +3645,20 @@ const readerChrome = (() => {
     isGenerating = next;
     syncGenIndicator(footGenEl);
     syncGenIndicator(badgeGenEl);
+  }
+
+  function setRetryState(state) {
+    const src = state && typeof state === 'object' ? state : host.__ST_CTX2TOOL_STATE__;
+    const count = Math.max(0, Number(src?.retryDisplayCount ?? src?.retryCount ?? 0) || 0);
+    const max = Math.max(1, Number(src?.retryMaxCount ?? 3) || 3);
+    if (!retryBadgeEl) return;
+    if (count > 0) {
+      const txt = `${count}-${max}`;
+      if (retryTextEl && retryTextEl.textContent !== txt) retryTextEl.textContent = txt;
+      retryBadgeEl.classList.add('is-visible');
+    } else {
+      retryBadgeEl.classList.remove('is-visible');
+    }
   }
 
   function builtinMeta(id) {
@@ -3894,6 +3948,17 @@ const readerChrome = (() => {
       });
     }
 
+    if (!retryBadgeEl) {
+      retryBadgeEl = doc.createElement('div');
+      retryBadgeEl.id = 'str-retry-badge';
+      retryBadgeEl.setAttribute('aria-hidden', 'true');
+      const icon = doc.createElement('i');
+      icon.className = 'fa-solid fa-rotate-right';
+      retryTextEl = doc.createElement('span');
+      retryBadgeEl.append(icon, retryTextEl);
+      setRetryState();
+    }
+
     if (!fallbackEl) {
       fallbackEl = doc.createElement('div');
       fallbackEl.id = 'str-all-hidden-fallback';
@@ -3941,6 +4006,7 @@ const readerChrome = (() => {
   function mount(chatEl, isPure) {
     if (!chatEl) return;
     ensure();
+    if (!doc.body.contains(retryBadgeEl)) doc.body.appendChild(retryBadgeEl);
     if (isPure) {
       if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
       if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
@@ -3957,6 +4023,7 @@ const readerChrome = (() => {
     headerEl?.remove();
     footerEl?.remove();
     badgeEl?.remove();
+    retryBadgeEl?.remove();
     fallbackEl?.remove();
   }
 
@@ -4012,12 +4079,12 @@ const readerChrome = (() => {
 
   function isChromeNode(node) {
     if (!node) return false;
-    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node) || fallbackEl?.contains(node));
+    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node) || retryBadgeEl?.contains(node) || fallbackEl?.contains(node));
   }
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, setGenerating, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
+  return { mount, unmount, update, setQuickPageText, setGenerating, setRetryState, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
 })();
 
 // === src/core/fullscreen-shell.js ===
@@ -4516,6 +4583,7 @@ const readerEngine = (() => {
   let chatObserver = null;
   let stopBtnObserver = null;
   let unbindST = null;
+  let unbindCtx2Tool = null;
   let lastChatKey = null;
   let tempAllowedHiddenMesId = null;
   let isRestoring = false;
@@ -4835,6 +4903,7 @@ const readerEngine = (() => {
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
     body.classList.toggle('str-show-gen-status', active && Boolean(prefs.showGenStatus));
+    body.classList.toggle('str-show-retry-status', active && Boolean(prefs.showRetryStatus));
     body.classList.toggle('str-theme-typo', active && !pure && Boolean(prefs.themeCustomTypo));
     body.classList.toggle('str-theme-pad-x', active && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', active && pure && !prefs.pureShowHeader);
@@ -5868,6 +5937,15 @@ const readerEngine = (() => {
       stopBtnObserver = new host.MutationObserver(syncStopState);
       stopBtnObserver.observe(sendSheld, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
     }
+
+    const syncRetryState = () => readerChrome.setRetryState(host.__ST_CTX2TOOL_STATE__);
+    syncRetryState();
+    host.addEventListener('st-ctx2tool:gen-settled', syncRetryState);
+    host.addEventListener('st-ctx2tool:retry-state', syncRetryState);
+    unbindCtx2Tool = () => {
+      host.removeEventListener('st-ctx2tool:gen-settled', syncRetryState);
+      host.removeEventListener('st-ctx2tool:retry-state', syncRetryState);
+    };
   }
 
   function init() {
@@ -5934,6 +6012,7 @@ const readerEngine = (() => {
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
     if (stopBtnObserver) { try { stopBtnObserver.disconnect(); } catch {} stopBtnObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
+    if (unbindCtx2Tool) { try { unbindCtx2Tool(); } catch {} unbindCtx2Tool = null; }
     if (isEnabled) setEnabled(false);
     clearClassifiedBlocks();
     syncStatusBarColor(false);
@@ -5941,7 +6020,7 @@ const readerEngine = (() => {
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot', 'str-clean-decor',
-      'str-scroll-mode', 'str-show-badge', 'str-show-gen-status', 'str-theme-typo',
+      'str-scroll-mode', 'str-show-badge', 'str-show-gen-status', 'str-show-retry-status', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );
@@ -7956,6 +8035,7 @@ const readerPanel = (() => {
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <label class="str-row"><span>显示隐藏楼层</span><input type="checkbox" class="str-switch" data-bool="showHiddenFloors"></label>
               <label class="str-row"><span>生成状态图标</span><input type="checkbox" class="str-switch" data-bool="showGenStatus"></label>
+              <label class="str-row"><span>重入次数显示</span><input type="checkbox" class="str-switch" data-bool="showRetryStatus"></label>
               <div class="str-row">
                 <span>中区点按</span>
                 <div class="str-inline-seg str-inline-seg-wrap">

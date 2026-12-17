@@ -15,6 +15,8 @@ const readerChrome = (() => {
   let badgeEl = null;
   let badgeTextEl = null;
   let badgeGenEl = null;
+  let retryBadgeEl = null;
+  let retryTextEl = null;
   let fallbackEl = null;
   let isGenerating = false;
 
@@ -34,6 +36,20 @@ const readerChrome = (() => {
     isGenerating = next;
     syncGenIndicator(footGenEl);
     syncGenIndicator(badgeGenEl);
+  }
+
+  function setRetryState(state) {
+    const src = state && typeof state === 'object' ? state : host.__ST_CTX2TOOL_STATE__;
+    const count = Math.max(0, Number(src?.retryDisplayCount ?? src?.retryCount ?? 0) || 0);
+    const max = Math.max(1, Number(src?.retryMaxCount ?? 3) || 3);
+    if (!retryBadgeEl) return;
+    if (count > 0) {
+      const txt = `${count}-${max}`;
+      if (retryTextEl && retryTextEl.textContent !== txt) retryTextEl.textContent = txt;
+      retryBadgeEl.classList.add('is-visible');
+    } else {
+      retryBadgeEl.classList.remove('is-visible');
+    }
   }
 
   function builtinMeta(id) {
@@ -323,6 +339,17 @@ const readerChrome = (() => {
       });
     }
 
+    if (!retryBadgeEl) {
+      retryBadgeEl = doc.createElement('div');
+      retryBadgeEl.id = 'str-retry-badge';
+      retryBadgeEl.setAttribute('aria-hidden', 'true');
+      const icon = doc.createElement('i');
+      icon.className = 'fa-solid fa-rotate-right';
+      retryTextEl = doc.createElement('span');
+      retryBadgeEl.append(icon, retryTextEl);
+      setRetryState();
+    }
+
     if (!fallbackEl) {
       fallbackEl = doc.createElement('div');
       fallbackEl.id = 'str-all-hidden-fallback';
@@ -370,6 +397,7 @@ const readerChrome = (() => {
   function mount(chatEl, isPure) {
     if (!chatEl) return;
     ensure();
+    if (!doc.body.contains(retryBadgeEl)) doc.body.appendChild(retryBadgeEl);
     if (isPure) {
       if (chatEl.firstElementChild !== headerEl) chatEl.prepend(headerEl);
       if (!chatEl.contains(footerEl)) chatEl.appendChild(footerEl);
@@ -386,6 +414,7 @@ const readerChrome = (() => {
     headerEl?.remove();
     footerEl?.remove();
     badgeEl?.remove();
+    retryBadgeEl?.remove();
     fallbackEl?.remove();
   }
 
@@ -441,10 +470,10 @@ const readerChrome = (() => {
 
   function isChromeNode(node) {
     if (!node) return false;
-    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node) || fallbackEl?.contains(node));
+    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node) || retryBadgeEl?.contains(node) || fallbackEl?.contains(node));
   }
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, setGenerating, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
+  return { mount, unmount, update, setQuickPageText, setGenerating, setRetryState, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
 })();

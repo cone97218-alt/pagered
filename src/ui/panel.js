@@ -70,6 +70,7 @@ const readerPanel = (() => {
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <label class="str-row"><span>显示隐藏楼层</span><input type="checkbox" class="str-switch" data-bool="showHiddenFloors"></label>
               <label class="str-row"><span>生成状态图标</span><input type="checkbox" class="str-switch" data-bool="showGenStatus"></label>
+              <label class="str-row"><span>重入次数显示</span><input type="checkbox" class="str-switch" data-bool="showRetryStatus"></label>
               <div class="str-row">
                 <span>中区点按</span>
                 <div class="str-inline-seg str-inline-seg-wrap">

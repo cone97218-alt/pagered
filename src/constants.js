@@ -217,6 +217,7 @@ const DEFAULT_PREFS = {
   themeCleanDecor: false,
   themeShowBadge: true,
   showGenStatus: true,
+  showRetryStatus: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   themeCustomTypo: false,
   themeFontSize: 16,

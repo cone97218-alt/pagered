@@ -10,7 +10,7 @@ function buildReaderCss() {
 }
 
 /* === Shared Single-Chapter Focus Core === */
-html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(.str-turn-layer):not(#str-all-hidden-fallback) {
+html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(#str-retry-badge):not(.str-turn-layer):not(#str-all-hidden-fallback) {
   display: none !important;
 }
 
@@ -89,7 +89,7 @@ body.str-reading #chat .mes_text[aria-busy="true"]:empty::before {
   font-size: 0.9em;
 }
 
-#str-header, #str-footer, #str-badge {
+#str-header, #str-footer, #str-badge, #str-retry-badge {
   display: none;
 }
 
@@ -608,6 +608,42 @@ body.str-reading:not(.str-show-gen-status) .str-gen-ind {
 }
 body.str-reading.str-mode-pure .str-gen-ind[data-state="gen"] {
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
+}
+body.str-reading.str-show-retry-status #str-retry-badge.is-visible {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+  transform: translateX(-50%) !important;
+  z-index: 45 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  background: rgb(from var(--SmartThemeChatTintColor, #1e1e24) r g b / 0.86) !important;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.16)) !important;
+  color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, #e8e8e8)) !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  font-variant-numeric: tabular-nums !important;
+  pointer-events: none !important;
+  opacity: 0.9 !important;
+}
+body.str-reading.str-hide-bot.str-show-retry-status #str-retry-badge.is-visible,
+body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible {
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.str-reading.str-mode-pure.str-scroll-mode.str-show-retry-status #str-retry-badge.is-visible {
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible {
+  background: color-mix(in srgb, var(--str-paper, #f3efe6) 88%, transparent) !important;
+  border-color: color-mix(in srgb, var(--str-ink, #322d26) 18%, transparent) !important;
+  color: var(--str-quote, var(--str-ink, #322d26)) !important;
+}
+#str-retry-badge i {
+  font-size: 10px !important;
+  line-height: 1 !important;
 }
 #str-scroll-nav button:disabled {
   opacity: 0.32 !important;
