@@ -10,8 +10,64 @@ function buildReaderCss() {
 }
 
 /* === Shared Single-Chapter Focus Core === */
-html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(.str-turn-layer) {
+html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(.str-turn-layer):not(#str-all-hidden-fallback) {
   display: none !important;
+}
+
+#str-all-hidden-fallback {
+  display: none;
+}
+body.str-reading #str-all-hidden-fallback.is-visible {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  min-height: 60dvh !important;
+  padding: 28px 20px !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  color: inherit !important;
+}
+body.str-reading.str-mode-pure #str-all-hidden-fallback.is-visible {
+  color: var(--str-ink, #322d26) !important;
+}
+#str-all-hidden-fallback .str-ahf-icon {
+  font-size: 28px !important;
+  opacity: 0.48 !important;
+}
+#str-all-hidden-fallback .str-ahf-title {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  opacity: 0.88 !important;
+}
+#str-all-hidden-fallback .str-ahf-desc {
+  font-size: 12.5px !important;
+  opacity: 0.62 !important;
+  max-width: 280px !important;
+  line-height: 1.5 !important;
+}
+#str-all-hidden-fallback .str-ahf-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  margin-top: 6px !important;
+}
+#str-all-hidden-fallback .str-ahf-btn {
+  appearance: none !important;
+  border: 1px solid currentColor !important;
+  background: transparent !important;
+  color: inherit !important;
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  cursor: pointer !important;
+  opacity: 0.84 !important;
+}
+#str-all-hidden-fallback .str-ahf-btn:hover {
+  opacity: 1 !important;
 }
 
 /* Protect TauriTavern 2.2.0+ from collapsing multi-column height via offscreen content-visibility */
@@ -431,6 +487,12 @@ body.str-reading.str-mode-pure .str-head-btn.is-danger,
 body.str-reading.str-mode-pure .str-head-btn-clone.is-danger {
   color: #c05046 !important;
   opacity: 0.88 !important;
+}
+body.str-reading.str-mode-pure .str-head-btn.is-active,
+body.str-reading.str-mode-pure .str-head-btn-clone.is-active {
+  opacity: 1 !important;
+  background: color-mix(in srgb, currentColor 14%, transparent) !important;
+  border-radius: 6px !important;
 }
 body.str-reading.str-mode-pure .str-head-btn.is-glyph,
 body.str-reading.str-mode-pure .str-head-btn-clone.is-glyph {

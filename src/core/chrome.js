@@ -11,6 +11,7 @@ const readerChrome = (() => {
   let scrollPrevBtn = null;
   let scrollNextBtn = null;
   let badgeEl = null;
+  let fallbackEl = null;
 
   function builtinMeta(id) {
     return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
@@ -133,6 +134,18 @@ const readerChrome = (() => {
       };
     }
     const meta = builtinMeta(entry.id);
+    if (entry.id === 'hidden_toggle') {
+      const showing = Boolean(store.get().showHiddenFloors);
+      return {
+        icon: showing ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash',
+        glyph: '',
+        label: meta?.label || '显示隐藏楼层',
+        tooltip: showing ? '隐藏楼层：当前显示（点击跳过）' : '隐藏楼层：当前跳过（点击临时显示）',
+        visible: Boolean(meta),
+        danger: false,
+        active: showing,
+      };
+    }
     return {
       icon: meta?.icon || 'fa-solid fa-circle',
       glyph: '',
@@ -140,6 +153,7 @@ const readerChrome = (() => {
       tooltip: meta?.label || '',
       visible: Boolean(meta),
       danger: false,
+      active: false,
     };
   }
 
@@ -171,6 +185,12 @@ const readerChrome = (() => {
       case 'input':
         readerEngine.setBotBar(true);
         break;
+      case 'hidden_toggle': {
+        const next = !store.get().showHiddenFloors;
+        store.update({ showHiddenFloors: next });
+        notify('info', next ? '已临时显示隐藏楼层' : '已隐藏跳过的楼层');
+        break;
+      }
       default:
         break;
     }
@@ -182,6 +202,7 @@ const readerChrome = (() => {
     btn.className = 'str-head-btn';
     btn.setAttribute('data-str-head-action', entry.type === 'stqm' ? 'stqm' : entry.id);
     if (meta.danger) btn.classList.add('is-danger');
+    if (meta.active) btn.classList.add('is-active');
     if (meta.glyph) {
       btn.classList.add('is-glyph');
       btn.textContent = meta.glyph;
@@ -209,7 +230,7 @@ const readerChrome = (() => {
     for (const entry of list) {
       const meta = headerEntryMeta(entry, stqmMap);
       metas.push(meta);
-      parts.push(`${entry.type}:${entry.id || entry.token || ''}:${meta.visible ? 1 : 0}:${meta.icon}:${meta.label}`);
+      parts.push(`${entry.type}:${entry.id || entry.token || ''}:${meta.visible ? 1 : 0}:${meta.active ? 1 : 0}:${meta.icon}:${meta.label}`);
     }
     const sig = `${mesId}|${parts.join('|')}`;
     if (headActionsEl.getAttribute('data-sig') === sig) return;
@@ -265,6 +286,49 @@ const readerChrome = (() => {
         readerPanel.open();
       });
     }
+
+    if (!fallbackEl) {
+      fallbackEl = doc.createElement('div');
+      fallbackEl.id = 'str-all-hidden-fallback';
+      fallbackEl.innerHTML = `
+        <i class="fa-solid fa-eye-slash str-ahf-icon"></i>
+        <div class="str-ahf-title">当前所有楼层均已隐藏</div>
+        <div class="str-ahf-desc">可在目录中恢复显示，或临时开启显示隐藏楼层</div>
+        <div class="str-ahf-actions">
+          <button type="button" class="str-ahf-btn" data-ahf="show">临时显示隐藏楼层</button>
+          <button type="button" class="str-ahf-btn" data-ahf="catalog">打开目录</button>
+        </div>
+      `;
+      fallbackEl.addEventListener('click', (e) => {
+        const btn = e.target.closest?.('button[data-ahf]');
+        if (!btn) return;
+        e.stopPropagation();
+        const act = btn.getAttribute('data-ahf');
+        if (act === 'show') {
+          store.update({ showHiddenFloors: true });
+        } else if (act === 'catalog') {
+          if (typeof host.STCatalog?.open === 'function') {
+            try { host.STCatalog.open(); } catch {}
+          } else {
+            notify('info', '未检测到目录脚本');
+          }
+        }
+      });
+    }
+  }
+
+  function setAllHiddenFallback(chatEl, show) {
+    if (!chatEl) return;
+    ensure();
+    if (show) {
+      const catBtn = fallbackEl.querySelector('button[data-ahf="catalog"]');
+      if (catBtn) catBtn.style.display = typeof host.STCatalog?.open === 'function' ? '' : 'none';
+      if (!chatEl.contains(fallbackEl)) chatEl.appendChild(fallbackEl);
+      fallbackEl.classList.add('is-visible');
+    } else if (fallbackEl) {
+      fallbackEl.classList.remove('is-visible');
+      if (fallbackEl.isConnected) fallbackEl.remove();
+    }
   }
 
   function mount(chatEl, isPure) {
@@ -286,6 +350,7 @@ const readerChrome = (() => {
     headerEl?.remove();
     footerEl?.remove();
     badgeEl?.remove();
+    fallbackEl?.remove();
   }
 
   function setQuickPageText(txt) {
@@ -340,10 +405,10 @@ const readerChrome = (() => {
 
   function isChromeNode(node) {
     if (!node) return false;
-    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node));
+    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node) || fallbackEl?.contains(node));
   }
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, getElements, isChromeNode, resolveHeaderEntry };
+  return { mount, unmount, update, setQuickPageText, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
 })();

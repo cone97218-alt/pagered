@@ -187,6 +187,7 @@ const HEADER_BUILTIN_ACTIONS = [
   { id: 'panel', label: '阅读设置', icon: 'fa-solid fa-sliders' },
   { id: 'bars', label: '顶底两栏', icon: 'fa-solid fa-window-maximize' },
   { id: 'input', label: '输入框', icon: 'fa-solid fa-keyboard' },
+  { id: 'hidden_toggle', label: '显示隐藏楼层', icon: 'fa-solid fa-eye-slash' },
 ];
 
 const MAX_HEADER_BUTTONS = 8;
@@ -242,6 +243,7 @@ const DEFAULT_PREFS = {
   hiddenFonts: [],
   autoRestorePos: true,
   autoFollowNew: true,
+  showHiddenFloors: false,
   centerTapAction: 'panel', // 'none' | 'panel' | 'catalog' | 'bars'
   headerButtons: [
     { type: 'builtin', id: 'panel' },

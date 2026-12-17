@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 2b87f8cd | 2026-12-15T21:49:01.516Z
+// ST-PageRed Bundle | build 07c55878 | 2026-12-17T02:32:27.211Z
 (function () {
   'use strict';
-  const BUILD_HASH = '2b87f8cd';
+  const BUILD_HASH = '07c55878';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -193,6 +193,7 @@ const HEADER_BUILTIN_ACTIONS = [
   { id: 'panel', label: '阅读设置', icon: 'fa-solid fa-sliders' },
   { id: 'bars', label: '顶底两栏', icon: 'fa-solid fa-window-maximize' },
   { id: 'input', label: '输入框', icon: 'fa-solid fa-keyboard' },
+  { id: 'hidden_toggle', label: '显示隐藏楼层', icon: 'fa-solid fa-eye-slash' },
 ];
 
 const MAX_HEADER_BUTTONS = 8;
@@ -248,6 +249,7 @@ const DEFAULT_PREFS = {
   hiddenFonts: [],
   autoRestorePos: true,
   autoFollowNew: true,
+  showHiddenFloors: false,
   centerTapAction: 'panel', // 'none' | 'panel' | 'catalog' | 'bars'
   headerButtons: [
     { type: 'builtin', id: 'panel' },
@@ -555,6 +557,7 @@ const store = (() => {
     if (!ALIGN_MODES.some((m) => m.id === out.pureAlign)) out.pureAlign = 'justify';
     if (!ALIGN_MODES.some((m) => m.id === out.themeAlign)) out.themeAlign = 'left';
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
+    out.showHiddenFloors = Boolean(out.showHiddenFloors);
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
@@ -1411,8 +1414,64 @@ function buildReaderCss() {
 }
 
 /* === Shared Single-Chapter Focus Core === */
-html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(.str-turn-layer) {
+html body.str-reading #chat > :not([data-str-active="1"]):not(#str-header):not(#str-footer):not(#str-badge):not(.str-turn-layer):not(#str-all-hidden-fallback) {
   display: none !important;
+}
+
+#str-all-hidden-fallback {
+  display: none;
+}
+body.str-reading #str-all-hidden-fallback.is-visible {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  min-height: 60dvh !important;
+  padding: 28px 20px !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  color: inherit !important;
+}
+body.str-reading.str-mode-pure #str-all-hidden-fallback.is-visible {
+  color: var(--str-ink, #322d26) !important;
+}
+#str-all-hidden-fallback .str-ahf-icon {
+  font-size: 28px !important;
+  opacity: 0.48 !important;
+}
+#str-all-hidden-fallback .str-ahf-title {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  opacity: 0.88 !important;
+}
+#str-all-hidden-fallback .str-ahf-desc {
+  font-size: 12.5px !important;
+  opacity: 0.62 !important;
+  max-width: 280px !important;
+  line-height: 1.5 !important;
+}
+#str-all-hidden-fallback .str-ahf-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  margin-top: 6px !important;
+}
+#str-all-hidden-fallback .str-ahf-btn {
+  appearance: none !important;
+  border: 1px solid currentColor !important;
+  background: transparent !important;
+  color: inherit !important;
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  cursor: pointer !important;
+  opacity: 0.84 !important;
+}
+#str-all-hidden-fallback .str-ahf-btn:hover {
+  opacity: 1 !important;
 }
 
 /* Protect TauriTavern 2.2.0+ from collapsing multi-column height via offscreen content-visibility */
@@ -1832,6 +1891,12 @@ body.str-reading.str-mode-pure .str-head-btn.is-danger,
 body.str-reading.str-mode-pure .str-head-btn-clone.is-danger {
   color: #c05046 !important;
   opacity: 0.88 !important;
+}
+body.str-reading.str-mode-pure .str-head-btn.is-active,
+body.str-reading.str-mode-pure .str-head-btn-clone.is-active {
+  opacity: 1 !important;
+  background: color-mix(in srgb, currentColor 14%, transparent) !important;
+  border-radius: 6px !important;
 }
 body.str-reading.str-mode-pure .str-head-btn.is-glyph,
 body.str-reading.str-mode-pure .str-head-btn-clone.is-glyph {
@@ -3469,6 +3534,7 @@ const readerChrome = (() => {
   let scrollPrevBtn = null;
   let scrollNextBtn = null;
   let badgeEl = null;
+  let fallbackEl = null;
 
   function builtinMeta(id) {
     return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
@@ -3591,6 +3657,18 @@ const readerChrome = (() => {
       };
     }
     const meta = builtinMeta(entry.id);
+    if (entry.id === 'hidden_toggle') {
+      const showing = Boolean(store.get().showHiddenFloors);
+      return {
+        icon: showing ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash',
+        glyph: '',
+        label: meta?.label || '显示隐藏楼层',
+        tooltip: showing ? '隐藏楼层：当前显示（点击跳过）' : '隐藏楼层：当前跳过（点击临时显示）',
+        visible: Boolean(meta),
+        danger: false,
+        active: showing,
+      };
+    }
     return {
       icon: meta?.icon || 'fa-solid fa-circle',
       glyph: '',
@@ -3598,6 +3676,7 @@ const readerChrome = (() => {
       tooltip: meta?.label || '',
       visible: Boolean(meta),
       danger: false,
+      active: false,
     };
   }
 
@@ -3629,6 +3708,12 @@ const readerChrome = (() => {
       case 'input':
         readerEngine.setBotBar(true);
         break;
+      case 'hidden_toggle': {
+        const next = !store.get().showHiddenFloors;
+        store.update({ showHiddenFloors: next });
+        notify('info', next ? '已临时显示隐藏楼层' : '已隐藏跳过的楼层');
+        break;
+      }
       default:
         break;
     }
@@ -3640,6 +3725,7 @@ const readerChrome = (() => {
     btn.className = 'str-head-btn';
     btn.setAttribute('data-str-head-action', entry.type === 'stqm' ? 'stqm' : entry.id);
     if (meta.danger) btn.classList.add('is-danger');
+    if (meta.active) btn.classList.add('is-active');
     if (meta.glyph) {
       btn.classList.add('is-glyph');
       btn.textContent = meta.glyph;
@@ -3667,7 +3753,7 @@ const readerChrome = (() => {
     for (const entry of list) {
       const meta = headerEntryMeta(entry, stqmMap);
       metas.push(meta);
-      parts.push(`${entry.type}:${entry.id || entry.token || ''}:${meta.visible ? 1 : 0}:${meta.icon}:${meta.label}`);
+      parts.push(`${entry.type}:${entry.id || entry.token || ''}:${meta.visible ? 1 : 0}:${meta.active ? 1 : 0}:${meta.icon}:${meta.label}`);
     }
     const sig = `${mesId}|${parts.join('|')}`;
     if (headActionsEl.getAttribute('data-sig') === sig) return;
@@ -3723,6 +3809,49 @@ const readerChrome = (() => {
         readerPanel.open();
       });
     }
+
+    if (!fallbackEl) {
+      fallbackEl = doc.createElement('div');
+      fallbackEl.id = 'str-all-hidden-fallback';
+      fallbackEl.innerHTML = `
+        <i class="fa-solid fa-eye-slash str-ahf-icon"></i>
+        <div class="str-ahf-title">当前所有楼层均已隐藏</div>
+        <div class="str-ahf-desc">可在目录中恢复显示，或临时开启显示隐藏楼层</div>
+        <div class="str-ahf-actions">
+          <button type="button" class="str-ahf-btn" data-ahf="show">临时显示隐藏楼层</button>
+          <button type="button" class="str-ahf-btn" data-ahf="catalog">打开目录</button>
+        </div>
+      `;
+      fallbackEl.addEventListener('click', (e) => {
+        const btn = e.target.closest?.('button[data-ahf]');
+        if (!btn) return;
+        e.stopPropagation();
+        const act = btn.getAttribute('data-ahf');
+        if (act === 'show') {
+          store.update({ showHiddenFloors: true });
+        } else if (act === 'catalog') {
+          if (typeof host.STCatalog?.open === 'function') {
+            try { host.STCatalog.open(); } catch {}
+          } else {
+            notify('info', '未检测到目录脚本');
+          }
+        }
+      });
+    }
+  }
+
+  function setAllHiddenFallback(chatEl, show) {
+    if (!chatEl) return;
+    ensure();
+    if (show) {
+      const catBtn = fallbackEl.querySelector('button[data-ahf="catalog"]');
+      if (catBtn) catBtn.style.display = typeof host.STCatalog?.open === 'function' ? '' : 'none';
+      if (!chatEl.contains(fallbackEl)) chatEl.appendChild(fallbackEl);
+      fallbackEl.classList.add('is-visible');
+    } else if (fallbackEl) {
+      fallbackEl.classList.remove('is-visible');
+      if (fallbackEl.isConnected) fallbackEl.remove();
+    }
   }
 
   function mount(chatEl, isPure) {
@@ -3744,6 +3873,7 @@ const readerChrome = (() => {
     headerEl?.remove();
     footerEl?.remove();
     badgeEl?.remove();
+    fallbackEl?.remove();
   }
 
   function setQuickPageText(txt) {
@@ -3798,12 +3928,12 @@ const readerChrome = (() => {
 
   function isChromeNode(node) {
     if (!node) return false;
-    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node));
+    return Boolean(headerEl?.contains(node) || footerEl?.contains(node) || badgeEl?.contains(node) || fallbackEl?.contains(node));
   }
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, getElements, isChromeNode, resolveHeaderEntry };
+  return { mount, unmount, update, setQuickPageText, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
 })();
 
 // === src/core/fullscreen-shell.js ===
@@ -4302,6 +4432,7 @@ const readerEngine = (() => {
   let chatObserver = null;
   let unbindST = null;
   let lastChatKey = null;
+  let tempAllowedHiddenMesId = null;
   let isRestoring = false;
   let restoreSettleTimer = null;
 
@@ -4369,6 +4500,8 @@ const readerEngine = (() => {
     return p.visualMode === 'pure' ? Boolean(p.pureTapFlipEnabled) : Boolean(p.themeTapFlipEnabled);
   };
   const isToolCallMessage = (mes) => Boolean(mes && (mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes')));
+  const isHiddenFloor = (mes) => Boolean(mes && mes.getAttribute('is_system') === 'true');
+  const isFloorTemporarilyAllowed = (mes) => Boolean(mes && tempAllowedHiddenMesId != null && mes.getAttribute('mesid') === String(tempAllowedHiddenMesId));
 
   function getAllMessages() {
     if (!chatEl) return [];
@@ -4384,12 +4517,87 @@ const readerEngine = (() => {
   const isReadingActive = () => isEnabled && hasChatMessages();
 
   function getNavigableMessages() {
-    const list = getAllMessages();
+    let list = getAllMessages();
+    if (!store.get().showHiddenFloors) {
+      list = list.filter((m) => !isHiddenFloor(m) || isFloorTemporarilyAllowed(m));
+    }
     if (store.get().toolCallMode === 'skip') {
       const filtered = list.filter((m) => !isToolCallMessage(m));
-      if (filtered.length) return filtered;
+      if (filtered.length) list = filtered;
     }
     return list;
+  }
+
+  function findNeighborVisibleMessage(refMes) {
+    const all = getAllMessages();
+    const navList = getNavigableMessages();
+    if (!navList.length) return { target: null, dir: 1 };
+    if (!refMes) return { target: navList[navList.length - 1], dir: 1 };
+    const refIdx = all.indexOf(refMes);
+    if (refIdx < 0) return { target: navList[navList.length - 1], dir: 1 };
+    const navSet = new Set(navList);
+    for (let i = refIdx + 1; i < all.length; i += 1) {
+      if (navSet.has(all[i])) return { target: all[i], dir: 1 };
+    }
+    for (let i = refIdx - 1; i >= 0; i -= 1) {
+      if (navSet.has(all[i])) return { target: all[i], dir: -1 };
+    }
+    return { target: null, dir: 1 };
+  }
+
+  function moveFromHiddenActive(refMes) {
+    if (!isReadingActive() || !chatEl) return;
+    const { target, dir } = findNeighborVisibleMessage(refMes);
+    if (!target) {
+      pageAnimator.cancel();
+      selectMessage(null);
+      return;
+    }
+    const mode = getActiveFlipMode();
+    if (!refMes || !refMes.isConnected || mode === 'scroll' || mode === 'none' || pageAnimator.isTurning()) {
+      pageAnimator.cancel();
+      selectMessage(target, false);
+      return;
+    }
+    const vp = getScrollViewport(refMes);
+    const curScroll = vp ? vp.scrollLeft : 0;
+    const curColW = colW;
+    const origMes = refMes;
+    const origPage = page;
+    const { headerEl, footerEl } = readerChrome.getElements();
+    pageAnimator.start({
+      mode,
+      dir,
+      chatEl,
+      sheldEl,
+      headerEl,
+      footerEl,
+      beforeMes: origMes,
+      beforeScrollLeft: curScroll,
+      beforeColW: curColW,
+      sameChapter: false,
+      targetScrollLeft: NaN,
+      visualMode: store.get().visualMode,
+      applyTarget: () => selectMessage(target, false),
+      rollback: () => {
+        if (origMes && origMes.isConnected) {
+          selectMessage(origMes, false);
+          page = origPage;
+          layout();
+        }
+      },
+      interactive: false,
+      onDone: () => {
+        updateIndicators();
+        saveCurrentProgress();
+        markStableAnchor();
+        emitChange('chapter');
+        if (pendingSync) {
+          pendingSync = false;
+          scheduleLayout();
+        }
+      },
+    });
   }
 
   const getMesBlock = (mes = activeMes) => (mes ? mes.querySelector('.mes_block') : null);
@@ -4933,10 +5141,17 @@ const readerEngine = (() => {
 
   function selectMessage(mesEl, goLast = false, initialPage = null) {
     if (!mesEl) {
+      if (activeMes) clearActiveAttr(activeMes);
       activeMes = null;
       lastActiveMesId = null;
+      tempAllowedHiddenMesId = null;
+      readerChrome.setAllHiddenFallback(chatEl, hasChatMessages());
       updateIndicators();
       return;
+    }
+    readerChrome.setAllHiddenFallback(chatEl, false);
+    if (tempAllowedHiddenMesId != null && mesEl.getAttribute('mesid') !== String(tempAllowedHiddenMesId)) {
+      tempAllowedHiddenMesId = null;
     }
     const changed = activeMes !== mesEl;
     if (activeMes && changed) {
@@ -4982,7 +5197,10 @@ const readerEngine = (() => {
 
   function restoreOrPickInitialMessage() {
     const list = getNavigableMessages();
-    if (!list.length) return;
+    if (!list.length) {
+      selectMessage(null);
+      return;
+    }
     const chatKey = getChatKey();
     lastChatKey = chatKey;
     const prefs = store.get();
@@ -5050,7 +5268,7 @@ const readerEngine = (() => {
     readerChrome.mount(chatEl, isPureMode());
     const list = getNavigableMessages();
     if (!list.length) {
-      suspendToWelcome();
+      selectMessage(null);
       return;
     }
 
@@ -5083,6 +5301,10 @@ const readerEngine = (() => {
       restoreOrPickInitialMessage();
     } else if (!activeMes || !list.includes(activeMes)) {
       pageAnimator.cancel();
+      if (activeMes && activeMes.isConnected && !store.get().showHiddenFloors && isHiddenFloor(activeMes) && !isFloorTemporarilyAllowed(activeMes)) {
+        moveFromHiddenActive(activeMes);
+        return;
+      }
       // Same chat DOM re-rendered (e.g. message edit/redraw): stay on the same mesId instead of jumping back!
       const sameMes = lastActiveMesId != null
         ? list.find((m) => m.getAttribute('mesid') === String(lastActiveMesId))
@@ -5232,6 +5454,11 @@ const readerEngine = (() => {
     cancelRestoreGuard();
     pageAnimator.cancel();
     fullscreenShell.closeBars();
+    if (isHiddenFloor(target) && !store.get().showHiddenFloors) {
+      tempAllowedHiddenMesId = String(mesId);
+    } else {
+      tempAllowedHiddenMesId = null;
+    }
     selectMessage(target, false);
 
     if (getActiveFlipMode() !== 'scroll' && totalPages > 1) {
@@ -5366,6 +5593,8 @@ const readerEngine = (() => {
         antilag.scheduleSweep(500);
       }
     } else {
+      tempAllowedHiddenMesId = null;
+      readerChrome.setAllHiddenFallback(chatEl, false);
       deactivateReadingDom();
       applyAppearance();
       antilag.wakeRecentAndLazyOld();
@@ -5393,6 +5622,11 @@ const readerEngine = (() => {
           if (!t || readerChrome.isChromeNode(t)) continue;
           if (m.target === chatEl && m.type === 'childList') {
             needsLayout = true;
+            continue;
+          }
+          if (m.type === 'attributes' && m.attributeName === 'is_system') {
+            needsLayout = true;
+            if (m.target === activeMes) activeMutated = true;
             continue;
           }
           const mes = t.closest?.('.mes[mesid]');
@@ -5443,7 +5677,7 @@ const readerEngine = (() => {
         refreshContentObserver();
         if (needsLayout) scheduleLayout();
       });
-      chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true });
+      chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['is_system'] });
     }
 
     const ctx = getSTContext();
@@ -5456,6 +5690,7 @@ const readerEngine = (() => {
         activeMes = null;
         lastActiveMesId = null;
         lastChatKey = null;
+        tempAllowedHiddenMesId = null;
         page = 0;
         if (isEnabled) {
           if (!hasChatMessages()) suspendToWelcome();
@@ -5548,6 +5783,15 @@ const readerEngine = (() => {
         setEnabled(prefs.enabled);
       } else {
         applyAppearance();
+        if (changedKeys.includes('showHiddenFloors') && isReadingActive()) {
+          if (!prefs.showHiddenFloors && activeMes && isHiddenFloor(activeMes) && !isFloorTemporarilyAllowed(activeMes)) {
+            moveFromHiddenActive(activeMes);
+          } else if (!activeMes) {
+            restoreOrPickInitialMessage();
+          } else {
+            updateIndicators();
+          }
+        }
       }
     });
 
@@ -7596,6 +7840,7 @@ const readerPanel = (() => {
               </div>
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
+              <label class="str-row"><span>显示隐藏楼层</span><input type="checkbox" class="str-switch" data-bool="showHiddenFloors"></label>
               <div class="str-row">
                 <span>中区点按</span>
                 <div class="str-inline-seg str-inline-seg-wrap">

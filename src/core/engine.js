@@ -19,6 +19,7 @@ const readerEngine = (() => {
   let chatObserver = null;
   let unbindST = null;
   let lastChatKey = null;
+  let tempAllowedHiddenMesId = null;
   let isRestoring = false;
   let restoreSettleTimer = null;
 
@@ -86,6 +87,8 @@ const readerEngine = (() => {
     return p.visualMode === 'pure' ? Boolean(p.pureTapFlipEnabled) : Boolean(p.themeTapFlipEnabled);
   };
   const isToolCallMessage = (mes) => Boolean(mes && (mes.classList.contains('toolCall') || mes.classList.contains('twt-toolcall-mes')));
+  const isHiddenFloor = (mes) => Boolean(mes && mes.getAttribute('is_system') === 'true');
+  const isFloorTemporarilyAllowed = (mes) => Boolean(mes && tempAllowedHiddenMesId != null && mes.getAttribute('mesid') === String(tempAllowedHiddenMesId));
 
   function getAllMessages() {
     if (!chatEl) return [];
@@ -101,12 +104,87 @@ const readerEngine = (() => {
   const isReadingActive = () => isEnabled && hasChatMessages();
 
   function getNavigableMessages() {
-    const list = getAllMessages();
+    let list = getAllMessages();
+    if (!store.get().showHiddenFloors) {
+      list = list.filter((m) => !isHiddenFloor(m) || isFloorTemporarilyAllowed(m));
+    }
     if (store.get().toolCallMode === 'skip') {
       const filtered = list.filter((m) => !isToolCallMessage(m));
-      if (filtered.length) return filtered;
+      if (filtered.length) list = filtered;
     }
     return list;
+  }
+
+  function findNeighborVisibleMessage(refMes) {
+    const all = getAllMessages();
+    const navList = getNavigableMessages();
+    if (!navList.length) return { target: null, dir: 1 };
+    if (!refMes) return { target: navList[navList.length - 1], dir: 1 };
+    const refIdx = all.indexOf(refMes);
+    if (refIdx < 0) return { target: navList[navList.length - 1], dir: 1 };
+    const navSet = new Set(navList);
+    for (let i = refIdx + 1; i < all.length; i += 1) {
+      if (navSet.has(all[i])) return { target: all[i], dir: 1 };
+    }
+    for (let i = refIdx - 1; i >= 0; i -= 1) {
+      if (navSet.has(all[i])) return { target: all[i], dir: -1 };
+    }
+    return { target: null, dir: 1 };
+  }
+
+  function moveFromHiddenActive(refMes) {
+    if (!isReadingActive() || !chatEl) return;
+    const { target, dir } = findNeighborVisibleMessage(refMes);
+    if (!target) {
+      pageAnimator.cancel();
+      selectMessage(null);
+      return;
+    }
+    const mode = getActiveFlipMode();
+    if (!refMes || !refMes.isConnected || mode === 'scroll' || mode === 'none' || pageAnimator.isTurning()) {
+      pageAnimator.cancel();
+      selectMessage(target, false);
+      return;
+    }
+    const vp = getScrollViewport(refMes);
+    const curScroll = vp ? vp.scrollLeft : 0;
+    const curColW = colW;
+    const origMes = refMes;
+    const origPage = page;
+    const { headerEl, footerEl } = readerChrome.getElements();
+    pageAnimator.start({
+      mode,
+      dir,
+      chatEl,
+      sheldEl,
+      headerEl,
+      footerEl,
+      beforeMes: origMes,
+      beforeScrollLeft: curScroll,
+      beforeColW: curColW,
+      sameChapter: false,
+      targetScrollLeft: NaN,
+      visualMode: store.get().visualMode,
+      applyTarget: () => selectMessage(target, false),
+      rollback: () => {
+        if (origMes && origMes.isConnected) {
+          selectMessage(origMes, false);
+          page = origPage;
+          layout();
+        }
+      },
+      interactive: false,
+      onDone: () => {
+        updateIndicators();
+        saveCurrentProgress();
+        markStableAnchor();
+        emitChange('chapter');
+        if (pendingSync) {
+          pendingSync = false;
+          scheduleLayout();
+        }
+      },
+    });
   }
 
   const getMesBlock = (mes = activeMes) => (mes ? mes.querySelector('.mes_block') : null);
@@ -650,10 +728,17 @@ const readerEngine = (() => {
 
   function selectMessage(mesEl, goLast = false, initialPage = null) {
     if (!mesEl) {
+      if (activeMes) clearActiveAttr(activeMes);
       activeMes = null;
       lastActiveMesId = null;
+      tempAllowedHiddenMesId = null;
+      readerChrome.setAllHiddenFallback(chatEl, hasChatMessages());
       updateIndicators();
       return;
+    }
+    readerChrome.setAllHiddenFallback(chatEl, false);
+    if (tempAllowedHiddenMesId != null && mesEl.getAttribute('mesid') !== String(tempAllowedHiddenMesId)) {
+      tempAllowedHiddenMesId = null;
     }
     const changed = activeMes !== mesEl;
     if (activeMes && changed) {
@@ -699,7 +784,10 @@ const readerEngine = (() => {
 
   function restoreOrPickInitialMessage() {
     const list = getNavigableMessages();
-    if (!list.length) return;
+    if (!list.length) {
+      selectMessage(null);
+      return;
+    }
     const chatKey = getChatKey();
     lastChatKey = chatKey;
     const prefs = store.get();
@@ -767,7 +855,7 @@ const readerEngine = (() => {
     readerChrome.mount(chatEl, isPureMode());
     const list = getNavigableMessages();
     if (!list.length) {
-      suspendToWelcome();
+      selectMessage(null);
       return;
     }
 
@@ -800,6 +888,10 @@ const readerEngine = (() => {
       restoreOrPickInitialMessage();
     } else if (!activeMes || !list.includes(activeMes)) {
       pageAnimator.cancel();
+      if (activeMes && activeMes.isConnected && !store.get().showHiddenFloors && isHiddenFloor(activeMes) && !isFloorTemporarilyAllowed(activeMes)) {
+        moveFromHiddenActive(activeMes);
+        return;
+      }
       // Same chat DOM re-rendered (e.g. message edit/redraw): stay on the same mesId instead of jumping back!
       const sameMes = lastActiveMesId != null
         ? list.find((m) => m.getAttribute('mesid') === String(lastActiveMesId))
@@ -949,6 +1041,11 @@ const readerEngine = (() => {
     cancelRestoreGuard();
     pageAnimator.cancel();
     fullscreenShell.closeBars();
+    if (isHiddenFloor(target) && !store.get().showHiddenFloors) {
+      tempAllowedHiddenMesId = String(mesId);
+    } else {
+      tempAllowedHiddenMesId = null;
+    }
     selectMessage(target, false);
 
     if (getActiveFlipMode() !== 'scroll' && totalPages > 1) {
@@ -1083,6 +1180,8 @@ const readerEngine = (() => {
         antilag.scheduleSweep(500);
       }
     } else {
+      tempAllowedHiddenMesId = null;
+      readerChrome.setAllHiddenFallback(chatEl, false);
       deactivateReadingDom();
       applyAppearance();
       antilag.wakeRecentAndLazyOld();
@@ -1110,6 +1209,11 @@ const readerEngine = (() => {
           if (!t || readerChrome.isChromeNode(t)) continue;
           if (m.target === chatEl && m.type === 'childList') {
             needsLayout = true;
+            continue;
+          }
+          if (m.type === 'attributes' && m.attributeName === 'is_system') {
+            needsLayout = true;
+            if (m.target === activeMes) activeMutated = true;
             continue;
           }
           const mes = t.closest?.('.mes[mesid]');
@@ -1160,7 +1264,7 @@ const readerEngine = (() => {
         refreshContentObserver();
         if (needsLayout) scheduleLayout();
       });
-      chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true });
+      chatObserver.observe(chatEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['is_system'] });
     }
 
     const ctx = getSTContext();
@@ -1173,6 +1277,7 @@ const readerEngine = (() => {
         activeMes = null;
         lastActiveMesId = null;
         lastChatKey = null;
+        tempAllowedHiddenMesId = null;
         page = 0;
         if (isEnabled) {
           if (!hasChatMessages()) suspendToWelcome();
@@ -1265,6 +1370,15 @@ const readerEngine = (() => {
         setEnabled(prefs.enabled);
       } else {
         applyAppearance();
+        if (changedKeys.includes('showHiddenFloors') && isReadingActive()) {
+          if (!prefs.showHiddenFloors && activeMes && isHiddenFloor(activeMes) && !isFloorTemporarilyAllowed(activeMes)) {
+            moveFromHiddenActive(activeMes);
+          } else if (!activeMes) {
+            restoreOrPickInitialMessage();
+          } else {
+            updateIndicators();
+          }
+        }
       }
     });
 
