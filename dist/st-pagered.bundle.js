@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 07c55878 | 2026-12-17T02:32:27.211Z
+// ST-PageRed Bundle | build 7e3b3490 | 2026-12-17T10:43:04.296Z
 (function () {
   'use strict';
-  const BUILD_HASH = '07c55878';
+  const BUILD_HASH = '7e3b3490';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -222,6 +222,7 @@ const DEFAULT_PREFS = {
   themeHideBot: false,
   themeCleanDecor: false,
   themeShowBadge: true,
+  showGenStatus: true,
   themeBadgeStyle: 'pill', // 'pill' | 'minimal' | 'line' | 'tag'
   themeCustomTypo: false,
   themeFontSize: 16,
@@ -558,6 +559,7 @@ const store = (() => {
     if (!ALIGN_MODES.some((m) => m.id === out.themeAlign)) out.themeAlign = 'left';
     if (!TOOL_CALL_MODES.some((m) => m.id === out.toolCallMode)) out.toolCallMode = 'skip';
     out.showHiddenFloors = Boolean(out.showHiddenFloors);
+    out.showGenStatus = Boolean(out.showGenStatus);
     if (!BADGE_STYLES.some((m) => m.id === out.themeBadgeStyle)) out.themeBadgeStyle = 'pill';
     if (!CENTER_TAP_ACTIONS.some((m) => m.id === out.centerTapAction)) out.centerTapAction = 'panel';
     if (!TAP_FLIP_LAYOUTS.some((m) => m.id === out.tapFlipLayout)) out.tapFlipLayout = 'standard';
@@ -1966,6 +1968,33 @@ body.str-reading.str-mode-pure.str-scroll-mode #chat > #str-footer > #str-scroll
   padding: 2px 10px !important;
   min-height: 22px !important;
   cursor: pointer !important;
+}
+.str-foot-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.str-gen-ind {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  pointer-events: none !important;
+  flex-shrink: 0 !important;
+}
+body.str-reading:not(.str-show-gen-status) .str-gen-ind {
+  display: none !important;
+}
+.str-gen-ind[data-state="idle"] {
+  opacity: 0.55 !important;
+}
+.str-gen-ind[data-state="gen"] {
+  opacity: 1 !important;
+  color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, #e8e8e8)) !important;
+}
+body.str-reading.str-mode-pure .str-gen-ind[data-state="gen"] {
+  color: var(--str-quote, var(--str-ink, #322d26)) !important;
 }
 #str-scroll-nav button:disabled {
   opacity: 0.32 !important;
@@ -3530,11 +3559,34 @@ const readerChrome = (() => {
   let footerEl = null;
   let footLeftEl = null;
   let footRightEl = null;
+  let footPageEl = null;
+  let footGenEl = null;
   let scrollNavEl = null;
   let scrollPrevBtn = null;
   let scrollNextBtn = null;
   let badgeEl = null;
+  let badgeTextEl = null;
+  let badgeGenEl = null;
   let fallbackEl = null;
+  let isGenerating = false;
+
+  function syncGenIndicator(el) {
+    if (!el) return;
+    const nextState = isGenerating ? 'gen' : 'idle';
+    if (el.getAttribute('data-state') === nextState) return;
+    el.setAttribute('data-state', nextState);
+    el.innerHTML = isGenerating
+      ? '<i class="fa-solid fa-circle-notch fa-spin"></i>'
+      : '<i class="fa-solid fa-circle-dot"></i>';
+  }
+
+  function setGenerating(val) {
+    const next = Boolean(val);
+    if (next === isGenerating) return;
+    isGenerating = next;
+    syncGenIndicator(footGenEl);
+    syncGenIndicator(badgeGenEl);
+  }
 
   function builtinMeta(id) {
     return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
@@ -3793,6 +3845,13 @@ const readerChrome = (() => {
       scrollNextBtn.addEventListener('click', (e) => { e.stopPropagation(); readerEngine.turn(1); });
       scrollNavEl.append(scrollPrevBtn, scrollNextBtn);
       footRightEl = doc.createElement('span');
+      footRightEl.className = 'str-foot-right';
+      footGenEl = doc.createElement('span');
+      footGenEl.className = 'str-gen-ind';
+      footGenEl.setAttribute('aria-hidden', 'true');
+      syncGenIndicator(footGenEl);
+      footPageEl = doc.createElement('span');
+      footRightEl.append(footGenEl, footPageEl);
       footerEl.append(footLeftEl, scrollNavEl, footRightEl);
       footerEl.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
@@ -3804,6 +3863,12 @@ const readerChrome = (() => {
     if (!badgeEl) {
       badgeEl = doc.createElement('div');
       badgeEl.id = 'str-badge';
+      badgeGenEl = doc.createElement('span');
+      badgeGenEl.className = 'str-gen-ind';
+      badgeGenEl.setAttribute('aria-hidden', 'true');
+      syncGenIndicator(badgeGenEl);
+      badgeTextEl = doc.createElement('span');
+      badgeEl.append(badgeGenEl, badgeTextEl);
       badgeEl.addEventListener('click', (e) => {
         e.stopPropagation();
         readerPanel.open();
@@ -3877,8 +3942,8 @@ const readerChrome = (() => {
   }
 
   function setQuickPageText(txt) {
-    if (footRightEl && footRightEl.textContent !== txt) {
-      footRightEl.textContent = txt;
+    if (footPageEl && footPageEl.textContent !== txt) {
+      footPageEl.textContent = txt;
     }
   }
 
@@ -3887,8 +3952,8 @@ const readerChrome = (() => {
     if (!activeMes) {
       if (headingEl) headingEl.textContent = '翻页阅读';
       if (footLeftEl) footLeftEl.textContent = '';
-      if (footRightEl) footRightEl.textContent = '';
-      if (badgeEl) badgeEl.textContent = '';
+      if (footPageEl) footPageEl.textContent = '';
+      if (badgeTextEl) badgeTextEl.textContent = '';
       return;
     }
 
@@ -3909,14 +3974,14 @@ const readerChrome = (() => {
       rightTxt = `${page + 1} / ${totalPages}`;
     }
 
-    if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
+    if (footPageEl && footPageEl.textContent !== rightTxt) footPageEl.textContent = rightTxt;
     if (badgeEl) {
       const bStyle = badgeStyle || 'pill';
       if (badgeEl.getAttribute('data-badge-style') !== bStyle) {
         badgeEl.setAttribute('data-badge-style', bStyle);
       }
       const badgeTxt = bStyle === 'minimal' ? rightTxt : `${mesId} · ${rightTxt}`;
-      if (badgeEl.textContent !== badgeTxt) badgeEl.textContent = badgeTxt;
+      if (badgeTextEl && badgeTextEl.textContent !== badgeTxt) badgeTextEl.textContent = badgeTxt;
       const pct = isScroll ? rightTxt : `${Math.round(((page + 1) / Math.max(1, totalPages)) * 100)}%`;
       badgeEl.style.setProperty('--str-progress', pct);
     }
@@ -3933,7 +3998,7 @@ const readerChrome = (() => {
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
+  return { mount, unmount, update, setQuickPageText, setGenerating, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
 })();
 
 // === src/core/fullscreen-shell.js ===
@@ -4430,6 +4495,7 @@ const readerEngine = (() => {
   let pendingFollowUntil = 0;
   let origThemeColor = null;
   let chatObserver = null;
+  let stopBtnObserver = null;
   let unbindST = null;
   let lastChatKey = null;
   let tempAllowedHiddenMesId = null;
@@ -4749,6 +4815,7 @@ const readerEngine = (() => {
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
+    body.classList.toggle('str-show-gen-status', active && Boolean(prefs.showGenStatus));
     body.classList.toggle('str-theme-typo', active && !pure && Boolean(prefs.themeCustomTypo));
     body.classList.toggle('str-theme-pad-x', active && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', active && pure && !prefs.pureShowHeader);
@@ -5741,19 +5808,44 @@ const readerEngine = (() => {
         antilag.scheduleSweep(700);
       };
 
+      const onGenStart = () => readerChrome.setGenerating(true);
+      const onGenEnd = () => {
+        readerChrome.setGenerating(false);
+        onUpdated();
+      };
+      const onGenStop = () => readerChrome.setGenerating(false);
+
       if (et.CHAT_CHANGED) es.on(et.CHAT_CHANGED, onChatChanged);
       if (et.MESSAGE_SWIPED) es.on(et.MESSAGE_SWIPED, onSwiped);
       if (et.MESSAGE_RECEIVED) es.on(et.MESSAGE_RECEIVED, onReceived);
       if (et.MESSAGE_UPDATED) es.on(et.MESSAGE_UPDATED, onUpdated);
-      if (et.GENERATION_ENDED) es.on(et.GENERATION_ENDED, onUpdated);
+      if (et.GENERATION_STARTED) es.on(et.GENERATION_STARTED, onGenStart);
+      if (et.GENERATION_ENDED) es.on(et.GENERATION_ENDED, onGenEnd);
+      if (et.GENERATION_STOPPED) es.on(et.GENERATION_STOPPED, onGenStop);
 
       unbindST = () => {
         if (et.CHAT_CHANGED) es.removeListener?.(et.CHAT_CHANGED, onChatChanged);
         if (et.MESSAGE_SWIPED) es.removeListener?.(et.MESSAGE_SWIPED, onSwiped);
         if (et.MESSAGE_RECEIVED) es.removeListener?.(et.MESSAGE_RECEIVED, onReceived);
         if (et.MESSAGE_UPDATED) es.removeListener?.(et.MESSAGE_UPDATED, onUpdated);
-        if (et.GENERATION_ENDED) es.removeListener?.(et.GENERATION_ENDED, onUpdated);
+        if (et.GENERATION_STARTED) es.removeListener?.(et.GENERATION_STARTED, onGenStart);
+        if (et.GENERATION_ENDED) es.removeListener?.(et.GENERATION_ENDED, onGenEnd);
+        if (et.GENERATION_STOPPED) es.removeListener?.(et.GENERATION_STOPPED, onGenStop);
       };
+    }
+
+    const stopBtn = doc.getElementById('mes_stop');
+    if (stopBtn) {
+      const syncStopState = () => {
+        const disp = stopBtn.style.display;
+        const isGen = disp ? disp !== 'none' : host.getComputedStyle(stopBtn).display !== 'none';
+        readerChrome.setGenerating(isGen);
+      };
+      syncStopState();
+      if (typeof host.MutationObserver === 'function') {
+        stopBtnObserver = new host.MutationObserver(syncStopState);
+        stopBtnObserver.observe(stopBtn, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
     }
   }
 
@@ -5819,6 +5911,7 @@ const readerEngine = (() => {
     if (contentRO) { try { contentRO.disconnect(); } catch {} contentRO = null; }
     if (restoreSettleTimer) host.clearTimeout(restoreSettleTimer);
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
+    if (stopBtnObserver) { try { stopBtnObserver.disconnect(); } catch {} stopBtnObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
     if (isEnabled) setEnabled(false);
     clearClassifiedBlocks();
@@ -5827,7 +5920,7 @@ const readerEngine = (() => {
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot', 'str-clean-decor',
-      'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
+      'str-scroll-mode', 'str-show-badge', 'str-show-gen-status', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );
@@ -7841,6 +7934,7 @@ const readerPanel = (() => {
               <label class="str-row"><span>记住进度</span><input type="checkbox" class="str-switch" data-bool="autoRestorePos"></label>
               <label class="str-row"><span>跟随新楼</span><input type="checkbox" class="str-switch" data-bool="autoFollowNew"></label>
               <label class="str-row"><span>显示隐藏楼层</span><input type="checkbox" class="str-switch" data-bool="showHiddenFloors"></label>
+              <label class="str-row"><span>生成状态图标</span><input type="checkbox" class="str-switch" data-bool="showGenStatus"></label>
               <div class="str-row">
                 <span>中区点按</span>
                 <div class="str-inline-seg str-inline-seg-wrap">

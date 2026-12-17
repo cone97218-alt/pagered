@@ -17,6 +17,7 @@ const readerEngine = (() => {
   let pendingFollowUntil = 0;
   let origThemeColor = null;
   let chatObserver = null;
+  let stopBtnObserver = null;
   let unbindST = null;
   let lastChatKey = null;
   let tempAllowedHiddenMesId = null;
@@ -336,6 +337,7 @@ const readerEngine = (() => {
     body.classList.toggle('str-scroll-mode', active && getActiveFlipMode() === 'scroll');
 
     body.classList.toggle('str-show-badge', active && !pure && Boolean(prefs.themeShowBadge));
+    body.classList.toggle('str-show-gen-status', active && Boolean(prefs.showGenStatus));
     body.classList.toggle('str-theme-typo', active && !pure && Boolean(prefs.themeCustomTypo));
     body.classList.toggle('str-theme-pad-x', active && !pure && (Number(prefs.themePadLeft) !== 0 || Number(prefs.themePadRight) !== 0));
     body.classList.toggle('str-hide-header', active && pure && !prefs.pureShowHeader);
@@ -1328,19 +1330,44 @@ const readerEngine = (() => {
         antilag.scheduleSweep(700);
       };
 
+      const onGenStart = () => readerChrome.setGenerating(true);
+      const onGenEnd = () => {
+        readerChrome.setGenerating(false);
+        onUpdated();
+      };
+      const onGenStop = () => readerChrome.setGenerating(false);
+
       if (et.CHAT_CHANGED) es.on(et.CHAT_CHANGED, onChatChanged);
       if (et.MESSAGE_SWIPED) es.on(et.MESSAGE_SWIPED, onSwiped);
       if (et.MESSAGE_RECEIVED) es.on(et.MESSAGE_RECEIVED, onReceived);
       if (et.MESSAGE_UPDATED) es.on(et.MESSAGE_UPDATED, onUpdated);
-      if (et.GENERATION_ENDED) es.on(et.GENERATION_ENDED, onUpdated);
+      if (et.GENERATION_STARTED) es.on(et.GENERATION_STARTED, onGenStart);
+      if (et.GENERATION_ENDED) es.on(et.GENERATION_ENDED, onGenEnd);
+      if (et.GENERATION_STOPPED) es.on(et.GENERATION_STOPPED, onGenStop);
 
       unbindST = () => {
         if (et.CHAT_CHANGED) es.removeListener?.(et.CHAT_CHANGED, onChatChanged);
         if (et.MESSAGE_SWIPED) es.removeListener?.(et.MESSAGE_SWIPED, onSwiped);
         if (et.MESSAGE_RECEIVED) es.removeListener?.(et.MESSAGE_RECEIVED, onReceived);
         if (et.MESSAGE_UPDATED) es.removeListener?.(et.MESSAGE_UPDATED, onUpdated);
-        if (et.GENERATION_ENDED) es.removeListener?.(et.GENERATION_ENDED, onUpdated);
+        if (et.GENERATION_STARTED) es.removeListener?.(et.GENERATION_STARTED, onGenStart);
+        if (et.GENERATION_ENDED) es.removeListener?.(et.GENERATION_ENDED, onGenEnd);
+        if (et.GENERATION_STOPPED) es.removeListener?.(et.GENERATION_STOPPED, onGenStop);
       };
+    }
+
+    const stopBtn = doc.getElementById('mes_stop');
+    if (stopBtn) {
+      const syncStopState = () => {
+        const disp = stopBtn.style.display;
+        const isGen = disp ? disp !== 'none' : host.getComputedStyle(stopBtn).display !== 'none';
+        readerChrome.setGenerating(isGen);
+      };
+      syncStopState();
+      if (typeof host.MutationObserver === 'function') {
+        stopBtnObserver = new host.MutationObserver(syncStopState);
+        stopBtnObserver.observe(stopBtn, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
     }
   }
 
@@ -1406,6 +1433,7 @@ const readerEngine = (() => {
     if (contentRO) { try { contentRO.disconnect(); } catch {} contentRO = null; }
     if (restoreSettleTimer) host.clearTimeout(restoreSettleTimer);
     if (chatObserver) { try { chatObserver.disconnect(); } catch {} chatObserver = null; }
+    if (stopBtnObserver) { try { stopBtnObserver.disconnect(); } catch {} stopBtnObserver = null; }
     if (unbindST) { try { unbindST(); } catch {} unbindST = null; }
     if (isEnabled) setEnabled(false);
     clearClassifiedBlocks();
@@ -1414,7 +1442,7 @@ const readerEngine = (() => {
     doc.documentElement.classList.remove('str-lock');
     doc.body.classList.remove(
       'str-reading', 'str-mode-pure', 'str-mode-theme', 'str-hide-top', 'str-hide-bot', 'str-clean-decor',
-      'str-scroll-mode', 'str-show-badge', 'str-theme-typo',
+      'str-scroll-mode', 'str-show-badge', 'str-show-gen-status', 'str-theme-typo',
       'str-theme-pad-x', 'str-hide-header', 'str-hide-footer', 'str-tc-compact',
       'str-top-open', 'str-bot-open', 'str-kb-open', 'str-turning'
     );

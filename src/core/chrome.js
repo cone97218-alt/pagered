@@ -7,11 +7,34 @@ const readerChrome = (() => {
   let footerEl = null;
   let footLeftEl = null;
   let footRightEl = null;
+  let footPageEl = null;
+  let footGenEl = null;
   let scrollNavEl = null;
   let scrollPrevBtn = null;
   let scrollNextBtn = null;
   let badgeEl = null;
+  let badgeTextEl = null;
+  let badgeGenEl = null;
   let fallbackEl = null;
+  let isGenerating = false;
+
+  function syncGenIndicator(el) {
+    if (!el) return;
+    const nextState = isGenerating ? 'gen' : 'idle';
+    if (el.getAttribute('data-state') === nextState) return;
+    el.setAttribute('data-state', nextState);
+    el.innerHTML = isGenerating
+      ? '<i class="fa-solid fa-circle-notch fa-spin"></i>'
+      : '<i class="fa-solid fa-circle-dot"></i>';
+  }
+
+  function setGenerating(val) {
+    const next = Boolean(val);
+    if (next === isGenerating) return;
+    isGenerating = next;
+    syncGenIndicator(footGenEl);
+    syncGenIndicator(badgeGenEl);
+  }
 
   function builtinMeta(id) {
     return HEADER_BUILTIN_ACTIONS.find((a) => a.id === id) || null;
@@ -270,6 +293,13 @@ const readerChrome = (() => {
       scrollNextBtn.addEventListener('click', (e) => { e.stopPropagation(); readerEngine.turn(1); });
       scrollNavEl.append(scrollPrevBtn, scrollNextBtn);
       footRightEl = doc.createElement('span');
+      footRightEl.className = 'str-foot-right';
+      footGenEl = doc.createElement('span');
+      footGenEl.className = 'str-gen-ind';
+      footGenEl.setAttribute('aria-hidden', 'true');
+      syncGenIndicator(footGenEl);
+      footPageEl = doc.createElement('span');
+      footRightEl.append(footGenEl, footPageEl);
       footerEl.append(footLeftEl, scrollNavEl, footRightEl);
       footerEl.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
@@ -281,6 +311,12 @@ const readerChrome = (() => {
     if (!badgeEl) {
       badgeEl = doc.createElement('div');
       badgeEl.id = 'str-badge';
+      badgeGenEl = doc.createElement('span');
+      badgeGenEl.className = 'str-gen-ind';
+      badgeGenEl.setAttribute('aria-hidden', 'true');
+      syncGenIndicator(badgeGenEl);
+      badgeTextEl = doc.createElement('span');
+      badgeEl.append(badgeGenEl, badgeTextEl);
       badgeEl.addEventListener('click', (e) => {
         e.stopPropagation();
         readerPanel.open();
@@ -354,8 +390,8 @@ const readerChrome = (() => {
   }
 
   function setQuickPageText(txt) {
-    if (footRightEl && footRightEl.textContent !== txt) {
-      footRightEl.textContent = txt;
+    if (footPageEl && footPageEl.textContent !== txt) {
+      footPageEl.textContent = txt;
     }
   }
 
@@ -364,8 +400,8 @@ const readerChrome = (() => {
     if (!activeMes) {
       if (headingEl) headingEl.textContent = '翻页阅读';
       if (footLeftEl) footLeftEl.textContent = '';
-      if (footRightEl) footRightEl.textContent = '';
-      if (badgeEl) badgeEl.textContent = '';
+      if (footPageEl) footPageEl.textContent = '';
+      if (badgeTextEl) badgeTextEl.textContent = '';
       return;
     }
 
@@ -386,14 +422,14 @@ const readerChrome = (() => {
       rightTxt = `${page + 1} / ${totalPages}`;
     }
 
-    if (footRightEl && footRightEl.textContent !== rightTxt) footRightEl.textContent = rightTxt;
+    if (footPageEl && footPageEl.textContent !== rightTxt) footPageEl.textContent = rightTxt;
     if (badgeEl) {
       const bStyle = badgeStyle || 'pill';
       if (badgeEl.getAttribute('data-badge-style') !== bStyle) {
         badgeEl.setAttribute('data-badge-style', bStyle);
       }
       const badgeTxt = bStyle === 'minimal' ? rightTxt : `${mesId} · ${rightTxt}`;
-      if (badgeEl.textContent !== badgeTxt) badgeEl.textContent = badgeTxt;
+      if (badgeTextEl && badgeTextEl.textContent !== badgeTxt) badgeTextEl.textContent = badgeTxt;
       const pct = isScroll ? rightTxt : `${Math.round(((page + 1) / Math.max(1, totalPages)) * 100)}%`;
       badgeEl.style.setProperty('--str-progress', pct);
     }
@@ -410,5 +446,5 @@ const readerChrome = (() => {
 
   addCleanup(unmount);
 
-  return { mount, unmount, update, setQuickPageText, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
+  return { mount, unmount, update, setQuickPageText, setGenerating, setAllHiddenFallback, getElements, isChromeNode, resolveHeaderEntry };
 })();
