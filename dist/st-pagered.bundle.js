@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 427bf083 | 2026-12-17T11:25:10.417Z
+// ST-PageRed Bundle | build 653a570c | 2026-12-17T11:27:02.294Z
 (function () {
   'use strict';
-  const BUILD_HASH = '427bf083';
+  const BUILD_HASH = '653a570c';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -2025,6 +2025,7 @@ body.str-reading.str-show-retry-status #str-retry-badge.is-visible {
   z-index: 45 !important;
   display: inline-flex !important;
   align-items: center !important;
+  padding: 3px 0 !important;
   color: var(--SmartThemeBodyColor, #e8e8e8) !important;
   font-size: 11px !important;
   line-height: 1.35 !important;
@@ -2036,7 +2037,9 @@ body.str-reading.str-hide-bot.str-show-retry-status #str-retry-badge.is-visible 
   bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
 }
 body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible {
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(12px + var(--str-sab, 0px)) !important;
+  height: 26px !important;
+  padding: 0 !important;
   font-size: 11.5px !important;
   line-height: 1 !important;
   letter-spacing: 0.04em !important;
@@ -2044,7 +2047,7 @@ body.str-reading.str-mode-pure.str-show-retry-status #str-retry-badge.is-visible
   opacity: 0.58 !important;
 }
 body.str-reading.str-mode-pure.str-scroll-mode.str-show-retry-status #str-retry-badge.is-visible {
-  bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(40px + var(--str-sab, 0px)) !important;
 }
 #str-scroll-nav button:disabled {
   opacity: 0.32 !important;
