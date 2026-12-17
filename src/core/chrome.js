@@ -343,10 +343,8 @@ const readerChrome = (() => {
       retryBadgeEl = doc.createElement('div');
       retryBadgeEl.id = 'str-retry-badge';
       retryBadgeEl.setAttribute('aria-hidden', 'true');
-      const icon = doc.createElement('i');
-      icon.className = 'fa-solid fa-rotate-right';
       retryTextEl = doc.createElement('span');
-      retryBadgeEl.append(icon, retryTextEl);
+      retryBadgeEl.appendChild(retryTextEl);
       setRetryState();
     }
 
