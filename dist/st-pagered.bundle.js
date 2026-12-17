@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build 7e3b3490 | 2026-12-17T10:43:04.296Z
+// ST-PageRed Bundle | build b1f8904c | 2026-12-17T10:48:31.568Z
 (function () {
   'use strict';
-  const BUILD_HASH = '7e3b3490';
+  const BUILD_HASH = 'b1f8904c';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1973,6 +1973,13 @@ body.str-reading.str-mode-pure.str-scroll-mode #chat > #str-footer > #str-scroll
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
+  line-height: 1 !important;
+}
+.str-foot-right > span,
+body.str-reading.str-mode-theme.str-show-badge #str-badge > span {
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
 }
 .str-gen-ind {
   display: inline-flex !important;
@@ -1982,6 +1989,11 @@ body.str-reading.str-mode-pure.str-scroll-mode #chat > #str-footer > #str-scroll
   line-height: 1 !important;
   pointer-events: none !important;
   flex-shrink: 0 !important;
+}
+.str-gen-ind i {
+  display: block !important;
+  line-height: 1 !important;
+  transform: translateY(0.5px) !important;
 }
 body.str-reading:not(.str-show-gen-status) .str-gen-ind {
   display: none !important;

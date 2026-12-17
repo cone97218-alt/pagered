@@ -567,6 +567,13 @@ body.str-reading.str-mode-pure.str-scroll-mode #chat > #str-footer > #str-scroll
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
+  line-height: 1 !important;
+}
+.str-foot-right > span,
+body.str-reading.str-mode-theme.str-show-badge #str-badge > span {
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
 }
 .str-gen-ind {
   display: inline-flex !important;
@@ -576,6 +583,11 @@ body.str-reading.str-mode-pure.str-scroll-mode #chat > #str-footer > #str-scroll
   line-height: 1 !important;
   pointer-events: none !important;
   flex-shrink: 0 !important;
+}
+.str-gen-ind i {
+  display: block !important;
+  line-height: 1 !important;
+  transform: translateY(0.5px) !important;
 }
 body.str-reading:not(.str-show-gen-status) .str-gen-ind {
   display: none !important;
