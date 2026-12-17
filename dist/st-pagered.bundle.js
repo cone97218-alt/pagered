@@ -1,7 +1,7 @@
-// ST-PageRed Bundle | build b1f8904c | 2026-12-17T10:48:31.568Z
+// ST-PageRed Bundle | build 90b000f1 | 2026-12-17T10:51:44.488Z
 (function () {
   'use strict';
-  const BUILD_HASH = 'b1f8904c';
+  const BUILD_HASH = '90b000f1';
 
 // === src/constants.js ===
 // Global constants, defaults, and preset definitions for ST-PageRed
@@ -1989,11 +1989,15 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge > span {
   line-height: 1 !important;
   pointer-events: none !important;
   flex-shrink: 0 !important;
+  transform: translateY(1px) !important;
 }
 .str-gen-ind i {
   display: block !important;
   line-height: 1 !important;
-  transform: translateY(0.5px) !important;
+}
+@keyframes str-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 body.str-reading:not(.str-show-gen-status) .str-gen-ind {
   display: none !important;
@@ -2004,6 +2008,9 @@ body.str-reading:not(.str-show-gen-status) .str-gen-ind {
 .str-gen-ind[data-state="gen"] {
   opacity: 1 !important;
   color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, #e8e8e8)) !important;
+}
+.str-gen-ind[data-state="gen"] i {
+  animation: str-spin 0.9s linear infinite !important;
 }
 body.str-reading.str-mode-pure .str-gen-ind[data-state="gen"] {
   color: var(--str-quote, var(--str-ink, #322d26)) !important;
@@ -3588,8 +3595,8 @@ const readerChrome = (() => {
     if (el.getAttribute('data-state') === nextState) return;
     el.setAttribute('data-state', nextState);
     el.innerHTML = isGenerating
-      ? '<i class="fa-solid fa-circle-notch fa-spin"></i>'
-      : '<i class="fa-solid fa-circle-dot"></i>';
+      ? '<i class="fa-solid fa-circle-notch"></i>'
+      : '<i class="fa-solid fa-feather"></i>';
   }
 
   function setGenerating(val) {
@@ -5820,7 +5827,9 @@ const readerEngine = (() => {
         antilag.scheduleSweep(700);
       };
 
-      const onGenStart = () => readerChrome.setGenerating(true);
+      const onGenStart = (_type, _opts, dryRun) => {
+        if (!dryRun) readerChrome.setGenerating(true);
+      };
       const onGenEnd = () => {
         readerChrome.setGenerating(false);
         onUpdated();
@@ -5846,18 +5855,18 @@ const readerEngine = (() => {
       };
     }
 
-    const stopBtn = doc.getElementById('mes_stop');
-    if (stopBtn) {
-      const syncStopState = () => {
-        const disp = stopBtn.style.display;
-        const isGen = disp ? disp !== 'none' : host.getComputedStyle(stopBtn).display !== 'none';
-        readerChrome.setGenerating(isGen);
-      };
-      syncStopState();
-      if (typeof host.MutationObserver === 'function') {
-        stopBtnObserver = new host.MutationObserver(syncStopState);
-        stopBtnObserver.observe(stopBtn, { attributes: true, attributeFilter: ['style', 'class'] });
-      }
+    const sendSheld = doc.getElementById('send_but_sheld') || doc.getElementById('send_form');
+    const syncStopState = () => {
+      const stopBtn = doc.getElementById('mes_stop');
+      if (!stopBtn) return;
+      const disp = stopBtn.style.display;
+      const isGen = disp ? disp !== 'none' : host.getComputedStyle(stopBtn).display !== 'none';
+      readerChrome.setGenerating(isGen);
+    };
+    syncStopState();
+    if (sendSheld && typeof host.MutationObserver === 'function') {
+      stopBtnObserver = new host.MutationObserver(syncStopState);
+      stopBtnObserver.observe(sendSheld, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
     }
   }
 

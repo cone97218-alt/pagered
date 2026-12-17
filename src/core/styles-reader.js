@@ -583,11 +583,15 @@ body.str-reading.str-mode-theme.str-show-badge #str-badge > span {
   line-height: 1 !important;
   pointer-events: none !important;
   flex-shrink: 0 !important;
+  transform: translateY(1px) !important;
 }
 .str-gen-ind i {
   display: block !important;
   line-height: 1 !important;
-  transform: translateY(0.5px) !important;
+}
+@keyframes str-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 body.str-reading:not(.str-show-gen-status) .str-gen-ind {
   display: none !important;
@@ -598,6 +602,9 @@ body.str-reading:not(.str-show-gen-status) .str-gen-ind {
 .str-gen-ind[data-state="gen"] {
   opacity: 1 !important;
   color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, #e8e8e8)) !important;
+}
+.str-gen-ind[data-state="gen"] i {
+  animation: str-spin 0.9s linear infinite !important;
 }
 body.str-reading.str-mode-pure .str-gen-ind[data-state="gen"] {
   color: var(--str-quote, var(--str-ink, #322d26)) !important;

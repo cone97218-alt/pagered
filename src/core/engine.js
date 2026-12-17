@@ -1330,7 +1330,9 @@ const readerEngine = (() => {
         antilag.scheduleSweep(700);
       };
 
-      const onGenStart = () => readerChrome.setGenerating(true);
+      const onGenStart = (_type, _opts, dryRun) => {
+        if (!dryRun) readerChrome.setGenerating(true);
+      };
       const onGenEnd = () => {
         readerChrome.setGenerating(false);
         onUpdated();
@@ -1356,18 +1358,18 @@ const readerEngine = (() => {
       };
     }
 
-    const stopBtn = doc.getElementById('mes_stop');
-    if (stopBtn) {
-      const syncStopState = () => {
-        const disp = stopBtn.style.display;
-        const isGen = disp ? disp !== 'none' : host.getComputedStyle(stopBtn).display !== 'none';
-        readerChrome.setGenerating(isGen);
-      };
-      syncStopState();
-      if (typeof host.MutationObserver === 'function') {
-        stopBtnObserver = new host.MutationObserver(syncStopState);
-        stopBtnObserver.observe(stopBtn, { attributes: true, attributeFilter: ['style', 'class'] });
-      }
+    const sendSheld = doc.getElementById('send_but_sheld') || doc.getElementById('send_form');
+    const syncStopState = () => {
+      const stopBtn = doc.getElementById('mes_stop');
+      if (!stopBtn) return;
+      const disp = stopBtn.style.display;
+      const isGen = disp ? disp !== 'none' : host.getComputedStyle(stopBtn).display !== 'none';
+      readerChrome.setGenerating(isGen);
+    };
+    syncStopState();
+    if (sendSheld && typeof host.MutationObserver === 'function') {
+      stopBtnObserver = new host.MutationObserver(syncStopState);
+      stopBtnObserver.observe(sendSheld, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
     }
   }
 

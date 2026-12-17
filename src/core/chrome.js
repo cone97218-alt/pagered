@@ -24,8 +24,8 @@ const readerChrome = (() => {
     if (el.getAttribute('data-state') === nextState) return;
     el.setAttribute('data-state', nextState);
     el.innerHTML = isGenerating
-      ? '<i class="fa-solid fa-circle-notch fa-spin"></i>'
-      : '<i class="fa-solid fa-circle-dot"></i>';
+      ? '<i class="fa-solid fa-circle-notch"></i>'
+      : '<i class="fa-solid fa-feather"></i>';
   }
 
   function setGenerating(val) {
